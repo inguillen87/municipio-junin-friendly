@@ -512,10 +512,12 @@
     });
   }
 
-  function startTour() {
+  // Un recorrido propio de una tarjeta (por ejemplo «Liquidar un convenio») trae sus pasos: [selector o elemento,
+  // título, texto, antes?]. «antes» prepara la pantalla para ese paso (abre la pestaña que corresponde) y no escribe datos.
+  function startTour(customSteps) {
     closeTour(false);
     tourLastFocus = document.activeElement;
-    tour = { steps: availableSteps() };
+    tour = { steps: Array.isArray(customSteps) ? customSteps.filter(function (item) { return item && (typeof item[0] === 'string' || item[0] instanceof Element); }) : availableSteps(), custom: Array.isArray(customSteps) };
     if (!tour.steps.length) { tour = null; openDrawer(); return; }
     tourIndex = 0;
     showTourStep();
@@ -524,15 +526,18 @@
   function showTourStep() {
     clearActiveTarget();
     var step = tour.steps[tourIndex];
-    var target = document.querySelector(step[0]);
-    if (!target) return nextTour();
+    if (typeof step[3] === 'function') { try { step[3](); } catch (_) { /* el paso sigue aunque no pueda preparar la pantalla */ } }
+    var target = step[0] instanceof Element ? step[0] : document.querySelector(step[0]);
+    if (!target || !target.getClientRects().length) return tourStepAgain();
     // En pantallas con pestañas, el paso trae al frente la pestaña donde está el bloque (sin cambiar la recordada).
     if (typeof window.mcSectionTabsShow === 'function') window.mcSectionTabsShow(target);
     activeTarget = target;
     target.classList.add('mc-guide-highlight');
     target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    var shownIndex = tourIndex, shownTour = tour;
     window.setTimeout(function () {
-      if (!tour || !activeTarget) return;
+      // Un clic rápido en «Siguiente» deja atrás este paso: sólo dibuja la tarjeta el paso que sigue vigente.
+      if (!tour || !activeTarget || tour !== shownTour || tourIndex !== shownIndex) return;
       var dim = document.querySelector('.mc-tour-dim') || document.createElement('div');
       dim.className = 'mc-tour-dim';
       if (!dim.parentNode) document.body.appendChild(dim);
@@ -543,16 +548,20 @@
       card.setAttribute('aria-label', 'Recorrido guiado');
       card.setAttribute('tabindex', '-1');
       var isLast = tourIndex === tour.steps.length - 1;
-      card.innerHTML = '<span class="mc-tour-count">Paso ' + (tourIndex + 1) + ' de ' + tour.steps.length + '</span><strong>' + escapeHtml(step[1]) + '</strong><div>' + escapeHtml(step[2]) + '</div><div class="mc-tour-controls"><button type="button" data-mc-stop>Salir</button><button type="button" data-mc-next>' + (isLast ? 'Finalizar' : 'Siguiente') + '</button></div>';
+      card.innerHTML = '<span class="mc-tour-count">Paso ' + (tourIndex + 1) + ' de ' + tour.steps.length + '</span><strong>' + escapeHtml(step[1]) + '</strong><div>' + escapeHtml(step[2]) + '</div><div class="mc-tour-controls"><button type="button" data-mc-stop>Salir</button>' + (tourIndex > 0 ? '<button type="button" data-mc-prev>Anterior</button>' : '') + '<button type="button" data-mc-next>' + (isLast ? 'Finalizar' : 'Siguiente') + '</button></div>';
       if (!card.parentNode) document.body.appendChild(card);
       if (!inertedNodes.length) setBackgroundInert(true);
       positionTourCard(card, activeTarget.getBoundingClientRect());
       card.querySelector('[data-mc-stop]').addEventListener('click', closeTour);
       card.querySelector('[data-mc-next]').addEventListener('click', nextTour);
+      var prev = card.querySelector('[data-mc-prev]'); if (prev) prev.addEventListener('click', prevTour);
       card.querySelector('[data-mc-next]').focus();
     }, 260);
   }
 
+  // La tarjeta del recorrido sigue a su bloque si la ventana cambia de tamaño o la página se desplaza.
+  window.addEventListener('resize', function () { var card = document.querySelector('.mc-tour-card'); if (card && activeTarget) positionTourCard(card, activeTarget.getBoundingClientRect()); });
+  window.addEventListener('scroll', function () { var card = document.querySelector('.mc-tour-card'); if (card && activeTarget) positionTourCard(card, activeTarget.getBoundingClientRect()); }, { passive: true });
   function positionTourCard(card, rect) {
     if (window.innerWidth <= 680) return;
     var width = Math.min(360, window.innerWidth - 32);
@@ -563,11 +572,23 @@
     card.style.top = top + 'px';
   }
 
+  // Un paso cuyo bloque no está a la vista se saltea en la dirección en que se venía.
+  var tourDirection = 1;
+  function tourStepAgain() { return tourDirection < 0 ? prevTour() : nextTour(); }
+  function prevTour() {
+    if (!tour) return;
+    tourDirection = -1;
+    if (tourIndex <= 0) { tourDirection = 1; return showTourStep(); }
+    tourIndex -= 1;
+    showTourStep();
+  }
+
   function nextTour() {
     if (!tour) return;
+    tourDirection = 1;
     if (tourIndex >= tour.steps.length - 1) {
       state.completed = state.completed || {};
-      state.completed[PAGE_KEY] = new Date().toISOString();
+      if (!tour.custom) state.completed[PAGE_KEY] = new Date().toISOString();
       writeState();
       closeTour();
       return;
@@ -605,6 +626,11 @@
     }
     if (tour && event.key === 'Tab') {
       trapFocus(event, document.querySelector('.mc-tour-card'));
+      return;
+    }
+    if (tour && (event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !/input|textarea|select/i.test(document.activeElement && document.activeElement.tagName || '')) {
+      event.preventDefault();
+      if (event.key === 'ArrowRight') nextTour(); else prevTour();
       return;
     }
     if (event.key === 'Escape') {

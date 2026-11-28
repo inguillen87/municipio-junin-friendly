@@ -19,6 +19,7 @@ const posts = [], decisions = [], runs = new Map(), closed = new Set(), closes =
 const allowed = (run, state) => state === 'confirmed' ? (selfConfirm || run.by !== viewer ? ['annul'] : []) : state === 'calculated' ? [...(selfConfirm || run.by !== viewer ? ['confirm'] : []), ...(run.by === viewer ? ['cancel'] : [])] : [];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
+  if (url.pathname === '/nomina-guia') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font:16px system-ui"><main style="padding:16px"><section id="host"></section></main><script src="/assets/internal-guide.js"></script><script type="module">import {mountBatchCalc} from "/assets/payroll-batch-calc.js";window.api=mountBatchCalc(document.getElementById("host"));</script></body></html>'); }
   if (url.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font:16px system-ui"><main style="padding:16px"><section id="host"></section></main><script type="module">import {mountBatchCalc} from "/assets/payroll-batch-calc.js";window.api=mountBatchCalc(document.getElementById("host"));</script></body></html>'); }
   if (url.pathname.startsWith('/assets/')) { const file = path.join(root, url.pathname); if (!file.startsWith(path.join(root, 'assets')) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream' }); return res.end(fs.readFileSync(file)); }
   if (url.pathname === '/api/internal-data') return send(200, { ok: true, data: { rows } });
@@ -144,6 +145,16 @@ try {
   assert.equal(await $('period').inputValue(), '2026-11'); assert.equal(await $('type').inputValue(), 'vacation'); assert.equal(await $('excluded').inputValue(), '1001, 1005'); assert.match(await $('status').innerText(), /Se recuperó/);
   assert.equal(await $('excluded-chips').locator('li').count(), 2); checks.push('reloading the page brings the card back with the same month, type, agreement and legajos');
   assert.ok(lightReads > 0, 'confirm and annul searches use the light states read'); checks.push('searching what is calculated or confirmed reads only the states per person, several runs at a time');
+  // Recorrido guiado de la tarjeta: paso a paso, con Anterior y Siguiente, abre la pestaña de cada tarea y no cambia datos.
+  await page.evaluate(() => { try { sessionStorage.clear(); } catch {} }); await page.goto(origin + '/nomina-guia'); await page.waitForFunction(() => window.MuniControlGuide && window.api);
+  const untouched = decisions.length + posts.length; await $('guide').click(); const card = page.locator('.mc-tour-card'); await card.waitFor();
+  assert.match(await card.innerText(), /Paso 1 de 12[\s\S]*Cuatro tareas/i); for (let i = 0; i < 4; i++) await card.getByRole('button', { name: 'Siguiente' }).click();
+  await page.waitForFunction(() => /Paso 5 de 12/i.test(document.querySelector('.mc-tour-card')?.innerText || '')); assert.match(await card.innerText(), /Quién no se liquida/); assert.ok(await page.locator('[data-bc-excluded-label].mc-guide-highlight').count());
+  await card.getByRole('button', { name: 'Anterior' }).click(); await page.waitForFunction(() => /Paso 4 de 12/i.test(document.querySelector('.mc-tour-card')?.innerText || ''));
+  for (let i = 0; i < 4; i++) await page.locator('.mc-tour-card').getByRole('button', { name: 'Siguiente' }).click();
+  await page.waitForFunction(() => /Paso 8 de 12/i.test(document.querySelector('.mc-tour-card')?.innerText || '')); assert.equal(await page.locator('[data-bc-mode=confirm]').getAttribute('aria-selected'), 'true');
+  await page.keyboard.press('Escape'); assert.equal(await page.locator('.mc-tour-card').count(), 0); assert.equal(decisions.length + posts.length, untouched);
+  checks.push('the card has its own step-by-step guide for beginners: next and back, it opens each task tab and changes no data');
   fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, JSON.stringify({ ok: true, checksPassed: checks.length, checks, syntheticPosts: posts.length, realApiCalls: 0 }, null, 2) + '\n');
   console.log(JSON.stringify({ ok: true, checksPassed: checks.length }));
 } finally { await browser.close(); server.close(); }

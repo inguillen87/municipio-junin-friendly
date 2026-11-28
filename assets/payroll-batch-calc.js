@@ -118,7 +118,7 @@ export function mountBatchCalc(host) {
   if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
   host.className = 'mc-batch-calc';
   // Tres tareas, una por vez: elegís qué hacer y la tarjeta muestra sólo los pasos de esa tarea.
-  host.innerHTML = '<header><h3>Liquidar un convenio</h3><p>Elegí qué querés hacer. Cada tarea muestra sólo sus pasos, en orden.</p></header>'
+  host.innerHTML = '<header class="mc-batch-head"><div><h3>Liquidar un convenio</h3><p>Elegí qué querés hacer. Cada tarea muestra sólo sus pasos, en orden.</p></div><button type="button" class="mc-batch-guide" data-bc-guide>¿Primera vez? Te guío paso a paso</button></header>'
     + '<div class="mc-batch-modes" role="tablist" aria-label="Qué querés hacer">'
     + '<button type="button" role="tab" data-bc-mode="calc" aria-selected="true"><b>Calcular</b><small>Liquidar un convenio o a algunas personas</small></button>'
     + '<button type="button" role="tab" data-bc-mode="confirm" aria-selected="false"><b>Confirmar</b><small>Dar por buena una liquidación ya calculada</small></button>'
@@ -170,7 +170,7 @@ export function mountBatchCalc(host) {
     $('undo-close').textContent = 'Cerrar ' + toClose + (toClose === 1 ? ' persona' : ' personas'); $('undo-close').disabled = !ready || !toClose;
     $('undo-go').textContent = 'Anular ' + people + (people === 1 ? ' persona' : ' personas'); $('undo-confirm').textContent = 'Confirmar ' + toConfirm + (toConfirm === 1 ? ' persona' : ' personas');
     $('undo-go').disabled = !ready || !people; $('undo-confirm').disabled = !ready || !toConfirm; $('undo-reason').disabled = busy; $('undo-reviewed').disabled = busy;
-    $('plan').disabled = busy || !rows || !$('agreement').value;
+    $('plan').disabled = busy || !rows || !$('agreement').value; $('guide').disabled = busy;
     const pending = state.filter(s => s.state !== 'done').length;
     $('run').hidden = !plan || !plan.batches.length || !pending;
     $('run').disabled = busy;
@@ -415,6 +415,28 @@ export function mountBatchCalc(host) {
   $('confirm-go').addEventListener('click', confirmAll); $('reviewed').addEventListener('change', paint); $('reason').addEventListener('input', paint);
   $('load').addEventListener('click', load); $('plan').addEventListener('click', arrange); $('run').addEventListener('click', () => run());
   for (const name of ['agreement', 'period', 'type', 'excluded', 'only']) $(name).addEventListener('input', () => { saveForm(); if (busy) return; if (undo) forgetUndo(); if (plan) { forget(); status('Cambió el pedido. Tocá «Armar tandas» de nuevo.'); } else controls(); });
+  // Recorrido guiado de la tarjeta, para quien la usa por primera vez: muestra cada parte en el orden en que se trabaja,
+  // abre la pestaña que corresponde y no cambia ningún dato. Usa el recorrido general de MuniControl si está cargado.
+  const q = sel => host.querySelector(sel);
+  const guideSteps = () => [
+    [q('[data-bc-mode="calc"]').parentElement, 'Cuatro tareas, una por pestaña', 'Calcular, Confirmar, Anular y Cerrar. Cada una muestra sólo sus pasos. El mes se trabaja en ese orden, convenio por convenio.', () => setMode('calc')],
+    [q('[data-bc-period]').closest('label') || q('[data-bc-period]'), 'El mes', 'Elegí el mes que vas a liquidar. Por defecto es el mes actual.'],
+    [q('[data-bc-type]').closest('label') || q('[data-bc-type]'), 'El tipo', 'Mensual para el sueldo del mes. Segunda liquidación para bonos y premios. Aguinaldo en junio y diciembre.'],
+    [q('[data-bc-agreement]').closest('label') || q('[data-bc-agreement]'), 'El convenio', 'Tocá la lista y elegí el convenio. Al lado ves cuántas personas tiene. Se carga sola la primera vez.'],
+    [q('[data-bc-excluded-label]'), 'Quién no se liquida', 'Escribí parte del apellido o del legajo y tocá a la persona. Queda como etiqueta con su nombre; la cruz la saca. La pantalla te propone los de la última vez.', () => setMode('calc')],
+    [q('[data-bc-only-label]'), 'Sólo algunos (opcional)', 'Dejalo vacío para liquidar todo el convenio. Usalo para corregir a pocas personas sin tocar al resto.'],
+    [q('[data-bc-calc-step]'), 'Calcular', '«Armar tandas» divide el convenio en grupos de 80 y te muestra la lista. Después «Calcular». Podés seguir trabajando en otra ventana mientras calcula.'],
+    [q('[data-bc-mode="confirm"]'), 'Confirmar', 'Cuando el total está bien, en esta pestaña tocás «Buscar lo calculado» y confirmás a todo el convenio de una vez. El motivo viene escrito.', () => setMode('confirm')],
+    [q('[data-bc-undo-find]'), 'Buscar y decidir', 'El botón busca lo que está calculado o confirmado de ese convenio y te dice cuántas personas. Revisá el número, tildá la casilla y tocá el botón con la cantidad.'],
+    [q('[data-bc-mode="annul"]'), '¿Algo salió mal?', '«Anular» deshace lo confirmado para corregirlo. Después volvés a «Calcular». Nada se pierde: queda registrado.', () => setMode('annul')],
+    [q('[data-bc-mode="close"]'), 'Cerrar el mes', 'Con todo confirmado, «Cerrar» deja fijo el mes del convenio. Recién ahí se emiten recibos, reportes y el archivo del banco.', () => setMode('close')],
+    [q('[data-bc-guide]'), 'Listo', 'Podés volver a ver este recorrido cuando quieras con este botón. Ante cualquier mensaje, la pantalla te dice qué falta y dónde resolverlo.', () => setMode('calc')],
+  ];
+  $('guide').addEventListener('click', () => {
+    if (busy) return;
+    if (window.MuniControlGuide && typeof window.MuniControlGuide.start === 'function') window.MuniControlGuide.start(guideSteps());
+    else host.scrollIntoView({ block: 'start' });
+  });
   $('agreement').addEventListener('change', () => { offerExcluded(); saveForm(); });
   // Una decisión en curso no se corta por cerrar la pestaña sin querer.
   addEventListener('beforeunload', event => { if (busy) { event.preventDefault(); event.returnValue = ''; } });
