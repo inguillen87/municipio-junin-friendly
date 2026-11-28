@@ -98,7 +98,7 @@ async function undoRun(run, command, contractIds, reason) {
 
 // Cierra lo confirmado vigente de UNA corrida (264): el detalle trae sólo sus personas, así un mes grande se cierra por
 // partes. Devuelve cuántas personas quedaron cerradas; 0 si esa corrida ya estaba cerrada.
-async function closeRun(run, period, liquidationType, reason) {
+async function closeRun(run, period, liquidationType, reason, onWait = null) {
   const read = await fetchOwnClose({ resource: 'detail', period, liquidationType, runId: run.id });
   if (!read.ok) { if (read.payload?.code === 'OWN_CLOSE_SELECTION_INVALID') return 0; throw Object.assign(Error(read.status === 401 ? 'La sesión venció. Volvé a ingresar.' : read.status === 403 ? 'Tu cuenta no permite cerrar liquidaciones.' : read.payload?.error || 'No se pudo leer lo confirmado para cerrar.'), { status: read.status }); }
   const detail = read.payload.data, rows = Array.isArray(detail?.rows) ? detail.rows : [];
@@ -107,9 +107,22 @@ async function closeRun(run, period, liquidationType, reason) {
   const body = ownCloseCommand({ period, liquidationType, scopeVersion: detail.scopeVersion, stateVersion: detail.stateVersion, selection: { kind: 'all', values: [] }, command: 'close', groupId: null, reason, reviewConfirmed: true });
   // La respuesta del cierre trae la foto completa de la corrida: si no entra en 4 MiB se repite el mismo envío, con la
   // misma clave, en modo completo.
-  const sent = await sendOwnCloseCommand(crypto.randomUUID(), body, { runId: run.id }), value = sent.payload;
-  if (!sent.ok || value?.ok !== true) throw Object.assign(Error(sent.status === 401 ? 'La sesión venció. Volvé a ingresar.' : sent.status === 403 ? 'Tu cuenta no permite cerrar liquidaciones.' : value?.error || 'No se registró el cierre.'), { status: sent.status });
-  return value.data?.snapshot?.employeeCount ?? rows.length;
+  // Un cierre grande puede tardar más de lo que espera la conexión: el servidor lo termina igual. Si la respuesta no llega
+  // o no es una negativa clara, no se muestra un error: se vuelve a mirar esa corrida hasta saber si quedó cerrada.
+  let sent = null, lost = null;
+  try { sent = await sendOwnCloseCommand(crypto.randomUUID(), body, { runId: run.id }); } catch (e) { lost = e; }
+  const value = sent?.payload;
+  if (sent?.ok && value?.ok === true) return value.data?.snapshot?.employeeCount ?? rows.length;
+  if (sent && [401, 403].includes(sent.status)) throw Object.assign(Error(sent.status === 401 ? 'La sesión venció. Volvé a ingresar.' : 'Tu cuenta no permite cerrar liquidaciones.'), { status: sent.status });
+  if (sent && sent.status >= 400 && sent.status < 500 && value?.code !== 'OWN_CLOSE_BUSY') throw Object.assign(Error(value?.error || 'No se registró el cierre.'), { status: sent.status });
+  onWait?.();
+  for (let i = 0; i < 16; i++) {
+    await new Promise(r => setTimeout(r, i ? 15000 : 5000));
+    const again = await fetchOwnClose({ resource: 'detail', period, liquidationType, runId: run.id }).catch(() => null);
+    if (again && !again.ok && again.payload?.code === 'OWN_CLOSE_SELECTION_INVALID') return rows.length;
+    if (again?.ok) { const left = Array.isArray(again.payload.data?.rows) ? again.payload.data.rows.length : null; if (left === 0) return rows.length; if (left !== null && i >= 3) break; }
+  }
+  throw Object.assign(Error(lost?.message && !/fetch|network|abort/i.test(lost.message) ? lost.message : value?.error || 'El cierre de esta corrida no se completó.'), { status: sent?.status ?? 0 });
 }
 
 export function mountBatchCalc(host) {
@@ -400,10 +413,12 @@ export function mountBatchCalc(host) {
     const runs = [...new Map(undo.targets.filter(t => t.command === 'annul').map(t => [t.run.id, t.run])).values()];
     busy = true; controls(); let people = 0;
     try {
+      const total = undo.targets.filter(t => t.command === 'annul').reduce((n, t) => n + t.contractIds.length, 0);
       for (const [index, run] of runs.entries()) {
-        $('undo-status').textContent = 'Cerrando: corrida ' + (index + 1) + ' de ' + runs.length + '. No cierres ni cambies de pantalla.';
-        try { people += await closeRun(run, $('period').value, $('type').value, reason); }
-        catch (e) { const done = new Set(runs.slice(0, index).map(r => r.id)); undo = { targets: undo.targets.filter(t => !done.has(t.run.id)) }; $('undo-status').textContent = 'Se cerraron ' + people + ' personas y después falló: ' + e.message + ' Tocá «Cerrar» otra vez para seguir.'; return; }
+        const step = 'Cerrando ' + (index + 1) + ' de ' + runs.length + (runs.length === 1 ? ' parte' : ' partes') + ' · ' + people + ' de ' + total + ' personas cerradas. ';
+        $('undo-status').textContent = step + 'Cada parte tarda de 1 a 3 minutos. No cierres esta pantalla.';
+        try { people += await closeRun(run, $('period').value, $('type').value, reason, () => { $('undo-status').textContent = step + 'El servidor todavía está guardando esta parte; esperá, se verifica solo.'; }); }
+        catch (e) { const done = new Set(runs.slice(0, index).map(r => r.id)); undo = { targets: undo.targets.filter(t => !done.has(t.run.id)) }; $('undo-status').textContent = 'Quedaron cerradas ' + people + ' de ' + total + ' personas. La parte ' + (index + 1) + ' no se cerró: ' + e.message + ' Tocá «Cerrar» para seguir con lo que falta; lo ya cerrado no se repite.'; return; }
       }
       undo = null; $('undo-reason').value = ''; $('undo-reviewed').checked = false;
       $('undo-status').textContent = 'Listo: ' + people + (people === 1 ? ' persona cerrada.' : ' personas cerradas.') + ' Ya se pueden emitir recibos, banco y reportes del mes.';
