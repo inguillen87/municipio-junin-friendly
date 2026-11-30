@@ -54,7 +54,7 @@ addEventListener('beforeprint',()=>document.querySelectorAll('details').forEach(
 const cabeza = titulo => `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)}</title><style>${css}</style></head><body>`;
 const portada = () => cabeza('Manual de MuniControl') + barra
   + `<section class="portada"><h1>Manual de MuniControl</h1><p class="bajada">Elegí lo que hacés en la municipalidad y seguí los pasos con las pantallas tal como se ven. Las personas y los montos de las imágenes son de ejemplo.</p>`
-  + `<ul class="roles">${GUIAS.map(g => { const primera = ({ liquidacion: '06-total', personal: 'd07-fijo', aprobaciones: 'a01-bandeja', funcionarios: 'f02-evolucion' })[g.id] ?? g.capitulos.flatMap(c => c.pasos)[0]?.[0];
+  + `<ul class="roles">${GUIAS.map(g => { const primera = ({ todos: 'e01-entrar', liquidacion: '06-total', personal: 'd07-fijo', aprobaciones: 'a01-bandeja', funcionarios: 'f02-evolucion' })[g.id] ?? g.capitulos.flatMap(c => c.pasos)[0]?.[0];
       return `<li><a class="rol" href="${g.id}.html"><div class="rol-txt"><h2>${esc(g.titulo)}</h2><p>${esc(g.para)}</p><div class="rol-meta"><span><b>${g.capitulos.length}</b> ${g.capitulos.length === 1 ? 'tema' : 'temas'}</span><span><b>${pasos(g)}</b> pasos</span><span class="rol-ir">Abrir la guía</span></div></div>`
       + (primera ? `<div class="rol-img" aria-hidden="true"><img src="img/${primera}.webp" alt=""></div>` : '') + '</a></li>'; }).join('')}</ul></section>`
   + `<div class="marco">${lateral(GUIAS, false)}<main>${GUIAS.map(g => guiaHtml(g, 2)).join('')}${problemas}</main></div>`

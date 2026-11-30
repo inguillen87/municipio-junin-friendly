@@ -67,10 +67,22 @@ GUIAS.push({
     ] },
   ],
 });
+GUIAS.unshift({
+  id: 'todos', titulo: 'Para todo el personal', para: 'Cómo entrar a MuniControl y activar la cuenta la primera vez.',
+  capitulos: [
+    { id: 'activar', titulo: 'La primera vez', intro: 'Te llega un código de invitación por un canal del municipio. Se usa una sola vez para elegir tu contraseña. Si te llega un enlace que ya trae el código, no lo abras y avisá.', pasos: [
+      ['e02-activar', 'Activá tu cuenta', 'En la pantalla de ingreso, «Activar una invitación». Escribí el código a mano, elegí tu contraseña y listo. Quien maneja sueldos o permisos agrega un código del celular.'],
+    ] },
+    { id: 'entrar', titulo: 'Entrar', intro: 'Se entra con el correo del municipio y tu contraseña, desde cualquier computadora o celular.', pasos: [
+      ['e01-entrar', 'Correo y contraseña', 'Lo que ves adentro depende de tu función: cada uno encuentra sus tareas y nada más.'],
+    ] },
+  ],
+});
 export const PROBLEMAS = [
   ['«El servidor todavía está guardando esta parte; esperá, se verifica solo»', 'No toques nada. Termina solo en «Listo».'],
   ['«Otra operación está en curso»', 'Esperá un minuto y repetí. Cerrá las pestañas de MuniControl que no uses.'],
   ['«La sesión venció»', 'Volvé a entrar. Lo que hiciste queda guardado.'],
+  ['Me olvidé la contraseña o perdí el celular del código', 'Pedile a quien administra MuniControl en el municipio una nueva invitación. Por seguridad nadie puede ver tu contraseña.'],
   ['«Tu cuenta no permite…»', 'Falta un permiso. Pedíselo al responsable de la plataforma.'],
   ['Un total que no esperabas', 'No confirmes. Anulá, revisá las novedades de esa persona y volvé a calcular.'],
 ];
