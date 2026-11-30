@@ -1,4 +1,5 @@
 import { getPm10Status } from '../lib/internal-pm10-status.js';
+import { getAttendanceDedication } from '../lib/attendance-dedication.js';
 import { getAttendanceWorkdays, getAttendanceWorkdaysV2, getAttendanceWorkdaysV3, normalizeContinuousWorkdayQueryV3, getAttendancePreparte } from '../lib/internal-attendance-workdays.js';
 import { getAttendanceClockDashboard } from '../lib/internal-attendance-clock-dashboard.js';
 import { getAttendanceClockOperations } from '../lib/internal-attendance-clock-operations.js';
@@ -189,6 +190,7 @@ export function createInternalAttendanceHandler(dependencies = {}) {
   const clockWorkdaysV2 = dependencies.getAttendanceWorkdaysV2 ?? getAttendanceWorkdaysV2;
   const clockWorkdaysV3 = dependencies.getAttendanceWorkdaysV3 ?? getAttendanceWorkdaysV3;
   const clockPreparte = dependencies.getAttendancePreparte ?? getAttendancePreparte;
+  const dedicationHistory = dependencies.getAttendanceDedication ?? getAttendanceDedication;
   const reportedInventory = dependencies.getReportedAttendanceInventory
     ?? getReportedAttendanceInventory;
   const timeExceptions = dependencies.listAttendanceTimeExceptions ?? listAttendanceTimeExceptions;
@@ -216,7 +218,7 @@ export function createInternalAttendanceHandler(dependencies = {}) {
 
       const access = await requireAccess(req, res, {
         env,
-        requiredCapabilities: requestedResource === 'clock-preparte' ? ['attendance.read','workforce.employee.read','payroll.novelty.prepare']
+        requiredCapabilities: requestedResource === 'clock-preparte' || requestedResource === 'dedication' ? ['attendance.read','workforce.employee.read','payroll.novelty.prepare']
           : requestedResource === 'time-exceptions' ? ['attendance.read','workforce.employee.read']
           : timeExceptionAction ? ['attendance.review','workforce.employee.read'] : [requestedResource === 'audit'
           ? 'attendance.audit.read'
@@ -294,6 +296,11 @@ export function createInternalAttendanceHandler(dependencies = {}) {
           const result=await timeExceptions(sql,access.principal,{
             legajo:optional('legajo'),from:optional('from'),to:optional('to'),
           },tenantSession);
+          return send(res,200,{ok:true,...result});
+        }
+        if (resource === 'dedication') {
+          assertQueryKeys(req,new Set(['resource','period']));
+          const result=await dedicationHistory(sql,access.principal,{period:queryValue(req,'period')},tenantSession);
           return send(res,200,{ok:true,...result});
         }
         if (resource === 'clock-preparte') {
