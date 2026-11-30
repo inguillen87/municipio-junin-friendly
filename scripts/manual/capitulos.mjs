@@ -21,6 +21,9 @@ export const GUIAS = [
       { id: 'cerrar', titulo: 'Cerrar el mes', intro: 'Cerrar deja lo confirmado listo para recibos, banco y reportes. Para cambiar algo cerrado primero hay que reabrirlo.', pasos: [
         ['11-cerrar', 'Cerrá lo confirmado', 'En Cerrar elegí el mes y el convenio y apretá «Buscar lo calculado». Aparece «Cerrar N personas». Si el servidor tarda, la pantalla lo comprueba sola y termina en «Listo».'],
       ] },
+      { id: 'dedicacion-recibida', titulo: 'La Mayor dedicación que manda Personal', intro: 'Cuando Personal envía la Mayor dedicación del mes, aparece arriba de todo en Novedades. No hay que cargar nada a mano.', pasos: [
+        ['n01-bandeja', 'Cargala o devolvela', '«Cargar N novedades» arma el lote con el 44 (el porcentaje va en unidades) y el 95, y lo manda a la aprobación de siempre. Si algo no cierra, «Devolver a Personal» con un comentario corto.'],
+      ] },
       { id: 'recorrido', titulo: 'El recorrido guiado', intro: 'El botón «¿Primera vez? Te guío paso a paso» oscurece la pantalla y explica cada parte. No cambia ningún dato. Se maneja con Anterior y Siguiente o con las flechas, y se cierra con Escape.', pasos: [
         ['12-recorrido', 'Aprendé sin miedo a tocar algo', 'Cada paso resalta una parte de la pantalla y dice qué hacer.'],
       ] },
@@ -29,15 +32,16 @@ export const GUIAS = [
   {
     id: 'personal', titulo: 'Personal y asistencia', para: 'Para quien revisa las horas de cada persona y decide los adicionales por dedicación.',
     capitulos: [
-      { id: 'dedicacion', titulo: 'Mayor dedicación y Full Time', intro: 'Está en Relojes y marcaciones. El sistema propone el adicional de cada persona con las marcas del mes anterior. Vos decidís y Liquidación lo aprueba. Nada se paga solo.', pasos: [
+      { id: 'dedicacion', titulo: 'Mayor dedicación y Full Time', intro: 'Está en Relojes y marcaciones. El sistema propone el adicional de cada persona con las marcas del mes anterior y muestra lo que cobró en el último recibo. Vos decidís, Liquidación lo carga y lo aprueba. Nada se paga solo.', pasos: [
         ['d01-mes', 'Elegí el mes que se va a liquidar', 'Apretá «Calcular propuesta». Se usan las marcas del mes anterior, como hasta ahora.'],
         ['d02-resumen', 'Mirá el resumen', 'Cuántas personas quedan en Full Time, cuántas con Mayor dedicación y cuántas cambian respecto del mes pasado.'],
         ['d03-fila', 'Leé cada fila', 'Horas por encima de 6 por día en el mes, lo que cobró el mes anterior y lo que propone el sistema. Cada 6 horas suman 5 %; con 40 horas o más, Full Time.'],
         ['d04-decision', 'Decidí', 'Aceptá la propuesta, dejala igual al mes anterior, elegí otro porcentaje, Full Time o «No corresponde».'],
-        ['d05-sin-marcas', 'Personas sin marcas', 'Son quienes no ficharon en los relojes conectados. Con un clic quedan como el mes anterior.'],
+        ['d05-sin-marcas', 'Personas sin marcas', 'Son quienes no ficharon en los relojes conectados, por ejemplo porque el reloj está sin red. Si el mes anterior cobraban algo, ya vienen marcadas «igual al mes anterior»: nadie pierde el adicional por un reloj caído.'],
         ['d06-buscar', 'Buscá a alguien', 'Por apellido o por legajo.'],
-        ['d07-enviar', 'Enviá a Liquidación', 'Se arma un lote de novedades 44 y 95 con el fundamento de cada una.'],
-        ['d08-enviado', 'Listo', 'Liquidación lo aprueba en «Aprobar todo».'],
+        ['d07-fijo', 'Dejá fijo lo que no cambia', 'Tildá «Fijo» en una persona, o «Dejar fijo lo elegido» para todas. El mes que viene se propone igual, sin volver a decidirlo. Se destilda cuando haga falta.'],
+        ['d08-enviar', 'Enviá a Liquidación', 'Queda guardado lo que decidiste para cada persona. Liquidación lo carga como novedades y lo aprueba.'],
+        ['d09-enviado', 'Si te equivocaste, retiralo', 'Mientras Liquidación no lo haya tomado, «Retirar envío para corregir» lo devuelve a tu pantalla. Si Liquidación te lo devuelve, ves su comentario arriba.'],
       ] },
     ],
   },
@@ -57,9 +61,9 @@ GUIAS.push({
   capitulos: [
     { id: 'analisis', titulo: 'Sueldos y asistencia, mes a mes', intro: 'Aparece en la pantalla de inicio para quien tiene permiso de consulta. Muestra solo totales: ninguna pantalla de este capítulo deja ver el sueldo o el nombre de una persona. Los meses cerrados en MuniControl reemplazan a los de GRH.', pasos: [
       ['f01-indicadores', 'El mes de un vistazo', 'Neto pagado, costo total con contribuciones, personas liquidadas y neto promedio, con la diferencia contra el mes anterior.'],
-      ['f02-evolucion', 'Cómo viene el gasto', 'El neto de cada mes, apilado por convenio. Al pasar el mouse se ve el valor de cada convenio en ese mes.'],
-      ['f03-convenios', 'Dónde va la plata', 'Cuánto se lleva cada convenio en el último mes, y los meses con aguinaldo o vacaciones.'],
-      ['f04-relojes', 'Asistencia y relojes', 'Las marcas por mes y por lugar, y qué relojes están al día. Un reloj que no manda marcas aparece en rojo.'],
+      ['f02-evolucion', 'Cómo viene el gasto', 'Una barra por mes con el neto de todo el municipio. La más oscura es el último mes completo; la punteada, el mes que todavía se está cerrando. Al pasar el mouse se ve cada convenio.'],
+      ['f03-convenios', 'Dónde va la plata', 'Cada convenio con su monto y su parte del total, de mayor a menor. Al lado, el aguinaldo, las vacaciones y las otras liquidaciones del último año.'],
+      ['f04-relojes', 'Asistencia y relojes', 'Cada fila es un reloj y cada columna un mes: más oscuro, más marcas; un hueco, un mes sin envíos. Abajo, qué relojes están al día hoy.'],
     ] },
   ],
 });
