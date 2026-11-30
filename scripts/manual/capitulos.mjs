@@ -19,7 +19,7 @@ export const GUIAS = [
         ['10-anular', 'Anulá y volvé a calcular', 'En Anular elegí el mes y el convenio. Para una sola persona, buscala en «Solo estos legajos». Apretá «Buscar lo calculado», tildá y anulá. Después calculá solo a esa persona.'],
       ] },
       { id: 'cerrar', titulo: 'Cerrar el mes', intro: 'Cerrar deja lo confirmado listo para recibos, banco y reportes. Para cambiar algo cerrado primero hay que reabrirlo.', pasos: [
-        ['11-cerrar', 'Cerrá lo confirmado', 'En Cerrar elegí el mes y el convenio y apretá «Buscar lo calculado». Aparece «Cerrar N personas». Si el servidor tarda, la pantalla lo comprueba sola y termina en «Listo».'],
+        ['11-cerrar', 'Cerrá lo confirmado', 'En Cerrar elegí el mes y el convenio y apretá «Buscar lo calculado». Aparece «Cerrar N personas». Si el servidor tarda, la pantalla lo comprueba sola y termina en «Listo». Para cambiar algo ya cerrado, «Reabrir algo ya cerrado» te lleva a la reapertura con el mes elegido: se reabre el grupo completo y su copia queda guardada.'],
       ] },
       { id: 'dedicacion-recibida', titulo: 'La Mayor dedicación que manda Personal', intro: 'Cuando Personal envía la Mayor dedicación del mes, aparece arriba de todo en Novedades. No hay que cargar nada a mano.', pasos: [
         ['n01-bandeja', 'Cargala o devolvela', '«Cargar N novedades» arma el lote con el 44 (el porcentaje va en unidades) y el 95, y lo manda a la aprobación de siempre. Si algo no cierra, «Devolver a Personal» con un comentario corto.'],
