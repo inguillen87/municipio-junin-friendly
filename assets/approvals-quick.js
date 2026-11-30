@@ -1,5 +1,5 @@
 // «Aprobar todo»: la persona que revisa ve en una sola lista lo que espera su decisión en el mes y lo aprueba con un clic.
-// Cubre lotes de novedades propias enviados, novedades fijas pendientes y propuestas de participación del período. Cada aprobación sigue siendo una
+// Cubre lotes de novedades propias enviados, novedades fijas pendientes, propuestas de participación del período y bajas o reingresos de legajos. Cada aprobación sigue siendo una
 // decisión registrada por propuesta, con el mismo control independiente del servidor: lo que preparó esta misma cuenta
 // se muestra como «lo preparaste vos» y no se intenta aprobar.
 import {participationPending, decideParticipation} from './own-period-participation-model.js';
@@ -13,6 +13,8 @@ import {salaryConditionsBootstrap,decideSalaryConditions} from './own-contract-s
 import {seniorityPending,decideSeniority} from './own-salary-seniority-model.js';
 import {workingTimePending,decideWorkingTime} from './own-contract-working-time-model.js';
 import {agreementWorkingTimeBootstrap,decideAgreementWorkingTime} from './own-agreement-working-time-model.js';
+import {lifecycleReviewInput,validateLifecycleBootstrap,validateLifecycleProposal} from './native-employment-lifecycle-model.js';
+import {reviewedLifecycleAttempt} from './native-employment-lifecycle-review.js';
 
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const key=()=>crypto.randomUUID();
@@ -76,14 +78,20 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
   const current=x=>(!pr.program?.version||x.baseVersion===pr.program.version)&&(!pr.salaryCatalog?.version||!x.salaryVersion||x.salaryVersion===pr.salaryCatalog.version);
   for(const x of pr.proposals??[])if(x.status==='pending'&&current(x))items.push({kind:'program',proposal:x,scopeVersion:pr.scopeVersion,label:'Reglas de liquidación · '+(x.reason||'propuesta'),canApprove:x.canReview===true});}
  catch(e){if(e.status!==403)errors.push('Reglas: '+e.message);}})());
+ // Bajas y reingresos: no son de un mes; se listan siempre que esperen decisión, con nombre, legajo y fecha.
+ tasks.push((async()=>{try{const lc=await patientRead(()=>getJson('/api/internal-employment-lifecycle?resource=pending'));
+  const day=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
+  for(const x of lc.proposals??[])if(x.status==='pending')items.push({kind:'lifecycle',contractId:x.contractId,proposalId:x.id,
+   label:(x.movement==='reenter'?'Reingreso de ':'Baja de ')+[x.employeeName,x.legajo!=null?'legajo '+x.legajo:''].filter(Boolean).join(', ')+' desde el '+day(x.date)+(x.reason?' · '+x.reason:''),canApprove:x.canReview===true});}
+ catch(e){if(e.status!==403)errors.push('Bajas y reingresos: '+e.message);}})());
  // El maestro va antes que las reglas: una propuesta de reglas puede depender del maestro nuevo.
  let done=0;for(const t of tasks)t.finally(()=>{done++;if(done<tasks.length)onPartial?.([...items]);});
  await Promise.all(tasks);
- const order={fixed:0,novelty:0,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,salary:4,program:5};items.sort((a,b)=>order[a.kind]-order[b.kind]);
+ const order={fixed:0,novelty:0,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5};items.sort((a,b)=>order[a.kind]-order[b.kind]);
  return {items,errors};
 }
 
-async function approveOne(item){const period=item.period;
+export async function approveOne(item){const period=item.period;
  if(item.kind==='novelty'){
   return post('/api/internal-own-payroll-novelties',{operation:'command',payload:{command:'approve',batchId:item.id,expectedRevision:item.revision,reasonReference:null,reviewConfirmed:true}});
  }
@@ -109,6 +117,12 @@ async function approveOne(item){const period=item.period;
   return post('/api/internal-own-contract-salary-conditions',{operation:'command',payload:await decideSalaryConditions(boot,detail,'approve',reason)});}
  if(item.kind==='family'){const detail=await getJson('/api/internal-own-contract-family-payroll-facts-selection?'+new URLSearchParams({resource:'detail',id:item.id}));
   return post('/api/internal-own-contract-family-payroll-facts-selection',{operation:'command',payload:await decideFamilySelected(detail,'approve',reason)});}
+ if(item.kind==='lifecycle'){const q=r=>'/api/internal-employment-lifecycle?'+new URLSearchParams({resource:r,contractId:item.contractId,...(r==='proposal'?{id:item.proposalId}:{})});
+  // Las mismas comprobaciones que la pantalla del legajo: la propuesta sigue pendiente y el historial no cambió desde que se preparó.
+  const boot=validateLifecycleBootstrap(await patientRead(()=>getJson(q('bootstrap'))),item.contractId);
+  const detail=validateLifecycleProposal(await patientRead(()=>getJson(q('proposal'))),item.contractId,item.proposalId).proposal;
+  const attempt=reviewedLifecycleAttempt({operation:'review',payload:lifecycleReviewInput({contractId:item.contractId,proposalId:item.proposalId,scopeVersion:boot.scopeVersion,decision:'approve',reason})},boot,detail,key());
+  return post('/api/internal-employment-lifecycle',attempt.body);}
  if(item.kind==='salary'){const x=item.proposal;
   return post('/api/internal-native-salary',{operation:'command',payload:salaryCommand({command:'approve',scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,classificationVersion:x.classificationVersion,proposalId:x.id,proposalSha256:x.requestSha256,items:null,reason,reviewConfirmed:true})});}
  if(item.kind==='program'){const x=item.proposal;

@@ -27,7 +27,7 @@ test('el panel aprueba sólo lo que esta cuenta puede decidir y usa los mismos c
   assert.match(ui, /decideFamilySelected\(detail,'approve',reason\)/);
   assert.match(ui, /decideSalaryNative\(detail,'approve',reason\)/);
   assert.match(ui, /ownProgramCommand\(\{command:'approve'/);
-  assert.match(ui, /const order=\{fixed:0,novelty:0,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,salary:4,program:5\}/);
+  assert.match(ui, /const order=\{fixed:0,novelty:0,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5\}/);
   assert.match(ui, /internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision:'approve',reason}}/);
 });
 
@@ -57,4 +57,39 @@ test('el maestro salarial se consulta con la lectura liviana de pendientes', () 
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.native_salary_pending_v1\(jsonb\) TO municontrol_actions_runtime_app;/);
   assert.match(readFileSync('api/internal-native-salary.js', 'utf8'), /q\.resource==='pending'/);
   assert.match(readFileSync('.vercelignore', 'utf8'), /^!scripts\/migrations\/251-native-salary-pending\.sql$/m);
+});
+
+test('bajas y reingresos entran en «Aprobar todo» y se aprueban con las mismas comprobaciones del legajo', async () => {
+  const {LIFECYCLE_VERSION} = await import('../assets/native-employment-lifecycle-model.js');
+  const {loadQuickApprovals, approveOne} = await import('../assets/approvals-quick.js');
+  const {ID, CONTRACT} = await import('./fixtures/native-employee-synthetic.js');
+  const baseVersion = 'b'.repeat(64), scopeVersion = 'd'.repeat(64), identityToken = 'e'.repeat(64);
+  const subject = {contractId: CONTRACT, legajo: '5001', employeeName: 'PERSONA SINTÉTICA QA', identityToken, sourceCutoff: null, origin: 'MUNICONTROL', registrationId: ID, registeredAt: '2026-09-23T12:00:00Z'};
+  const summary = {id: ID, status: 'pending', movement: 'terminate', date: '2026-10-01', reason: 'Motivo sintético QA', legalReference: 'Resolución QA', createdAt: '2026-11-06T12:00:00Z', authorLabel: 'preparador@example.invalid', baseVersion, canReview: true};
+  const intervals = [{startDate: '2026-09-21', endDate: null}];
+  const boot = {version: LIFECYCLE_VERSION, scopeVersion, subject, employment: {intervals, version: baseVersion, revision: 0, appliedAt: null, today: '2026-10-01', status: 'active'}, permissions: {canPropose: true, canReview: true}, proposals: [summary], historyTruncated: false};
+  const proposal = {version: LIFECYCLE_VERSION, proposal: {...summary, contractId: CONTRACT, subject, before: {intervals}, after: {intervals: [{startDate: '2026-09-21', endDate: '2026-10-01'}]}, review: null}};
+  const pending = {version: 'native-employment-lifecycle-pending.v1', proposals: [{...summary, contractId: CONTRACT, employeeName: 'PERSONA SINTÉTICA QA', legajo: '5001'}, {...summary, id: '33333333-3333-4333-8333-333333333333', canReview: false, contractId: CONTRACT, employeeName: 'OTRA', legajo: '9'}]};
+  const posts = [], saved = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const reply = (status, body) => ({ok: status < 400, status, json: async () => body});
+    if (init.method === 'POST') { posts.push({url, body: JSON.parse(init.body)}); return reply(201, {ok: true, data: {}}); }
+    if (url.includes('internal-employment-lifecycle?resource=pending')) return reply(200, {ok: true, data: pending});
+    if (url.includes('resource=bootstrap&contractId=')) return reply(200, {ok: true, data: boot});
+    if (url.includes('resource=proposal&contractId=')) return reply(200, {ok: true, data: proposal});
+    return reply(403, {ok: false, code: 'FORBIDDEN'});
+  };
+  try {
+    const r = await loadQuickApprovals(['2026-11']);
+    const rows = r.items.filter(x => x.kind === 'lifecycle');
+    assert.equal(rows.length, 2); assert.equal(rows[0].canApprove, true); assert.equal(rows[1].canApprove, false);
+    assert.equal(rows[0].label, 'Baja de PERSONA SINTÉTICA QA, legajo 5001 desde el 01/10/2026 · Motivo sintético QA');
+    await approveOne(rows[0]);
+    assert.equal(posts.length, 1); assert.equal(posts[0].url, '/api/internal-employment-lifecycle');
+    assert.equal(posts[0].body.operation, 'review');
+    assert.deepEqual({...posts[0].body.payload, reason: undefined}, {contractId: CONTRACT, proposalId: ID, scopeVersion, decision: 'approve', reason: undefined});
+    // Si el historial cambió desde que se preparó la baja, no se envía nada.
+    boot.employment = {...boot.employment, version: 'f'.repeat(64)};
+    await assert.rejects(approveOne(rows[0])); assert.equal(posts.length, 1);
+  } finally { globalThis.fetch = saved; }
 });
