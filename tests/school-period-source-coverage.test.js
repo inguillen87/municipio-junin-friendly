@@ -24,3 +24,14 @@ test('review exposes the own decision, quantity policy and evidence pins',()=>{
  const description=describeProgramPolicy('sourceCoveragePolicies',p.sourceCoveragePolicies);
  for(const term of ['Decisión propia','sujeta a revisión','Omitir cantidad','PRE y POST','L[101]',school.basis.decisionSha256,school.basis.phaseReviewSha256])assert.ok(description.includes(term),term);
 });
+test('school exclusion carries the exact GRH condition of each agreement and concept',()=>{
+ const withAgreement=(agreement,cond312)=>{const p=JSON.parse(JSON.stringify(fixtures.programme).replaceAll('"agreementCode":"1"','"agreementCode":"'+agreement+'"'));for(const pol of p.sourceCoveragePolicies){for(const r of pol.inventory)if(r.code==='312'&&r.basis?.kind==='outside_february_school_condition')r.basis.condition=cond312;}return p;};
+ const eq2={reference:'L[101]',operator:'eq',value:2},in02={reference:'L[101]',operator:'in',value:[0,2]};
+ assert.ok(fixtures.programme.sourceCoveragePolicies.some(p=>p.inventory.some(r=>r.code==='312'&&r.basis?.kind==='outside_february_school_condition')));
+ assert.doesNotThrow(()=>normalizeSourceCoverageProgram(withAgreement('1',eq2)));
+ assert.doesNotThrow(()=>normalizeSourceCoverageProgram(withAgreement('11',in02)));
+ assert.throws(()=>normalizeSourceCoverageProgram(withAgreement('11',eq2)),e=>e.code==='SOURCE_COVERAGE_EXCLUSION_UNRESOLVED');
+ assert.throws(()=>normalizeSourceCoverageProgram(withAgreement('1',in02)),e=>e.code==='SOURCE_COVERAGE_EXCLUSION_UNRESOLVED');
+ assert.throws(()=>normalizeSourceCoverageProgram(withAgreement('10',eq2)),e=>e.code==='SOURCE_COVERAGE_EXCLUSION_UNRESOLVED');
+ assert.throws(()=>normalizeSourceCoverageProgram(withAgreement('11',{reference:'L[101]',operator:'in',value:[2,0]})),e=>e.code==='SOURCE_COVERAGE_EXCLUSION_UNRESOLVED');
+});
