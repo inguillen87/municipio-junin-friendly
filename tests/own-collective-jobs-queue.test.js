@@ -87,4 +87,6 @@ test('deployment keeps the worker private behind a queue trigger and schedules i
   assert.equal(worker.experimentalTriggers[0].type, 'queue/v2beta');
   assert.equal(worker.experimentalTriggers[0].topic, COLLECTIVE_JOB_TOPIC);
   assert.ok(config.crons?.some(cron => cron.path === '/api/internal-own-collective-dispatch'), 'The durable outbox must recover without an open browser.');
+  // Cada 15 minutos: los trabajos se publican solos al crearse; el barrido sólo recupera fallas. Cada minuto mantenía la base de Neon despierta todo el día.
+  assert.equal(config.crons.find(cron => cron.path === '/api/internal-own-collective-dispatch').schedule, '*/15 * * * *');
 });

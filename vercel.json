@@ -1750,7 +1750,7 @@
   "crons": [
     {
       "path": "/api/internal-own-collective-dispatch",
-      "schedule": "* * * * *"
+      "schedule": "*/15 * * * *"
     }
   ]
 }
