@@ -8,9 +8,10 @@ const byKey = Object.fromEntries(APPROVAL_SOURCES.map(s => [s.key, s]));
 test('every source is a read-only GET to an existing API and links to its own review screen', () => {
   for (const s of APPROVAL_SOURCES) {
     const url = s.url({ period: '2026-10' });
-    assert.match(url, /^\/api\/internal-[a-z-]+\?resource=(bootstrap|list|queue|pending)/, s.key);
+    // El aviso de relojes lee la flota completa, que no lleva parámetros.
+    assert.match(url, s.key === 'clock-silence' ? /^\/api\/internal-clock-fleet$/ : /^\/api\/internal-[a-z-]+\?resource=(bootstrap|list|queue|pending)/, s.key);
     assert.ok(fs.existsSync(new URL('../api/' + url.split('?')[0].slice(5) + '.js', import.meta.url)), 'api exists for ' + s.key);
-    assert.match(s.href, /^\/(nomina|novedades|personal|acciones)/, s.key);
+    assert.match(s.href, /^\/(nomina|novedades|personal|acciones|relojes)/, s.key);
     assert.ok(s.caps.length > 0, s.key);
   }
   assert.equal(new Set(APPROVAL_SOURCES.map(s => s.key)).size, APPROVAL_SOURCES.length);
@@ -136,4 +137,18 @@ test('bajas y reingresos: cuenta las pendientes, dice de quién y desde cuándo,
   assert.equal(lifecycleMovements(null).count, 0);
   const source = APPROVAL_SOURCES.find(s => s.key === 'employment-lifecycle');
   assert.equal(source.url({}), '/api/internal-employment-lifecycle?resource=pending'); assert.deepEqual(source.caps, ['workforce.employee.read', 'employee.record.approve']);
+});
+
+test('relojes sin datos: avisa los que pasaron más de un día sin mandar marcas, del más viejo al más nuevo', async () => {
+  const { silentClocks, APPROVAL_SOURCES } = await import('../assets/approvals-inbox-model.js');
+  const dev = (label, last, patch = {}) => ({ label, enrolled: true, connectorState: 'active', deviceState: 'active', receipts: 10, lastReceivedAt: last, ...patch });
+  const r = silentClocks({ ok: true, checkedAt: '2026-11-30T18:00:00Z', devices: [
+    dev('Reloj al día', '2026-11-30T17:50:00Z'), dev('Reloj B', '2026-11-11T23:57:00Z'), dev('Reloj A', '2026-11-05T20:44:00Z'),
+    dev('Suspendido', '2026-10-01T00:00:00Z', { connectorState: 'suspended' }), dev('Nunca envió', null, { receipts: 0 }), dev('Borrador', '2026-10-01T00:00:00Z', { deviceState: 'draft' }),
+    dev('Justo un día', '2026-11-29T18:00:00Z')] });
+  assert.equal(r.count, 2); assert.equal(r.reviewable, 2);
+  assert.deepEqual(r.items.map(i => i.who), ['Reloj A', 'Reloj B']); assert.match(r.items[0].what, /^Sin datos desde el 05\/11 /); assert.equal(r.items[0].href, '/relojes');
+  assert.equal(silentClocks(null).count, 0); assert.equal(silentClocks({ devices: [dev('X', '2020-01-01T00:00:00Z')] }).count, 0, 'sin hora de consulta no se acusa');
+  const source = APPROVAL_SOURCES.find(s => s.key === 'clock-silence');
+  assert.equal(source.url({}), '/api/internal-clock-fleet'); assert.deepEqual(source.caps, ['attendance.read', 'attendance.review']);
 });

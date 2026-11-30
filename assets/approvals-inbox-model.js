@@ -82,6 +82,20 @@ export function lifecycleMovements(p) {
     href: /^[0-9a-f-]{36}$/i.test(x.contractId || '') ? '/personal?contractId=' + x.contractId : undefined })) };
 }
 
+// Relojes en servicio que pasaron más de un día sin mandar marcas. No es una aprobación sino un aviso: en noviembre
+// cinco relojes dejaron de mandar datos durante semanas sin que nadie lo viera. Revisarlo es tarea de quien opera asistencia.
+export const CLOCK_SILENCE_MS = 24 * 3600 * 1000;
+export function silentClocks(p) {
+  const asOf = Date.parse(p?.checkedAt ?? ''), at = iso => { const t = Date.parse(iso ?? ''); if (!Number.isFinite(t)) return ''; const d = new Date(t);
+    return shortDate(iso) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  if (!Number.isFinite(asOf)) return { count: 0, reviewable: 0, items: [] };
+  const rows = list(p?.devices).filter(d => d && d.enrolled === true && d.connectorState === 'active' && !['retired', 'suspended', 'draft'].includes(d.deviceState)
+    && Number.isSafeInteger(d.receipts) && d.receipts > 0 && asOf - Date.parse(d.lastReceivedAt ?? '') > CLOCK_SILENCE_MS)
+    .sort((a, b) => Date.parse(a.lastReceivedAt) - Date.parse(b.lastReceivedAt));
+  return { count: rows.length, reviewable: rows.length, items: rows.slice(0, 3).map(d => ({
+    who: text(d.label, 60), when: shortDate(d.lastReceivedAt), what: 'Sin datos desde el ' + at(d.lastReceivedAt) + '. Revisar que esté prendido y conectado; las marcas guardadas entran solas al reconectarse.', href: '/relojes' })) };
+}
+
 export const APPROVAL_SOURCES = Object.freeze([
   { key: 'program', area: 'Liquidaciones', title: 'Programa de cálculo', href: '/nomina#reglas', caps: ['workforce.employee.read', 'payroll.parameter.read'],
     url: () => '/api/internal-own-payroll-program?resource=pending', pick: programProposals },
@@ -115,6 +129,8 @@ export const APPROVAL_SOURCES = Object.freeze([
     url: () => '/api/internal-municipal-adoption?resource=queue',
     pick: p => { const rows = list(p?.data?.rows).filter(r => r?.proposal?.status === 'pending'); return { count: rows.length, reviewable: rows.filter(r => r.independent === true).length,
       items: rows.slice(0, 3).map(r => ({ who: '', when: '', what: Number.isInteger(r.proposal.total) ? r.proposal.total + (r.proposal.total === 1 ? ' legajo' : ' legajos') : 'Propuesta de adopción' })) }; } },
+  { key: 'clock-silence', area: 'Asistencia', title: 'Relojes sin datos', href: '/relojes', caps: ['attendance.read', 'attendance.review'],
+    url: () => '/api/internal-clock-fleet', pick: silentClocks },
   { key: 'employment-lifecycle', area: 'Personas', title: 'Bajas y reingresos', href: '/personal#legajos', caps: ['workforce.employee.read', 'employee.record.approve'],
     url: () => '/api/internal-employment-lifecycle?resource=pending', pick: lifecycleMovements },
   { key: 'leave', area: 'Personas', title: 'Licencias solicitadas', href: '/acciones', caps: ['actions.read'],
