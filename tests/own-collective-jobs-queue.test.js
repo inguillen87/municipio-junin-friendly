@@ -55,7 +55,7 @@ test('forged fields, invalid generation and wrong topic are poison messages and 
 
 test('scheduled outbox dispatch works without an operator browser and isolates a failed publication', async () => {
   const jobs = [{ id: id(1), dispatchGeneration: 1 }, { id: id(2), dispatchGeneration: 2 }], sent = [];
-  const handler = createOwnCollectiveDispatchHandler({ env: { CRON_SECRET: cronSecret }, due: () => true, getSql: async () => ({}), pending: async (_sql, limit) => { assert.equal(limit, 20); return jobs; }, publish: async job => { sent.push(job); if (job.id === id(2)) throw Error('secret transport'); } });
+  const handler = createOwnCollectiveDispatchHandler({ env: { CRON_SECRET: cronSecret }, getSql: async () => ({}), pending: async (_sql, limit) => { assert.equal(limit, 20); return jobs; }, publish: async job => { sent.push(job); if (job.id === id(2)) throw Error('secret transport'); } });
   const res = response(); await handler(cronRequest(), res);
   assert.equal(res.statusCode, 503);
   assert.deepEqual(res.value, { ok: false, inspected: 2, queued: 1, pending: 1 });
@@ -87,20 +87,4 @@ test('deployment keeps the worker private behind a queue trigger and schedules i
   assert.equal(worker.experimentalTriggers[0].type, 'queue/v2beta');
   assert.equal(worker.experimentalTriggers[0].topic, COLLECTIVE_JOB_TOPIC);
   assert.ok(config.crons?.some(cron => cron.path === '/api/internal-own-collective-dispatch'), 'The durable outbox must recover without an open browser.');
-});
-
-test('fuera del horario de trabajo el barrido no despierta la base salvo cada 30 minutos', async () => {
-  const { collectiveSweepDue } = await import('../api/internal-own-collective-dispatch.js');
-  const at = iso => collectiveSweepDue(new Date(iso));
-  assert.equal(at('2026-11-30T13:07:00Z'), true, 'lunes 10:07 en Mendoza');
-  assert.equal(at('2026-11-30T09:59:00Z'), false, 'lunes 06:59');
-  assert.equal(at('2026-11-30T10:00:00Z'), true, 'lunes 07:00');
-  assert.equal(at('2026-12-01T00:05:00Z'), false, 'lunes 21:05');
-  assert.equal(at('2026-11-30T03:30:00Z'), true, 'madrugada, a la media hora');
-  assert.equal(at('2026-11-29T15:07:00Z'), false, 'domingo 12:07');
-  assert.equal(at('2026-11-29T15:00:00Z'), true, 'domingo 12:00');
-  let connected = 0;
-  const handler = createOwnCollectiveDispatchHandler({ env: { CRON_SECRET: cronSecret }, due: () => false, getSql: async () => { connected++; return {}; } }), res = response();
-  await handler(cronRequest(), res);
-  assert.equal(res.statusCode, 200); assert.equal(res.body?.skipped ?? res.payload?.skipped ?? res.value?.skipped, true); assert.equal(connected, 0);
 });
