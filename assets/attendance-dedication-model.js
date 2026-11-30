@@ -71,7 +71,7 @@ export function mergeDedicationState(history, state) {
   const blank = x => ({ contractId: x.contractId, legajo: x.legajo, agreementCode: x.agreementCode ?? null, days: 0, completeDays: 0, spanSeconds: 0, aboveSeconds: 0, previous: null });
   for (const g of state?.grhPrevious ?? []) {
     const p = people.get(g.contractId) ?? blank(g);
-    if (!p.previous) p.previous = { concept: g.concept, percent: Number(g.percent), source: 'GRH' };
+    if (!p.previous) p.previous = { concept: g.concept, percent: Number(g.percent), source: 'GRH', month: state.grhMonth ?? null };
     people.set(g.contractId, p);
   }
   const decisions = new Map();

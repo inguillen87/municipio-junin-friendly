@@ -95,7 +95,7 @@ export function mountAttendanceDedication(host) {
       fix.title = 'Fijo: se propone igual los meses siguientes hasta que lo cambies';
       fix.addEventListener('change', () => { const cur = decisions.get(r.contractId) ?? { kind: r.decision }; decisions.set(r.contractId, { ...cur, fixed: fix.checked }); render(); });
       fixTd.append(fix);
-      const prevTd = el('td', '', r.previous ? label(r.previous) : '—'); if (r.previous?.source === 'GRH') prevTd.append(el('small', '', 'GRH'));
+      const prevTd = el('td', '', r.previous ? label(r.previous) : '—'); if (r.previous?.source === 'GRH') prevTd.append(el('small', '', 'recibo GRH' + (r.previous.month ? ' de ' + monthName(r.previous.month).replace(/ de \d{4}$/, '') : '')));
       tr.append(who, el('td', '', r.completeDays + ' / ' + r.days), el('td', '', hoursLabel(r.aboveSeconds)), prevTd,
         el('td', r.proposal.concept ? 'ad-prop' : 'ad-muted', label(r.proposal)), dec, fixTd);
       return tr;

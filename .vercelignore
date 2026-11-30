@@ -469,6 +469,7 @@ local-agents/
 !scripts/migrations/271-payroll-analytics.sql
 !scripts/migrations/272-payroll-analytics-receipts.sql
 !scripts/migrations/273-attendance-dedication-circuit.sql
+!scripts/migrations/274-attendance-dedication-grh-latest.sql
 !scripts/candidates/attendance-area-authority-v1.source.sql.txt
 !scripts/candidates/attendance-area-authority-v1.derived.sql.txt
 !scripts/candidates/attendance-area-history-v1.source.sql.txt
