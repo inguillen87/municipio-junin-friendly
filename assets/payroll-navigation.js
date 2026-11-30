@@ -64,6 +64,12 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  summary.querySelector('[data-own-summary-slot]')?.append(approvals);
  const annulment=document.createElement('div');mountOwnPayrollAnnulment(annulment,{onCalculate:context=>calculationPanel.queuePreparation(context)&&openCalculation()&&workspace.activate('calculo',true)});
  const close=document.createElement('div');mountOwnPayrollClose(close);
+ // «Reabrir algo ya cerrado» desde la tarjeta: abre Cerrar liquidación con el mes y el tipo, consulta y deja elegida la reapertura.
+ batch.addEventListener('mc:reopen',event=>{const {period,liquidationType}=event.detail||{};workspace.activate('cierre',true);
+  const set=(sel,value)=>{const input=close.querySelector(sel);if(input&&value&&[...(input.options??[{value}])].some(o=>o.value===value)){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}};
+  set('[data-close-period]',period);set('[data-close-type]',liquidationType);
+  const consult=close.querySelector('[data-close-consult]');if(consult&&!consult.disabled)consult.click();
+  let tries=0;const pick=()=>{const command=close.querySelector('[data-close-command]');if(command&&!close.querySelector('[data-close-fields]')?.disabled){command.value='reopen';command.dispatchEvent(new Event('change',{bubbles:true}));command.focus();return;}if(++tries<40)setTimeout(pick,250);};pick();});
  const receipts=document.createElement('div');mountOwnPayrollReceipts(receipts);
  const program=document.createElement('div');mountOwnPayrollProgram(program);
  const accounting=document.createElement('div');mountOwnPayrollAccounting(accounting);
