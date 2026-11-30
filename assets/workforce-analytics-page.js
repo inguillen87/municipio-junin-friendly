@@ -128,7 +128,8 @@ export async function mountWorkforceAnalytics(host) {
 }
 
 if (typeof document !== 'undefined' && !globalThis.__waNoAutoMount) {
-  const start = () => { const after = document.getElementById('payrollAnalytics') ?? document.querySelector('.executive-focus');
-    if (!after || document.getElementById('workforceAnalytics')) return; const host = document.createElement('section'); host.id = 'workforceAnalytics'; host.hidden = true; after.after(host); mountWorkforceAnalytics(host); };
+  const start = () => { const after = document.getElementById('payrollAnalytics'), before = after ? null : (document.getElementById('loading') ?? document.querySelector('.executive-focus'));
+    if ((!after && !before) || document.getElementById('workforceAnalytics')) return; const host = document.createElement('section'); host.id = 'workforceAnalytics'; host.hidden = true;
+    if (after) after.after(host); else if (before.id === 'loading') before.before(host); else before.after(host); mountWorkforceAnalytics(host); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 }

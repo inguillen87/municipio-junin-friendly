@@ -111,8 +111,9 @@ export async function mountPayrollAnalytics(host) {
 }
 
 if (typeof document !== 'undefined' && !globalThis.__paNoAutoMount) {
-  const start = () => { const anchor = document.querySelector('.executive-focus') ?? document.querySelector('.page-heading') ?? document.querySelector('main');
-    if (!anchor || document.getElementById('payrollAnalytics')) return; const host = document.createElement('section'); host.id = 'payrollAnalytics'; host.hidden = true;
-    if (anchor.tagName === 'MAIN') anchor.prepend(host); else anchor.after(host); mountPayrollAnalytics(host); };
+  // Con sesión, los números en vivo van primero: arriba del tablero público con corte fijo (#loading/#dashboard).
+  const start = () => { const before = document.getElementById('loading'), anchor = before ? null : (document.querySelector('.executive-focus') ?? document.querySelector('.page-heading') ?? document.querySelector('main'));
+    if ((!before && !anchor) || document.getElementById('payrollAnalytics')) return; const host = document.createElement('section'); host.id = 'payrollAnalytics'; host.hidden = true;
+    if (before) before.before(host); else if (anchor.tagName === 'MAIN') anchor.prepend(host); else anchor.after(host); mountPayrollAnalytics(host); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }
