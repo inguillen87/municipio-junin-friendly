@@ -82,7 +82,11 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
  tasks.push((async()=>{try{const lc=await patientRead(()=>getJson('/api/internal-employment-lifecycle?resource=pending'));
   const day=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
   for(const x of lc.proposals??[])if(x.status==='pending')items.push({kind:'lifecycle',contractId:x.contractId,proposalId:x.id,
-   label:(x.movement==='reenter'?'Reingreso de ':'Baja de ')+[x.employeeName,x.legajo!=null?'legajo '+x.legajo:''].filter(Boolean).join(', ')+' desde el '+day(x.date)+(x.reason?' · '+x.reason:''),canApprove:x.canReview===true});}
+   label:(x.movement==='reenter'?'Reingreso de ':'Baja de ')+[x.employeeName,x.legajo!=null?'legajo '+x.legajo:''].filter(Boolean).join(', ')+' desde el '+day(x.date)+(x.reason?' · '+x.reason:''),canApprove:x.canReview===true});
+  // Se marca de entrada lo que ya no se puede aprobar porque el legajo cambió después (pocas: se consulta cada una).
+  const mine=items.filter(i=>i.kind==='lifecycle'&&i.canApprove);
+  if(mine.length<=20)await Promise.all(mine.map(async i=>{try{const b=validateLifecycleBootstrap(await getJson('/api/internal-employment-lifecycle?'+new URLSearchParams({resource:'bootstrap',contractId:i.contractId})),i.contractId);
+   const p=(lc.proposals??[]).find(z=>z.id===i.proposalId);if(b.employment.datesVerified===false||p?.baseVersion!==b.employment.version){i.stale=true;i.state='error';i.message='ya no aplica: el legajo cambió después de cargar el movimiento (por ejemplo, se anuló el alta). Se puede descartar.';}}catch{}}));}
  catch(e){if(e.status!==403)errors.push('Bajas y reingresos: '+e.message);}})());
  // El maestro va antes que las reglas: una propuesta de reglas puede depender del maestro nuevo.
  let done=0;for(const t of tasks)t.finally(()=>{done++;if(done<tasks.length)onPartial?.([...items]);});
@@ -121,7 +125,12 @@ export async function approveOne(item){const period=item.period;
   // Las mismas comprobaciones que la pantalla del legajo: la propuesta sigue pendiente y el historial no cambió desde que se preparó.
   const boot=validateLifecycleBootstrap(await patientRead(()=>getJson(q('bootstrap'))),item.contractId);
   const detail=validateLifecycleProposal(await patientRead(()=>getJson(q('proposal'))),item.contractId,item.proposalId).proposal;
-  const attempt=reviewedLifecycleAttempt({operation:'review',payload:lifecycleReviewInput({contractId:item.contractId,proposalId:item.proposalId,scopeVersion:boot.scopeVersion,decision:'approve',reason})},boot,detail,key());
+  // Una baja preparada sobre un legajo que después cambió (por ejemplo, se anuló el alta) ya no se puede aprobar:
+  // se avisa en palabras simples y se ofrece descartarla, en lugar de un error de verificación.
+  const stale=boot.employment.datesVerified===false||detail.baseVersion!==boot.employment.version;
+  if(item.decision!=='reject'&&stale)throw Object.assign(new Error('ya no aplica: el legajo cambió después de cargar el movimiento (por ejemplo, se anuló el alta). Se puede descartar.'),{code:'LIFECYCLE_STALE'});
+  const decision=item.decision==='reject'?'reject':'approve',why=decision==='reject'?'Descartada desde «Aprobar todo»: ya no aplica porque el legajo cambió después de cargarla.':reason;
+  const attempt=reviewedLifecycleAttempt({operation:'review',payload:lifecycleReviewInput({contractId:item.contractId,proposalId:item.proposalId,scopeVersion:boot.scopeVersion,decision,reason:why})},boot,detail,key());
   return post('/api/internal-employment-lifecycle',attempt.body);}
  if(item.kind==='salary'){const x=item.proposal;
   return post('/api/internal-native-salary',{operation:'command',payload:salaryCommand({command:'approve',scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,classificationVersion:x.classificationVersion,proposalId:x.id,proposalSha256:x.requestSha256,items:null,reason,reviewConfirmed:true})});}
@@ -140,13 +149,14 @@ host.className='mc-quick-approvals';
  host.innerHTML='<header><h3>Aprobar todo lo del mes</h3><p>Revisá la lista y aprobá todo junto. Lo que preparaste vos lo aprueba otra persona.</p></header>'
   +'<div class="mc-quick-row"><label>Mes <input type="month" data-quick-period></label><button type="button" class="button secondary" data-quick-load>Ver pendientes</button></div>'
   +'<p role="status" aria-live="polite" data-quick-status></p><ul class="mc-quick-list" data-quick-list></ul>'
-  +'<button type="button" class="button" data-quick-approve hidden></button>';
+  +'<button type="button" class="button" data-quick-approve hidden></button> <button type="button" class="button secondary" data-quick-discard hidden></button>';
  const $=s=>host.querySelector('[data-quick-'+s+']');let items=[];let busy=false;let again=false;
  // Mismo mes que el tablero y «Preparar»: el mes en curso (también revisa el siguiente).
  {const now=new Date();$('period').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');}
  const render=()=>{const list=$('list');list.replaceChildren(...items.map(x=>{const li=el('li',x.state==='ok'?'is-ok':x.state==='error'?'is-error':'');li.append(el('span',null,x.label));
-   li.append(el('small',null,x.state==='ok'?' · aprobado':x.state==='error'?' · '+x.message:!x.canApprove?' · lo preparaste vos o no podés decidirlo':''));return li;}));
-  const can=items.filter(x=>x.canApprove&&x.state!=='ok');const b=$('approve');b.hidden=!can.length;b.textContent='Aprobar todo ('+can.length+')';b.disabled=busy;};
+   li.append(el('small',null,x.state==='ok'?(x.discarded?' · descartada':' · aprobado'):x.state==='error'?' · '+x.message:!x.canApprove?' · lo preparaste vos o no podés decidirlo':''));return li;}));
+  const can=items.filter(x=>x.canApprove&&x.state!=='ok'&&!x.stale);const b=$('approve');b.hidden=!can.length;b.textContent='Aprobar todo ('+can.length+')';b.disabled=busy;
+  const old=items.filter(x=>x.stale&&x.canApprove&&x.state!=='ok');const d=$('discard');d.hidden=!old.length;d.textContent='Descartar las que ya no aplican ('+old.length+')';d.disabled=busy;};
  // Si cambian el mes mientras se consulta, al terminar se vuelve a consultar el mes elegido: el resultado nunca
  // queda mostrando otro mes.
  async function load(){if(busy){again=true;$('status').textContent='Cambiaste el mes: consulto '+periodLabel($('period').value)+' en cuanto termine…';return;}busy=true;again=false;$('status').textContent='Consultando…';items=[];render();
@@ -154,11 +164,17 @@ host.className='mc-quick-approvals';
   try{const r=await loadQuickApprovals([picked,following],{onPartial:partial=>{items=partial;$('status').textContent='Ya aparecen las novedades. Sigo buscando en el maestro salarial y las reglas (puede tardar unos segundos)…';render();}});items=r.items;
    $('status').textContent=(items.length?items.length+' pendiente'+(items.length===1?'':'s')+' entre '+periodLabel(picked)+' y '+periodLabel(following)+'.':'No hay nada pendiente en '+periodLabel(picked)+' ni en '+periodLabel(following)+'.')+(r.errors.length?' '+r.errors.join(' '):'');}
   catch(e){$('status').textContent=e.message;}finally{busy=false;render();if(again){again=false;load();}}}
- async function approveAll(){if(busy)return;busy=true;render();const todo=items.filter(x=>x.canApprove&&x.state!=='ok');let ok=0;
+ async function approveAll(){if(busy)return;busy=true;render();const todo=items.filter(x=>x.canApprove&&x.state!=='ok'&&!x.stale);let ok=0;
   for(const [i,x] of todo.entries()){$('status').textContent='Aprobando '+(i+1)+' de '+todo.length+'…';
    x.onProgress=()=>{$('status').textContent='Aprobando '+(i+1)+' de '+todo.length+' · '+x.label+': '+x.progress+'…';};
-   try{await approveOne(x);x.state='ok';ok++;}catch(e){x.state='error';x.message=/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo aprueba otra persona':(e.message||'No se aprobó.');}render();}
+   try{await approveOne(x);x.state='ok';ok++;}catch(e){x.state='error';if(e.code==='LIFECYCLE_STALE')x.stale=true;x.message=/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo aprueba otra persona':(e.message||'No se aprobó.');}render();}
   busy=false;$('status').textContent=ok+' de '+todo.length+' aprobados.'+(ok<todo.length?' Revisá los que quedaron marcados.':'');render();onDone?.();}
+ // Descartar = rechazar con un motivo fijo, sólo lo que ya no aplica; la decisión queda registrada a nombre de quien toca el botón.
+ async function discardOld(){if(busy)return;const old=items.filter(x=>x.stale&&x.canApprove&&x.state!=='ok');if(!old.length)return;busy=true;render();let ok=0;
+  for(const [i,x] of old.entries()){$('status').textContent='Descartando '+(i+1)+' de '+old.length+'…';
+   try{await approveOne({...x,decision:'reject'});x.state='ok';x.discarded=true;ok++;}catch(e){x.message=e.message||'No se descartó.';}render();}
+  busy=false;$('status').textContent=ok+' de '+old.length+' descartadas.';render();onDone?.();}
+ $('discard').addEventListener('click',discardOld);
  $('load').addEventListener('click',load);$('period').addEventListener('change',load);$('approve').addEventListener('click',approveAll);
  // No consulta sola al abrir la pantalla: sus lecturas chocaban con lo que la persona estaba haciendo (503).
  $('status').textContent='Tocá «Ver pendientes» para traer lo que espera tu aprobación.';return {load};

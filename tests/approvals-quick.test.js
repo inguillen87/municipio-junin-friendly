@@ -88,8 +88,12 @@ test('bajas y reingresos entran en «Aprobar todo» y se aprueban con las mismas
     assert.equal(posts.length, 1); assert.equal(posts[0].url, '/api/internal-employment-lifecycle');
     assert.equal(posts[0].body.operation, 'review');
     assert.deepEqual({...posts[0].body.payload, reason: undefined}, {contractId: CONTRACT, proposalId: ID, scopeVersion, decision: 'approve', reason: undefined});
-    // Si el historial cambió desde que se preparó la baja, no se envía nada.
+    // Si el legajo cambió desde que se preparó la baja (p. ej. se anuló el alta), no se aprueba: se avisa y se puede descartar.
     boot.employment = {...boot.employment, version: 'f'.repeat(64)};
-    await assert.rejects(approveOne(rows[0])); assert.equal(posts.length, 1);
+    await assert.rejects(approveOne(rows[0]), e => e.code === 'LIFECYCLE_STALE'); assert.equal(posts.length, 1);
+    const again = (await loadQuickApprovals(['2026-11'])).items.filter(x => x.kind === 'lifecycle');
+    assert.equal(again[0].stale, true); assert.match(again[0].message, /ya no aplica/); assert.equal(again[1].stale, undefined, 'lo que esta cuenta no decide no se consulta');
+    await approveOne({...again[0], decision: 'reject'});
+    assert.equal(posts.length, 2); assert.equal(posts[1].body.payload.decision, 'reject'); assert.match(posts[1].body.payload.reason, /ya no aplica/);
   } finally { globalThis.fetch = saved; }
 });
