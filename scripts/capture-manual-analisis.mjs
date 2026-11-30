@@ -13,7 +13,8 @@ fs.mkdirSync(shots, { recursive: true });
 const months = []; for (let i = 17; i >= 0; i--) { const d = new Date(Date.UTC(2026, 10 - i, 15)); months.push(d.toISOString().slice(0, 7)); }
 const agreements = { '6': [290, 1.0], '1': [80, 1.8], '4': [160, 0.7], '5': [165, 0.8], '13': [55, 0.4], '12': [43, 0.4], '2': [23, 3.2], '11': [12, 1.1], '7': [9, 2.4], '14': [8, 0.5] };
 const payroll = [];
-months.forEach((m, i) => { const infl = 1 + i * 0.022;
+const wobble = i => 1 + 0.035 * Math.sin(i * 1.7) + (i % 4 === 2 ? 0.05 : 0);
+months.forEach((m, i) => { const infl = (1 + i * 0.024) * wobble(i);
   for (const [a, [people, f]] of Object.entries(agreements)) {
     if (m === '2026-11' && !['1', '4', '6'].includes(a)) continue;
     const net = Math.round(people * f * 820000 * infl);
@@ -22,7 +23,7 @@ months.forEach((m, i) => { const infl = 1 + i * 0.022;
     if (/-0[1-3]$/.test(m)) payroll.push({ period: m, kind: 'V', agreement: a, people: Math.round(people * 0.6), gross: String(net * 0.2), deduction: '0', net: String(net * 0.13), employer: '0', origin: 'GRH' });
   } });
 const sites = ['Edificio Nuevo', 'Edificio Viejo', 'Galpón Municipal', 'Compras y Suministros', 'Delegación La Colonia', 'Polideportivo La Colonia'];
-const attendance = months.slice(-9).flatMap((m, i) => sites.map((s, j) => ({ period: m, site: s, marks: Math.max(0, Math.round((2600 - j * 380) * (0.6 + i * 0.05))), people: 40 + j })));
+const attendance = months.slice(-9).flatMap((m, i) => sites.map((s, j) => ({ period: m, site: s, marks: (j >= 3 && i >= 7) || (j === 4 && i < 2) ? 0 : Math.round((2600 - j * 380) * (0.7 + 0.08 * Math.sin(i + j))), people: 40 + j }))).filter(a => a.marks > 0);
 const now = Date.now(), clocks = sites.map((s, j) => ({ site: s, lastMark: j === 0 ? new Date(now - 3600e3).toISOString() : j < 3 ? new Date(now - 18 * 86400e3).toISOString() : new Date(now - 55 * 86400e3).toISOString() }));
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -42,11 +43,11 @@ try {
   const { mark, shot } = manualCapture(page, shots, '#payrollAnalytics');
   await mark([{ sel: '[data-pa-kpis]', n: 1, text: 'El último mes completo: neto, costo total, personas y promedio, con la variación' }, { sel: '.pa-progress', n: 2, text: 'El mes en curso: cuántos convenios ya se cerraron y cuáles faltan' }]);
   await shot('f01-indicadores'); captured.push('f01-indicadores');
-  await mark([{ sel: '[data-pa-chart="trend"]', n: 1, text: 'Neto pagado por mes, apilado por convenio. Pasá el mouse para ver cada valor' }]);
+  await mark([{ sel: '[data-pa-chart="trend"]', n: 1, text: 'Un total por mes. El más oscuro es el último mes completo; el punteado, el mes en curso. Pasá el mouse para ver cada convenio' }]);
   await shot('f02-evolucion'); captured.push('f02-evolucion');
-  await mark([{ sel: '[data-pa-chart="agr"]', n: 1, text: 'Cuánto se lleva cada convenio en el último mes' }, { sel: '[data-pa-chart="kinds"]', n: 2, text: 'Aguinaldo y vacaciones, mes por mes' }]);
+  await mark([{ sel: '[data-pa-chart="agr"]', n: 1, text: 'Cuánto se lleva cada convenio en el último mes' }, { sel: '[data-pa-chart="kinds"]', n: 2, text: 'Aguinaldo, vacaciones y otras liquidaciones del último año' }]);
   await shot('f03-convenios'); captured.push('f03-convenios');
-  await mark([{ sel: '[data-pa-chart="marks"]', n: 1, text: 'Marcas de los relojes por mes y lugar' }, { sel: '[data-pa-clocks]', n: 2, text: 'Qué relojes están al día y cuáles dejaron de enviar' }]);
+  await mark([{ sel: '[data-pa-chart="marks"]', n: 1, text: 'Cada fila es un reloj: un hueco es un mes en que no envió marcas' }, { sel: '[data-pa-clocks]', n: 2, text: 'Qué relojes están al día y cuáles dejaron de enviar' }]);
   await shot('f04-relojes'); captured.push('f04-relojes');
   if (errors.length) throw Error(errors.join(' | '));
   console.log(JSON.stringify({ ok: true, captured }));

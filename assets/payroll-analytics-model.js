@@ -1,7 +1,7 @@
 // Cuentas del «Análisis» (sólo agregados). Sin pantalla: se prueba sola.
 export const AGREEMENTS = Object.freeze({ '1': 'Planta Permanente', '2': 'Funcionarios', '4': 'Personal Temporario', '5': 'Jardines Maternales', '6': 'Personal Interino',
   '7': 'Concejales', '11': 'HCD Secretaría', '12': 'Horas cátedra Deportes', '13': 'Horas cátedra Cultura', '14': 'Orquestas Infantiles' });
-export const KINDS = Object.freeze({ M: 'Mensual', S: 'Aguinaldo', V: 'Vacaciones', O: 'Otras', F: 'Final', P: 'Otras' });
+export const KINDS = Object.freeze({ M: 'Mensual', S: 'Aguinaldo', V: 'Vacaciones', O: 'Otras', F: 'Liquidación final', P: 'Otras' });
 export const agreementName = code => AGREEMENTS[code] ?? 'Convenio ' + code;
 const num = v => Number(v) || 0;
 
@@ -55,6 +55,18 @@ export function byAgreement(rows, period, kind = 'M') {
     x.net += num(r.net); x.people += r.people; out.set(r.agreement, x);
   }
   return [...out.values()].sort((a, b) => b.net - a.net);
+}
+
+/** Liquidaciones fuera de la mensual (aguinaldo, vacaciones, finales, otras) de los últimos meses, la más reciente primero. */
+export function extras(rows, months = 12) {
+  const periods = [...new Set(rows.map(r => r.period))].sort().slice(-months), out = new Map();
+  for (const r of rows) {
+    if (r.kind === 'M' || !periods.includes(r.period)) continue;
+    const kind = ['S', 'V', 'F'].includes(r.kind) ? r.kind : 'O', k = r.period + kind;
+    const x = out.get(k) ?? { period: r.period, kind, name: KINDS[kind], net: 0, people: 0 };
+    x.net += num(r.net); x.people += r.people; out.set(k, x);
+  }
+  return [...out.values()].sort((a, b) => b.period.localeCompare(a.period) || b.net - a.net);
 }
 
 /** Estado de cada reloj por su última marca: al día (≤ 2 días), atrasado (≤ 7) o sin datos. */
