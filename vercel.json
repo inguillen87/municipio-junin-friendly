@@ -73,6 +73,9 @@
     "api/internal-payroll-analytics.js": {
       "maxDuration": 30
     },
+    "api/internal-workforce-analytics.js": {
+      "maxDuration": 30
+    },
     "api/internal-attendance-dedication.js": {
       "maxDuration": 30
     },

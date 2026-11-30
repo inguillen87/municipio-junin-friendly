@@ -584,6 +584,7 @@ const shellFiles = [
   'assets/attendance-dedication-model.js',
   'assets/attendance-dedication.css',
   'assets/payroll-analytics-page.js',
+  'assets/workforce-analytics-page.js',
   'assets/payroll-analytics-model.js',
   'assets/payroll-analytics.css',
   'assets/approvals-inbox.css',
