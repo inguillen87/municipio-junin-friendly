@@ -472,6 +472,7 @@ local-agents/
 !scripts/migrations/274-attendance-dedication-grh-latest.sql
 !scripts/migrations/275-workforce-analytics.sql
 !scripts/migrations/276-clock-workday-issues-join.sql
+!scripts/migrations/277-area-workdays-issues-join.sql
 !scripts/candidates/attendance-area-authority-v1.source.sql.txt
 !scripts/candidates/attendance-area-authority-v1.derived.sql.txt
 !scripts/candidates/attendance-area-history-v1.source.sql.txt
