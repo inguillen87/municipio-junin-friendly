@@ -464,6 +464,7 @@ local-agents/
 !scripts/migrations/266-own-liquidation-states-no-lock.sql
 !scripts/migrations/267-own-close-capacity.sql
 !scripts/migrations/268-own-close-detail-index.sql
+!scripts/migrations/269-own-close-roster-by-run.sql
 !scripts/candidates/attendance-area-authority-v1.source.sql.txt
 !scripts/candidates/attendance-area-authority-v1.derived.sql.txt
 !scripts/candidates/attendance-area-history-v1.source.sql.txt
