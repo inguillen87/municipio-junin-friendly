@@ -17,12 +17,19 @@ export function monthlySeries(rows, kind = 'M') {
   return months.map(m => { const x = byMonth.get(m); return { ...x, cost: x.gross + x.employer, origin: [...x.origin].join(' y ') }; });
 }
 
-/** Indicadores del último mes con datos y su variación contra el anterior. */
+/** Un mes está completo si liquidó al menos el 90 % de las personas de los meses anteriores (un mes con pocos convenios
+ * cargados no se toma como «el último mes»). */
+export function completeMonths(series) {
+  return series.map((m, i) => { const prev = series.slice(Math.max(0, i - 3), i).map(x => x.people); const ref = prev.length ? Math.max(...prev) : m.people;
+    return { ...m, complete: m.people >= 0.9 * ref }; });
+}
+
+/** Indicadores del último mes completo y su variación contra el mes completo anterior. Avisa si hay un mes posterior parcial. */
 export function headline(series) {
-  const last = series.at(-1), prev = series.at(-2);
+  const marked = completeMonths(series), full = marked.filter(m => m.complete), last = full.at(-1), prev = full.at(-2);
   if (!last) return null;
-  const change = (a, b) => b ? (a - b) / b : null;
-  return { period: last.period, net: last.net, cost: last.cost, people: last.people, origin: last.origin,
+  const change = (a, b) => b ? (a - b) / b : null, partial = marked.filter(m => !m.complete && m.period > last.period).map(m => m.period);
+  return { period: last.period, net: last.net, cost: last.cost, people: last.people, origin: last.origin, partial,
     netChange: prev ? change(last.net, prev.net) : null, peopleChange: prev ? last.people - prev.people : null,
     netPerPerson: last.people ? last.net / last.people : null };
 }

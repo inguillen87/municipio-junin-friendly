@@ -37,6 +37,7 @@ export async function mountPayrollAnalytics(host) {
     ['Neto promedio por persona', money(h.netPerPerson ?? 0), 'Origen: ' + h.origin],
   ].map(([k, v, s]) => { const c = el('div', 'pa-kpi'); c.append(el('span', 'pa-kpi-k', k), el('strong', '', v), el('small', '', s)); return c; }));
   $('agr-title').textContent = 'Convenios en ' + monthLabel(h.period, true);
+  if (h.partial.length) host.querySelector('.pa-head p').textContent += ' ' + h.partial.map(p => monthLabel(p, true)).join(' y ') + (h.partial.length > 1 ? ' todavía no están completos' : ' todavía no está completo') + ': faltan convenios por cargar, por eso los indicadores muestran ' + monthLabel(h.period, true) + '.';
   const clocks = clockStatus(data.clocks);
   $('clocks').replaceChildren(...clocks.map(c => { const li = el('li', 'pa-clock pa-' + c.state); li.append(el('b', '', c.site), el('span', '', c.state === 'sin-datos' ? 'Sin marcas' : c.state === 'al-dia' ? 'Al día' : 'Última marca hace ' + Math.round(c.days) + ' días')); return li; }));
 

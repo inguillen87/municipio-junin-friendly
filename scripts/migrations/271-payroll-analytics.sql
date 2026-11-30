@@ -1,8 +1,8 @@
 -- 271 · «Análisis» para el intendente y los funcionarios: totales por mes, tipo de liquidación y convenio.
 -- Sólo lectura y sólo agregados (cantidad de personas y sumas): ningún nombre, legajo ni importe individual.
 -- Fuentes: los hechos mensuales incorporados de GRH (payroll_monthly_fact) de los últimos 24 meses, y los cierres
--- propios de MuniControl (own_payroll_close_event, sin reabrir). Cuando un mes está cerrado en MuniControl, ese mes y
--- tipo se toman de MuniControl. Además, la asistencia: marcas por mes y por lugar, y la última marca de cada reloj.
+-- propios de MuniControl (own_payroll_close_event, sin reabrir). Cuando un convenio está cerrado en MuniControl en un mes,
+-- ese convenio, mes y tipo se toman de MuniControl; los demás convenios siguen viniendo de GRH. Además, la asistencia: marcas por mes y por lugar, y la última marca de cada reloj.
 -- Archivo sin BEGIN/COMMIT: se instala dentro de una única transacción revisada.
 DO $pre$ BEGIN
  IF to_regprocedure('public.attendance_gateway_assert_session_v1(text,uuid,integer,text,uuid,uuid)') IS NULL
@@ -30,14 +30,14 @@ BEGIN
   WHERE e.tenant_id=p_tenant AND e.command='close'
    AND NOT EXISTS(SELECT 1 FROM own_payroll_close_event r WHERE r.tenant_id=e.tenant_id AND r.group_id=e.id AND r.command='reopen')
  ), own_months AS (
-  SELECT DISTINCT period,CASE liquidation_type WHEN 'monthly' THEN 'M' WHEN 'sac' THEN 'S' WHEN 'vacation' THEN 'V' ELSE 'O' END kind FROM own
+  SELECT DISTINCT period,CASE liquidation_type WHEN 'monthly' THEN 'M' WHEN 'sac' THEN 'S' WHEN 'vacation' THEN 'V' ELSE 'O' END kind,coalesce(agreement,'?') agreement FROM own
  ), facts AS (
   SELECT to_char(make_date(f.source_period,f.source_month,1),'YYYY-MM') period,f.payroll_type kind,coalesce(f.dominant_agreement_source_id,'?') agreement,
    count(DISTINCT f.employment_contract_id) people,sum(coalesce(f.total_subject_earnings,0)+coalesce(f.total_non_subject_earnings,0)) gross,
    sum(coalesce(f.employee_withholdings,0)) deduction,sum(coalesce(f.net,0)) net,sum(coalesce(f.employer_contributions,0)) employer,'GRH' origin
   FROM payroll_monthly_fact f
   WHERE f.source_period*100+f.source_month>=since AND f.source_month BETWEEN 1 AND 12
-   AND NOT EXISTS(SELECT 1 FROM own_months o WHERE o.period=to_char(make_date(f.source_period,f.source_month,1),'YYYY-MM') AND o.kind=f.payroll_type)
+   AND NOT EXISTS(SELECT 1 FROM own_months o WHERE o.period=to_char(make_date(f.source_period,f.source_month,1),'YYYY-MM') AND o.kind=f.payroll_type AND o.agreement=coalesce(f.dominant_agreement_source_id,'?'))
   GROUP BY 1,2,3
   UNION ALL
   SELECT period,CASE liquidation_type WHEN 'monthly' THEN 'M' WHEN 'sac' THEN 'S' WHEN 'vacation' THEN 'V' ELSE 'O' END,coalesce(agreement,'?'),

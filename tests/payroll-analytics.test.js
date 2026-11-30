@@ -10,7 +10,7 @@ test('serie mensual, indicadores y convenios', () => {
   const s = monthlySeries(rows);
   assert.deepEqual(s.map(x => [x.period, x.net, x.people]), [['2026-09', 1500, 15], ['2026-10', 1700, 16], ['2026-11', 1200, 10]]);
   const h = headline(s);
-  assert.equal(h.period, '2026-11'); assert.equal(h.origin, 'MuniControl'); assert.ok(Math.abs(h.netChange - (1200 - 1700) / 1700) < 1e-9); assert.equal(h.peopleChange, -6);
+  assert.equal(h.period, '2026-10'); assert.deepEqual(h.partial, ['2026-11']); assert.ok(Math.abs(h.netChange - (1700 - 1500) / 1500) < 1e-9); assert.equal(h.peopleChange, 1);
   assert.deepEqual(byAgreement(rows, '2026-10').map(a => [a.name, a.net]), [['Planta Permanente', 1100], ['Personal Temporario', 600]]);
 });
 
@@ -25,4 +25,11 @@ test('el lector acepta sólo agregados', () => {
   assert.doesNotThrow(() => assertPayrollAnalytics(ok));
   assert.throws(() => assertPayrollAnalytics({ ...ok, payroll: [{ ...rows[0], legajo: '123' }] }));
   assert.throws(() => assertPayrollAnalytics({ ...ok, payroll: [{ ...rows[0], net: 'abc' }] }));
+});
+
+test('un mes con pocos convenios cargados no es «el último mes»', async () => {
+  const { monthlySeries, headline } = await import('../assets/payroll-analytics-model.js');
+  const r = (period, people, net) => ({ period, kind: 'M', agreement: '1', people, gross: '0', deduction: '0', net: String(net), employer: '0', origin: 'GRH' });
+  const h = headline(monthlySeries([r('2026-06', 850, 900), r('2026-07', 855, 950), r('2026-08', 854, 960), r('2026-11', 523, 600)]));
+  assert.equal(h.period, '2026-08'); assert.deepEqual(h.partial, ['2026-11']);
 });
