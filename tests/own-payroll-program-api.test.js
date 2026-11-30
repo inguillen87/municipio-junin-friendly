@@ -18,7 +18,9 @@ test('read requiere ambos permisos; sólo lectura no prepara', async () => { con
 test('recuperación verifica hash; un fallo SQL no expone datos internos', async () => { for (const result of [receipt({ requestSha256: hash('f') }), receipt({ payrollPosted: true })]) { const a = setup({ getSql: async () => ({ query: async () => [{ result }] }) }), res = response(); await a.handler(request(), res); assert.equal(res.statusCode, 503); } const a = setup({ getSql: async () => ({ query: async () => { throw Error('internal db secret'); } }) }), res = response(); await a.handler(request(), res); assert.equal(res.statusCode, 503); assert.ok(!JSON.stringify(res.value).includes('secret')); });
 test('replay conserva clave y cuerpo aunque el catálogo actual haya cambiado', async () => { const a = setup({ getSql: async () => ({ query: async () => [{ result: receipt({ replayed: true }) }] }) }), res = response(); await a.handler(request(), res); assert.equal(res.statusCode, 200); assert.equal(res.headers['Idempotency-Replayed'], 'true'); assert.deepEqual(res.value.data.body, command()); });
 test('pendientes: misma lectura verificada, sin reglas; sólo versiones y propuestas pendientes', async () => {
-  const boot = bootstrap(), a = setup({ getSql: async () => ({ query: async () => [{ result: boot }] }) }), r = request(), out = response();
+  // Sin 279 instalada: la lectura liviana no existe y se resume la lectura completa verificada.
+  const missing = Object.assign(Error('function public.own_program_pending_v1(jsonb) does not exist'), { code: '42883' });
+  const boot = bootstrap(), a = setup({ getSql: async () => ({ query: async q => { if (/own_program_pending_v1/.test(q)) throw missing; return [{ result: boot }]; } }) }), r = request(), out = response();
   r.method = 'GET'; r.query = { resource: 'pending' }; r.url += '?resource=pending'; delete r.body; await a.handler(r, out);
   assert.equal(out.statusCode, 200); const d = out.value.data;
   assert.equal(d.version, 'own-program-pending.v1'); assert.equal(d.program.version, boot.program.version); assert.equal(d.salaryCatalog.version, boot.salaryCatalog.version);

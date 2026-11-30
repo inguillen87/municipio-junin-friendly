@@ -64,7 +64,8 @@ export function monthlyBatches(p) {
 export function salaryMaster(p) {
   const d = p?.data ?? {}, current = d?.catalog?.version;
   const pending = list(d.proposals).filter(x => x && x.status === 'pending');
-  const live = pending.filter(x => typeof current === 'string' && x.baseVersion === current), stale = pending.length - live.length;
+  // La lectura liviana (resource=pending) no trae el catálogo: ahí todas las pendientes cuentan como vigentes, igual que en «Aprobar todo».
+  const live = typeof current === 'string' ? pending.filter(x => x.baseVersion === current) : pending, stale = pending.length - live.length;
   const base = proposals(live, x => text((Array.isArray(x.items) ? x.items.length + ' definiciones · ' : '') + text(x.reason, 80)));
   if (!stale) return base;
   const who = !live.length ? '' : base.reviewable === live.length ? 'Podés revisarla vos.' : base.reviewable ? base.reviewable + ' podés revisarlas vos.' : 'La revisa otra persona: no podés aprobar lo propio ni sin el permiso.';
@@ -75,7 +76,7 @@ export const APPROVAL_SOURCES = Object.freeze([
   { key: 'program', area: 'Liquidaciones', title: 'Programa de cálculo', href: '/nomina#reglas', caps: ['workforce.employee.read', 'payroll.parameter.read'],
     url: () => '/api/internal-own-payroll-program?resource=pending', pick: programProposals },
   { key: 'salary-master', area: 'Liquidaciones', title: 'Maestro salarial', href: '/nomina#parametros', caps: ['workforce.employee.read', 'payroll.parameter.read'],
-    url: () => '/api/internal-native-salary?resource=bootstrap', pick: salaryMaster },
+    url: () => '/api/internal-native-salary?resource=pending', pick: salaryMaster },
   { key: 'parameters', area: 'Liquidaciones', title: 'Parámetros salariales', href: '/nomina#parametros', caps: ['payroll.parameter.read'],
     url: () => '/api/internal-payroll-parameters?resource=list&status=submitted&page=1&limit=50',
     pick: p => { const rows = list(p?.proposals).filter(r => r?.status === 'submitted'); const total = Number.isSafeInteger(p?.total) ? p.total : rows.length;

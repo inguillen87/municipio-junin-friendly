@@ -58,7 +58,9 @@ async function request(query = null, attempt = null, directoryUrl = null) {
     let payload; try { payload = await response.json(); } catch { throw new Error('La respuesta no pudo confirmarse.'); }
     if (generation !== model.generation || document.hidden) throw new StaleRead();
     if ([401, 403].includes(response.status) || payload?.code === 'TIME_CATALOG_SCOPE_CHANGED') {
-      wipe('El acceso cambió o fue retirado. Se retiraron los datos. Volvé a verificar la sesión.'); throw new StaleRead();
+      // Una cuenta sin el permiso no es una sesión vencida: se dice qué falta y a quién pedirlo.
+      const missing = response.status === 403 && payload?.code === 'TIME_CATALOG_FORBIDDEN';
+      wipe(missing ? 'Tu cuenta no tiene permiso para ver turnos y calendarios. Pedíselo a quien administra los accesos.' : 'El acceso cambió o fue retirado. Se retiraron los datos. Volvé a verificar la sesión.'); throw new StaleRead();
     }
     if (!response.ok) {
       // Display only this endpoint's safe contract, never a proxy/HTML error.

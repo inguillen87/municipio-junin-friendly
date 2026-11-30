@@ -99,7 +99,10 @@ test('maestro salarial: pending versions on the catalog in force are counted; ol
   assert.equal(own.count, 1); assert.equal(own.reviewable, 0); assert.equal(own.note, undefined);
   assert.equal(salaryMaster({ data: { catalog: { version: 'now' }, proposals: [p('pending', 'old')] } }).count, 0);
   assert.equal(salaryMaster(null).count, 0);
-  assert.ok(byKey['salary-master'] && byKey['salary-master'].url({}) === '/api/internal-native-salary?resource=bootstrap');
+  // Lectura liviana: sin catálogo, toda pendiente cuenta (igual que «Aprobar todo»; el comando rechaza una vieja).
+  const light = salaryMaster({ ok: true, data: { complete: true, proposals: [p('pending', 'old', { canReview: true }), p('pending', 'old')] } });
+  assert.equal(light.count, 2); assert.equal(light.reviewable, 1); assert.equal(light.note, undefined);
+  assert.ok(byKey['salary-master'] && byKey['salary-master'].url({}) === '/api/internal-native-salary?resource=pending');
   assert.ok(!APPROVAL_ELSEWHERE.some(x => x.title === 'Maestro salarial'));
 });
 
