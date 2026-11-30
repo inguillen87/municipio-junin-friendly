@@ -70,6 +70,9 @@
     "api/internal-payroll-monthly-source-summary.js": {
       "maxDuration": 30
     },
+    "api/internal-payroll-analytics.js": {
+      "maxDuration": 30
+    },
     "api/internal-payroll-bank-report.js": {
       "maxDuration": 30
     },

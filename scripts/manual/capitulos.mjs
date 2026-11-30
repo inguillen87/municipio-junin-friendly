@@ -42,6 +42,27 @@ export const GUIAS = [
     ],
   },
 ];
+GUIAS.push({
+  id: 'aprobaciones', titulo: 'Aprobaciones', para: 'Para quien revisa y aprueba lo que prepara otra persona.',
+  capitulos: [
+    { id: 'bandeja', titulo: 'La bandeja de pendientes', intro: 'Está en «Aprobar todo». Junta en un solo lugar todo lo que espera la revisión de una segunda persona. La bandeja no aprueba nada sola: cada tarjeta lleva a su pantalla.', pasos: [
+      ['a01-bandeja', 'Mirá qué te espera', 'Cada tarjeta es un tipo de pendiente con su cantidad. Arriba dice cuántos te esperan a vos. «Actualizar» vuelve a mirar todo.'],
+      ['a02-tarjeta', 'Abrí y decidí', 'La tarjeta muestra lo más reciente. «Revisar» abre la pantalla donde se ve el detalle completo y se aprueba o se rechaza con un motivo.'],
+    ] },
+    { id: 'regla', titulo: 'Por qué aprueba otra persona', intro: 'Quien prepara algo no puede aprobarlo: así cada cambio pasa por dos manos. Si una cuenta prepara y no hay otra persona para aprobar, el sistema lo avisa en la tarjeta.', pasos: [] },
+  ],
+});
+GUIAS.push({
+  id: 'funcionarios', titulo: 'Intendencia y funcionarios', para: 'Para quien necesita ver los números del municipio de un vistazo, sin datos de ninguna persona.',
+  capitulos: [
+    { id: 'analisis', titulo: 'Sueldos y asistencia, mes a mes', intro: 'Aparece en la pantalla de inicio para quien tiene permiso de consulta. Muestra solo totales: ninguna pantalla de este capítulo deja ver el sueldo o el nombre de una persona. Los meses cerrados en MuniControl reemplazan a los de GRH.', pasos: [
+      ['f01-indicadores', 'El mes de un vistazo', 'Neto pagado, costo total con contribuciones, personas liquidadas y neto promedio, con la diferencia contra el mes anterior.'],
+      ['f02-evolucion', 'Cómo viene el gasto', 'El neto de cada mes, apilado por convenio. Al pasar el mouse se ve el valor de cada convenio en ese mes.'],
+      ['f03-convenios', 'Dónde va la plata', 'Cuánto se lleva cada convenio en el último mes, y los meses con aguinaldo o vacaciones.'],
+      ['f04-relojes', 'Asistencia y relojes', 'Las marcas por mes y por lugar, y qué relojes están al día. Un reloj que no manda marcas aparece en rojo.'],
+    ] },
+  ],
+});
 export const PROBLEMAS = [
   ['«El servidor todavía está guardando esta parte; esperá, se verifica solo»', 'No toques nada. Termina solo en «Listo».'],
   ['«Otra operación está en curso»', 'Esperá un minuto y repetí. Cerrá las pestañas de MuniControl que no uses.'],

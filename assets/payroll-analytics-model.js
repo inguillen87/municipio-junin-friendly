@@ -1,0 +1,50 @@
+// Cuentas del «Análisis» (sólo agregados). Sin pantalla: se prueba sola.
+export const AGREEMENTS = Object.freeze({ '1': 'Planta Permanente', '2': 'Funcionarios', '4': 'Personal Temporario', '5': 'Jardines Maternales', '6': 'Personal Interino',
+  '7': 'Concejales', '11': 'HCD Secretaría', '12': 'Horas cátedra Deportes', '13': 'Horas cátedra Cultura', '14': 'Orquestas Infantiles' });
+export const KINDS = Object.freeze({ M: 'Mensual', S: 'Aguinaldo', V: 'Vacaciones', O: 'Otras', F: 'Final', P: 'Otras' });
+export const agreementName = code => AGREEMENTS[code] ?? 'Convenio ' + code;
+const num = v => Number(v) || 0;
+
+/** Serie mensual del tipo pedido: total y por convenio, en orden de mes. */
+export function monthlySeries(rows, kind = 'M') {
+  const months = [...new Set(rows.filter(r => r.kind === kind).map(r => r.period))].sort();
+  const byMonth = new Map(months.map(m => [m, { period: m, net: 0, gross: 0, employer: 0, people: 0, origin: new Set(), agreements: {} }]));
+  for (const r of rows) {
+    if (r.kind !== kind) continue;
+    const m = byMonth.get(r.period); m.net += num(r.net); m.gross += num(r.gross); m.employer += num(r.employer); m.people += r.people; m.origin.add(r.origin);
+    m.agreements[r.agreement] = (m.agreements[r.agreement] ?? 0) + num(r.net);
+  }
+  return months.map(m => { const x = byMonth.get(m); return { ...x, cost: x.gross + x.employer, origin: [...x.origin].join(' y ') }; });
+}
+
+/** Indicadores del último mes con datos y su variación contra el anterior. */
+export function headline(series) {
+  const last = series.at(-1), prev = series.at(-2);
+  if (!last) return null;
+  const change = (a, b) => b ? (a - b) / b : null;
+  return { period: last.period, net: last.net, cost: last.cost, people: last.people, origin: last.origin,
+    netChange: prev ? change(last.net, prev.net) : null, peopleChange: prev ? last.people - prev.people : null,
+    netPerPerson: last.people ? last.net / last.people : null };
+}
+
+/** Neto del mes por convenio, de mayor a menor. */
+export function byAgreement(rows, period, kind = 'M') {
+  const out = new Map();
+  for (const r of rows) if (r.period === period && r.kind === kind) {
+    const x = out.get(r.agreement) ?? { agreement: r.agreement, name: agreementName(r.agreement), net: 0, people: 0 };
+    x.net += num(r.net); x.people += r.people; out.set(r.agreement, x);
+  }
+  return [...out.values()].sort((a, b) => b.net - a.net);
+}
+
+/** Estado de cada reloj por su última marca: al día (≤ 2 días), atrasado (≤ 7) o sin datos. */
+export function clockStatus(clocks, now = Date.now()) {
+  return clocks.map(c => { const days = c.lastMark ? (now - Date.parse(c.lastMark)) / 86400000 : null;
+    return { site: c.site, lastMark: c.lastMark, days, state: days === null ? 'sin-datos' : days <= 2 ? 'al-dia' : days <= 7 ? 'atrasado' : 'caido' }; })
+    .sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
+}
+
+export const money = (v, short = false) => short && Math.abs(v) >= 1e6
+  ? '$ ' + (v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M'
+  : '$ ' + Math.round(v).toLocaleString('es-AR');
+export const monthLabel = (p, long = false) => new Date(Date.UTC(+p.slice(0, 4), +p.slice(5, 7) - 1, 15)).toLocaleDateString('es-AR', { month: long ? 'long' : 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' });

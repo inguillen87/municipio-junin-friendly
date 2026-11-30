@@ -31,7 +31,7 @@ const pasoHtml = (n, [img, titulo, texto]) => `<li class="paso"><div class="num"
 function guiaHtml(g) {
   let n = 0;
   return `<section class="guia" id="${g.id}"><header class="guia-cab"><h2>${esc(g.titulo)}</h2><p>${esc(g.para)}</p></header>`
-    + g.capitulos.map(c => `<section class="capitulo" id="${g.id}-${c.id}"><h3>${esc(c.titulo)}</h3><p class="intro">${esc(c.intro)}</p><ol class="pasos">${c.pasos.map(p => pasoHtml(++n, p)).join('')}</ol></section>`).join('')
+    + g.capitulos.map(c => `<section class="capitulo" id="${g.id}-${c.id}"><h3>${esc(c.titulo)}</h3><p class="intro">${esc(c.intro)}</p>${c.pasos.length ? '<ol class="pasos">' + c.pasos.map(p => pasoHtml(++n, p)).join('') + '</ol>' : ''}</section>`).join('')
     + '</section>';
 }
 const problemas = `<section class="capitulo" id="problemas"><h3>Si aparece un mensaje</h3><table><thead><tr><th>Mensaje</th><th>Qué hacer</th></tr></thead><tbody>${PROBLEMAS.map(([m, q]) => `<tr><td>${esc(m)}</td><td>${esc(q)}</td></tr>`).join('')}</tbody></table></section>`;
