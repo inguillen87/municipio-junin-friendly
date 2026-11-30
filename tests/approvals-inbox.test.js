@@ -125,3 +125,15 @@ test('a program proposal made on an older program is mentioned but not counted a
   assert.equal(card.count, 1); assert.equal(card.reviewable, 1); assert.equal(card.items[0].what, 'Vigente'); assert.match(card.note, /1 propuesta vieja quedó/);
   assert.equal(programProposals({ data: { ...data, proposals: data.proposals.slice(1) } }).note, undefined);
 });
+
+test('bajas y reingresos: cuenta las pendientes, dice de quién y desde cuándo, y enlaza al legajo', async () => {
+  const { lifecycleMovements, APPROVAL_SOURCES } = await import('../assets/approvals-inbox-model.js');
+  const row = (patch = {}) => ({ status: 'pending', movement: 'terminate', date: '2026-10-01', createdAt: '2026-11-06T12:00:00Z', canReview: true, employeeName: 'PERSONA SINTÉTICA', legajo: '77', contractId: '00000000-0000-4000-8000-000000000001', ...patch });
+  const r = lifecycleMovements({ ok: true, data: { proposals: [row(), row({ canReview: false, movement: 'reenter', date: '2026-11-01' }), row({ status: 'approved' })] } });
+  assert.equal(r.count, 2); assert.equal(r.reviewable, 1);
+  assert.deepEqual(r.items[0], { who: 'PERSONA SINTÉTICA · Legajo 77', when: '06/11', what: 'Baja desde 01/10/2026', href: '/personal?contractId=00000000-0000-4000-8000-000000000001' });
+  assert.equal(r.items[1].what, 'Reingreso desde 01/11/2026');
+  assert.equal(lifecycleMovements(null).count, 0);
+  const source = APPROVAL_SOURCES.find(s => s.key === 'employment-lifecycle');
+  assert.equal(source.url({}), '/api/internal-employment-lifecycle?resource=pending'); assert.deepEqual(source.caps, ['workforce.employee.read', 'employee.record.approve']);
+});

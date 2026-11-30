@@ -46,3 +46,12 @@ test('Vercel raw reader ignores lossy body getter, enforces exact byte count and
  await assert.rejects(readCatalogBody({headers:{'content-length':'1'},body:request().body},{maxBytes:EMPLOYMENT_LIFECYCLE_MAX_BYTES}),{status:400});
  for(const maxBytes of [0,-1,1.5,2**30])await assert.rejects(readCatalogBody({headers:{},body:request().body},{maxBytes}),{status:400});
 });
+test('pendientes del ámbito: una sola consulta sin contrato, con nombre, legajo y contrato para abrir el legajo',async()=>{
+ const pending={version:'native-employment-lifecycle-pending.v1',proposals:[{...summary(),contractId:CONTRACT,employeeName:'PERSONA SINTÉTICA QA',legajo:'5001'}]};
+ const{handler,sql}=setup({result:pending}),res=response();await handler(get({resource:'pending'}),res);
+ assert.equal(res.statusCode,200);assert.deepEqual(res.payload.data,pending);assert.equal(sql.calls.length,1);assert.match(sql.calls[0].query,/native_employment_lifecycle_pending_v1\(\$1::jsonb\)/);assert.equal(sql.calls[0].params.length,1);
+ for(const bad of [{...pending,extra:1},{...pending,proposals:[{...pending.proposals[0],status:'approved'}]},{...pending,proposals:[{...pending.proposals[0],subject:subject()}]}]){
+  const s=setup({result:bad}),r=response();await s.handler(get({resource:'pending'}),r);assert.equal(r.statusCode,503);
+ }
+ const s2=setup({result:pending}),r2=response();await s2.handler(get({resource:'pending',contractId:CONTRACT}),r2);assert.equal(r2.statusCode,400);assert.equal(s2.sql.calls.length,0);
+});

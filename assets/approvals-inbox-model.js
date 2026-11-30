@@ -72,6 +72,16 @@ export function salaryMaster(p) {
   return { ...base, note: [who, plural(stale, 'propuesta vieja quedó', 'propuestas viejas quedaron') + ' sobre una versión anterior: no se pueden aprobar; se rechazan desde Parámetros.'].filter(Boolean).join(' ') };
 }
 
+// Bajas y reingresos: cada uno se decide desde el legajo de la persona, así que el enlace abre ese legajo.
+export function lifecycleMovements(p) {
+  const rows = list(p?.data?.proposals).filter(x => x && x.status === 'pending');
+  const day = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+  return { count: rows.length, reviewable: rows.filter(x => x.canReview === true).length, items: rows.slice(0, 3).map(x => ({
+    who: text([x.employeeName, x.legajo != null ? 'Legajo ' + x.legajo : ''].filter(Boolean).join(' · '), 70), when: shortDate(x.createdAt),
+    what: (x.movement === 'reenter' ? 'Reingreso desde ' : 'Baja desde ') + day(x.date),
+    href: /^[0-9a-f-]{36}$/i.test(x.contractId || '') ? '/personal?contractId=' + x.contractId : undefined })) };
+}
+
 export const APPROVAL_SOURCES = Object.freeze([
   { key: 'program', area: 'Liquidaciones', title: 'Programa de cálculo', href: '/nomina#reglas', caps: ['workforce.employee.read', 'payroll.parameter.read'],
     url: () => '/api/internal-own-payroll-program?resource=pending', pick: programProposals },
@@ -105,6 +115,8 @@ export const APPROVAL_SOURCES = Object.freeze([
     url: () => '/api/internal-municipal-adoption?resource=queue',
     pick: p => { const rows = list(p?.data?.rows).filter(r => r?.proposal?.status === 'pending'); return { count: rows.length, reviewable: rows.filter(r => r.independent === true).length,
       items: rows.slice(0, 3).map(r => ({ who: '', when: '', what: Number.isInteger(r.proposal.total) ? r.proposal.total + (r.proposal.total === 1 ? ' legajo' : ' legajos') : 'Propuesta de adopción' })) }; } },
+  { key: 'employment-lifecycle', area: 'Personas', title: 'Bajas y reingresos', href: '/personal#legajos', caps: ['workforce.employee.read', 'employee.record.approve'],
+    url: () => '/api/internal-employment-lifecycle?resource=pending', pick: lifecycleMovements },
   { key: 'leave', area: 'Personas', title: 'Licencias solicitadas', href: '/acciones', caps: ['actions.read'],
     url: () => '/api/internal-actions?resource=list&caseType=leave_request&type=leave_request&view=authorized&status=submitted&page=1&limit=3',
     pick: p => { const rows = list(p?.data); const total = Number.isSafeInteger(p?.pagination?.total) ? p.pagination.total : rows.length;
