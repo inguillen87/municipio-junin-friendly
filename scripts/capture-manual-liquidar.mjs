@@ -10,6 +10,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { manualLaunchOptions } from './lib/manual-capture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LAST = ['PÉREZ','GÓMEZ','FERNÁNDEZ','LÓPEZ','DÍAZ','MARTÍNEZ','ROMERO','SOSA','TORRES','RUIZ','ÁLVAREZ','BENÍTEZ','ACOSTA','MEDINA','HERRERA','AGUIRRE','PEREYRA','GIMÉNEZ','MOLINA','CASTRO'], FIRST = ['LUCÍA','MARTÍN','ANA','JUAN','SOFÍA','PABLO','LAURA','DIEGO','CLARA','TOMÁS','JULIA','RAÚL','INÉS','MATEO'];
@@ -69,7 +70,7 @@ const server = http.createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = 'http://127.0.0.1:' + server.address().port;
 const shots = path.resolve(process.argv.find(a => a.startsWith('--dir='))?.slice(6) ?? 'verification/manual');
 fs.mkdirSync(shots, { recursive: true });
-const browser = await chromium.launch({ ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
+const browser = await chromium.launch(manualLaunchOptions());
 const page = await browser.newPage({ viewport: { width: 1420, height: 900 }, deviceScaleFactor: 2, locale: 'es-AR' });
 const $ = n => page.locator('[data-bc-' + n + ']');
 // Señalización: anillo, número y una frase junto al elemento. Se borra antes de la siguiente captura.

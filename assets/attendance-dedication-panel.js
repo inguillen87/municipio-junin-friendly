@@ -7,7 +7,7 @@ const NOVELTIES = '/api/internal-own-payroll-novelties', ROSTER = '/api/internal
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const nextMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const monthName = p => new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5, 7)) - 1, 15)).toLocaleDateString('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const label = f => f.concept === '95' ? 'Full Time' : f.concept === '44' ? f.percent + ' %' : '—';
+const label = f => f.concept === '95' ? 'Full Time' : f.concept === '44' ? f.percent + ' %' : 'sin adicional';
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 async function getJson(url, options = {}) {
