@@ -48,3 +48,19 @@ test('el lector rechaza formas inesperadas y meses inválidos', () => {
   assert.throws(() => normalizeDedicationQuery({ period: '2026-13' }));
   assert.deepEqual(normalizeDedicationQuery({ period: '2026-12' }), { period: '2026-12' });
 });
+
+test('lo pagado por GRH completa el mes anterior, suma a quien no tiene marcas y lo fijo se propone solo', async () => {
+  const { mergeDedicationState, dedicationRows, dedicationDecisionRows, currentBatch } = await import('../assets/attendance-dedication-model.js');
+  const c = n => '00000000-0000-0000-0000-00000000000' + n;
+  const history = { period: '2026-11', people: [{ contractId: c(1), legajo: '10', days: 20, completeDays: 20, spanSeconds: 0, aboveSeconds: 30 * 3600, previous: null }] };
+  const state = { grhPrevious: [{ contractId: c(1), legajo: '10', concept: '44', percent: 25 }, { contractId: c(2), legajo: '20', concept: '95', percent: 100 }],
+    fixed: [{ contractId: c(3), legajo: '30', concept: '44', percent: 40 }], batches: [{ batchId: c(9), state: 'returned', events: [] }] };
+  const { history: h, decisions } = mergeDedicationState(history, state);
+  assert.deepEqual(h.people.map(p => p.legajo), ['10', '20', '30']);
+  assert.equal(h.people[0].previous.percent, 25); assert.equal(h.people[1].previous.concept, '95');
+  const rows = dedicationRows(h, decisions);
+  assert.deepEqual(rows[2].final, { concept: '44', percent: 40 });
+  const out = dedicationDecisionRows(rows, decisions);
+  assert.equal(out[2].fixed, true); assert.equal(out[0].fixed, false); assert.equal(out[1].concept, '95'); assert.equal(out[1].decision, 'previous');
+  assert.equal(currentBatch(state).returned.batchId, c(9)); assert.equal(currentBatch(state).live, null);
+});

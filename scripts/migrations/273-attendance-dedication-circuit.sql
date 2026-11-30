@@ -13,7 +13,8 @@ DO $pre$ BEGIN
   OR to_regprocedure('public.tenant_iam_effective_capabilities(uuid)') IS NULL
   OR to_regclass('public.employment_contract') IS NULL OR to_regclass('public.own_payroll_novelty_event') IS NULL
   OR to_regclass('public.payroll_detail_dataset') IS NULL OR to_regclass('public.payroll_detail_statement') IS NULL
-  OR to_regclass('public.tenant_membership') IS NULL THEN
+  OR to_regclass('public.tenant_membership') IS NULL OR to_regclass('public.grh_effective_payroll_monthly_fact_v1') IS NULL
+  OR to_regprocedure('public.payroll_analytics_v1(text,uuid,integer,text,uuid,uuid)') IS NULL THEN
   RAISE EXCEPTION 'M273_DEPENDENCY_MISSING';
  END IF;
 END $pre$;
@@ -91,13 +92,13 @@ BEGIN
   ) ORDER BY b.created_at DESC),'[]') INTO batches
  FROM attendance_dedication_batch b WHERE b.tenant_id=p_tenant AND b.period=p_period;
  -- Fijas: la última decisión de cada contrato en meses anteriores, de envíos no retirados ni devueltos, si quedó fija.
- SELECT coalesce(jsonb_agg(jsonb_build_object('contractId',x.contract_id,'concept',x.concept,'percent',x.percent,'since',x.period)),'[]') INTO fixed
- FROM (SELECT DISTINCT ON (d.contract_id) d.contract_id,d.concept,d.percent,d.fixed,b.period
-   FROM attendance_dedication_decision d JOIN attendance_dedication_batch b ON b.id=d.batch_id
+ SELECT coalesce(jsonb_agg(jsonb_build_object('contractId',x.contract_id,'legajo',x.legacy_legajo,'agreementCode',x.agreement_code,'concept',x.concept,'percent',x.percent,'since',x.period)),'[]') INTO fixed
+ FROM (SELECT DISTINCT ON (d.contract_id) d.contract_id,ec.legacy_legajo,ec.agreement_code,d.concept,d.percent,d.fixed,b.period
+   FROM attendance_dedication_decision d JOIN attendance_dedication_batch b ON b.id=d.batch_id JOIN employment_contract ec ON ec.id=d.contract_id
    WHERE b.tenant_id=p_tenant AND b.period<p_period AND attendance_dedication_batch_state_v1(b.id) IN ('submitted','taken')
    ORDER BY d.contract_id,b.period DESC,b.created_at DESC) x WHERE x.fixed;
  -- Lo que pagó GRH en el recibo mensual del mes base (el último importado de ese mes).
- SELECT coalesce(jsonb_agg(jsonb_build_object('contractId',ec.id,'concept',g.concept,'percent',g.percent)),'[]') INTO grh
+ SELECT coalesce(jsonb_agg(jsonb_build_object('contractId',ec.id,'legajo',ec.legacy_legajo,'agreementCode',ec.agreement_code,'concept',g.concept,'percent',g.percent)),'[]') INTO grh
  FROM (SELECT s.source_legajo,CASE WHEN bool_or(ln->>'code'='95') THEN '95' ELSE '44' END concept,
     CASE WHEN bool_or(ln->>'code'='95') THEN 100 ELSE max((ln->>'quantity')::numeric) FILTER (WHERE ln->>'code'='44') END percent
    FROM (SELECT DISTINCT ON (d.source_period,d.source_month) d.id FROM payroll_detail_dataset d
@@ -190,6 +191,7 @@ GRANT EXECUTE ON FUNCTION public.attendance_dedication_transition_v1(text,uuid,i
 -- La historia de 270 la lee quien decide (Hugo, attendance.review) o quien toma (Noelia), no sólo quien tiene attendance.read.
 DO $h$ DECLARE src text; BEGIN
  src:=pg_get_functiondef('public.attendance_dedication_history_v1(text,uuid,integer,text,uuid,uuid,text)'::regprocedure);
+ IF position('attendance_dedication_has_v1' IN src)>0 THEN RETURN; END IF;
  IF (length(src)-length(replace(src,'ctx:=attendance_gateway_assert_actor_v1(ctx,''attendance.read'');','')))/length('ctx:=attendance_gateway_assert_actor_v1(ctx,''attendance.read'');')<>1 THEN
   RAISE EXCEPTION 'M273_HISTORY_DRIFT';
  END IF;
@@ -198,9 +200,20 @@ DO $h$ DECLARE src text; BEGIN
  EXECUTE src;
 END $h$;
 
+-- El análisis de Inicio (271/272) lee los hechos de GRH por la vista efectiva (096), que aplica la fuente publicada,
+-- en lugar de la tabla de origen. Mismas columnas; sólo cambia de dónde se leen.
+DO $analytics_effective$ DECLARE src text; n int; BEGIN
+ src:=pg_get_functiondef('public.payroll_analytics_v1(text,uuid,integer,text,uuid,uuid)'::regprocedure);
+ IF position('grh_effective_payroll_monthly_fact_v1' IN src)>0 THEN RETURN; END IF;
+ n:=(length(src)-length(replace(src,'FROM payroll_monthly_fact f','')))/length('FROM payroll_monthly_fact f');
+ IF n<>1 THEN RAISE EXCEPTION 'M273_ANALYTICS_DRIFT %',n; END IF;
+ EXECUTE replace(src,'FROM payroll_monthly_fact f','FROM grh_effective_payroll_monthly_fact_v1 f');
+END $analytics_effective$;
+
 DO $v$ BEGIN
  IF (SELECT count(*) FROM pg_proc WHERE proname IN ('attendance_dedication_state_v1','attendance_dedication_submit_v1','attendance_dedication_transition_v1'))<>3
-  OR position('attendance_dedication_has_v1' IN (SELECT prosrc FROM pg_proc WHERE proname='attendance_dedication_history_v1'))=0 THEN
+  OR position('attendance_dedication_has_v1' IN (SELECT prosrc FROM pg_proc WHERE proname='attendance_dedication_history_v1'))=0
+  OR position('grh_effective_payroll_monthly_fact_v1' IN (SELECT prosrc FROM pg_proc WHERE proname='payroll_analytics_v1'))=0 THEN
   RAISE EXCEPTION 'M273_NOT_APPLIED';
  END IF;
 END $v$;

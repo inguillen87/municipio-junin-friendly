@@ -579,6 +579,8 @@ const shellFiles = [
   'assets/attendance-month-calc-model.js',
   'assets/attendance-month-calc.css',
   'assets/attendance-dedication-panel.js',
+  'assets/dedication-inbox.js',
+  'assets/dedication-inbox.css',
   'assets/attendance-dedication-model.js',
   'assets/attendance-dedication.css',
   'assets/payroll-analytics-page.js',

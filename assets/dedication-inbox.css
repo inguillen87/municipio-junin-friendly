@@ -1,0 +1,7 @@
+.di{display:grid;gap:12px;margin:0 0 20px}
+.di-card{display:grid;gap:10px;padding:16px 18px;border:1px solid #c9e8df;border-left:4px solid #0f766e;border-radius:14px;background:#f5fbf9}
+.di-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.di-head b{font-size:1.05rem}.di-head span{color:#4b5b57}
+.di-facts{margin:0;font-variant-numeric:tabular-nums}
+.di-actions{display:flex;flex-wrap:wrap;gap:10px}
+.di textarea{width:100%;max-width:560px;font:inherit;padding:10px 12px;border:1px solid #c9d5d1;border-radius:10px}
+.di-msg{margin:0;min-height:1.2em}.di-msg[data-kind="ok"]{color:#0b5b55}.di-msg[data-kind="error"]{color:#b42318}

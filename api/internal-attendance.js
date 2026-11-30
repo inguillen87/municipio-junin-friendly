@@ -93,7 +93,7 @@ function trustedOrigin(env) {
   return '';
 }
 
-function assertSameOrigin(req, env) {
+export function assertSameOrigin(req, env) {
   const origin = firstHeader(req, 'origin').trim();
   const fetchSite = firstHeader(req, 'sec-fetch-site').trim().toLowerCase();
   if (fetchSite && !['same-origin', 'none'].includes(fetchSite)) {
@@ -115,7 +115,7 @@ function assertSameOrigin(req, env) {
   }
 }
 
-function assertJsonContentType(req) {
+export function assertJsonContentType(req) {
   const mediaType = firstHeader(req, 'content-type').split(';', 1)[0].trim().toLowerCase();
   if (mediaType !== 'application/json') {
     fail('ATTENDANCE_CONTENT_TYPE_REQUIRED', 415, 'Content-Type debe ser application/json');

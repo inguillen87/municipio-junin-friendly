@@ -26,7 +26,9 @@ const same = (a, b) => (a?.concept ?? null) === (b?.concept ?? null) && (a?.perc
  */
 export function dedicationRows(history, decisions = new Map(), rule = DEDICATION_RULE) {
   return (history?.people ?? []).map(p => {
-    const proposal = proposeDedication(p, rule), d = decisions.get(p.contractId) ?? { kind: 'accept' };
+    const proposal = proposeDedication(p, rule);
+    // Sin marcas (reloj caído, licencia) no se quita lo que ya cobraba: por defecto, igual al mes anterior.
+    const d = decisions.get(p.contractId) ?? (proposal.reason === 'sin_marcas' && p.previous ? { kind: 'previous' } : { kind: 'accept' });
     let final;
     if (d.kind === 'previous') final = p.previous ? { concept: p.previous.concept, percent: p.previous.percent } : { concept: null, percent: 0 };
     else if (d.kind === 'none') final = { concept: null, percent: 0 };
@@ -56,4 +58,40 @@ export function dedicationNoveltyRows(rows, period) {
     observation: ('Mayor dedicación ' + period + ': ' + hoursLabel(r.aboveSeconds) + ' sobre 6 h/día en ' + r.completeDays
       + ' días (' + (r.decision === 'accept' ? 'propuesta aceptada' : r.decision === 'previous' ? 'igual al mes anterior' : 'decisión de Personal') + ')').slice(0, 200),
   }));
+}
+
+/**
+ * Junta la historia de marcas (270) con el estado del circuito (273):
+ * - «mes anterior»: lo aprobado en MuniControl o, si no hay, lo que pagó GRH en el recibo del mes base;
+ * - quien cobró 44/95 en GRH o lo tiene fijo, aunque no tenga marcas, entra a la lista para que nadie quede afuera;
+ * - devuelve las decisiones iniciales: lo fijo se propone solo.
+ */
+export function mergeDedicationState(history, state) {
+  const people = new Map((history?.people ?? []).map(p => [p.contractId, { ...p }]));
+  const blank = x => ({ contractId: x.contractId, legajo: x.legajo, agreementCode: x.agreementCode ?? null, days: 0, completeDays: 0, spanSeconds: 0, aboveSeconds: 0, previous: null });
+  for (const g of state?.grhPrevious ?? []) {
+    const p = people.get(g.contractId) ?? blank(g);
+    if (!p.previous) p.previous = { concept: g.concept, percent: Number(g.percent), source: 'GRH' };
+    people.set(g.contractId, p);
+  }
+  const decisions = new Map();
+  for (const f of state?.fixed ?? []) {
+    if (!people.has(f.contractId)) people.set(f.contractId, blank(f));
+    decisions.set(f.contractId, f.concept === '95' ? { kind: 'custom', fullTime: true, fixed: true } : { kind: 'custom', percent: Number(f.percent), fixed: true });
+  }
+  const list = [...people.values()].sort((a, b) => String(a.legajo).localeCompare(String(b.legajo), 'es', { numeric: true }));
+  return { history: { ...history, people: list }, decisions };
+}
+
+/** Filas para guardar el envío (273): una por persona, con lo decidido y si queda fijo. */
+export function dedicationDecisionRows(rows, decisions = new Map()) {
+  return rows.map(r => ({ contractId: r.contractId, decision: r.decision, concept: r.final.concept, percent: r.final.concept ? Number(r.final.percent) : null,
+    fixed: decisions.get(r.contractId)?.fixed === true && !!r.final.concept, note: null }));
+}
+
+/** Último envío del mes y qué puede hacer cada uno con él. */
+export function currentBatch(state) {
+  const live = (state?.batches ?? []).find(b => b.state === 'submitted' || b.state === 'taken');
+  const last = (state?.batches ?? [])[0] ?? null;
+  return { live: live ?? null, last, returned: last?.state === 'returned' ? last : null };
 }
