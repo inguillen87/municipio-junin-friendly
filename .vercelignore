@@ -478,6 +478,7 @@ local-agents/
 !scripts/migrations/280-employment-lifecycle-pending.sql
 !scripts/migrations/281-storage-budget-10gib.sql
 !scripts/migrations/282-school-condition-exact.sql
+!scripts/migrations/283-own-program-storage-budget.sql
 !scripts/candidates/attendance-area-authority-v1.source.sql.txt
 !scripts/candidates/attendance-area-authority-v1.derived.sql.txt
 !scripts/candidates/attendance-area-history-v1.source.sql.txt
