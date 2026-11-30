@@ -105,7 +105,7 @@ try{
       check(traffic.length>0&&traffic.every(r=>r.origin===origin&&r.path==='/api/internal-auth'&&r.method==='GET')&&posts===beforePosts&&writes.length===beforeWrites,reason+': explicit verified same-session fixture restoration makes no SQL-producing HTTP call or POST');
     }finally{page.off('request',watch);}
   }
-  await page.goto(origin+'/nomina-control.html#calculo');await settled();
+  await page.goto(origin+'/nomina-control.html#calculo-detallado');await settled();
   check(posts===0,'opening actual product page never executes payroll');
   check(await scope.locator('h2').innerText()==='Calcular nómina','product tab opens own calculation');
   async function prepare(kind){await select('period').fill(sources.period);await select('period-end').click();await select('type').selectOption('monthly');await select('kind').selectOption(kind);}
@@ -140,7 +140,7 @@ try{
   await select('refresh').click();await settled();await prepare('contracts');await select('picker').click();
   await searchOwnContract();completeRosterProof();await picker.locator('[data-picker-close]').click();await picker.waitFor({state:'hidden'});
   check(await select('picker').evaluate(el=>document.activeElement===el)&&posts===0&&legacyDirectoryRequests.length===legacyBeforePicker,'voluntary own-directory close returns accessible focus without a legacy query or municipal decision');
-  await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/nomina-control.html#calculo');await settled();
+  await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/nomina-control.html#calculo-detallado');await settled();
   await prepare('all');await calculate();
   check((await select('rows').locator('tr').count())===6,'actual saved CPU result renders all concepts');
   check((await select('totals').innerText()).includes('19041'),'totals use actual own employee reference');
@@ -180,12 +180,12 @@ try{
   delay=true;await select('recover').click();const deadline=Date.now()+20000;while(!held&&Date.now()<deadline)await new Promise(r=>setTimeout(r,20));assert.ok(held);
   await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'resumen'});held();held=null;
   check((await select('rows').locator('tr').count())===0,'late response cannot repopulate a closed task');
-  await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'calculo'});await page.waitForFunction(()=>document.querySelector('.own-run').getAttribute('aria-busy')==='false');
+  await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'calculo'});await page.evaluate(()=>{const d=document.getElementById('calculo-detallado');if(d&&!d.open)d.open=true;});await page.waitForFunction(()=>document.querySelector('.own-run').getAttribute('aria-busy')==='false');
   await select('recover').click();await select('result').waitFor({state:'visible'});if(!await select('concept-details').evaluate(el=>el.open))await select('concept-details').locator('summary').click();await select('search').fill('');
   await scope.screenshot({path:prefix+'-desktop.png'});
   await page.screenshot({path:prefix+'-desktop-viewport.png'});
   const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),mobile=await mobileContext.newPage();
-  await mobile.goto(origin+'/nomina-control.html#calculo');await mobile.waitForFunction(()=>document.querySelector('.own-run')?.getAttribute('aria-busy')==='false'&&!document.querySelector('[data-own-fields]').disabled);
+  await mobile.goto(origin+'/nomina-control.html#calculo-detallado');await mobile.waitForFunction(()=>document.querySelector('.own-run')?.getAttribute('aria-busy')==='false'&&!document.querySelector('[data-own-fields]').disabled);
   check(await mobile.locator('.own-run').evaluate(el=>el.getBoundingClientRect().width<=window.innerWidth),'mobile panel fits viewport');
   await mobile.locator('[data-own-history] button').first().click();await mobile.locator('[data-own-result]').waitFor({state:'visible'});
   check(await mobile.locator('[data-own-rows] tr').count()===6,'mobile recovers complete saved concepts without POST');
@@ -226,7 +226,7 @@ try{
   END $review_seed$; SELECT jsonb_build_object('approved',(SELECT count(*) FROM payroll_novelty_batch WHERE status='approved'))`);
   const reviewContext=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true}),reviewPage=await reviewContext.newPage();testPage=reviewPage;reviewPage.on('pageerror',e=>errors.push(e.message));
   const rs=k=>reviewPage.locator('[data-own-'+k+']'),idle=()=>reviewPage.waitForFunction(()=>document.querySelector('.own-run')?.getAttribute('aria-busy')==='false');
-  await reviewPage.goto(origin+'/nomina-control.html#calculo');await reviewPage.waitForFunction(()=>!document.querySelector('[data-own-fields]').disabled);
+  await reviewPage.goto(origin+'/nomina-control.html#calculo-detallado');await reviewPage.waitForFunction(()=>!document.querySelector('[data-own-fields]').disabled);
   await rs('period').fill(sources.period);await rs('period-end').click();await rs('type').selectOption('monthly');await rs('kind').selectOption('all');await rs('confirm').check();
   // Calcular reads every response through a stream. Chromium reports a «no-store» response read that way as aborted most of
   // the time, although the page received it whole, and CDP then has no body for it: asking the browser for that JSON failed

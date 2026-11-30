@@ -61,7 +61,7 @@ const errors={
   OWN_RUN_SESSION_INVALID:'La sesión venció. Volvé a ingresar con la cuenta original.',
   OWN_RUN_NOT_FOUND:'Este intento todavía no está registrado. Podés reintentarlo con el mismo contenido.',
 };
-export function mountOwnPayrollRun(host,{onReview}={}) {
+export function mountOwnPayrollRun(host,{onReview,shown=()=>true}={}) {
   for(const file of ['own-payroll-run-panel.css','employee-picker.css']){
     const href=new URL(file,import.meta.url).href;
     if(![...document.querySelectorAll('link[rel=stylesheet]')].some(l=>l.href===href)){const link=node('link');link.rel='stylesheet';link.href=href;document.head.append(link);}
@@ -623,8 +623,8 @@ export function mountOwnPayrollRun(host,{onReview}={}) {
   $('period-end').addEventListener('click',()=>{if(attempt||busy||!canSelect()||recaptureSource&&recaptureOriginalDate!==null)return;try{$('date').value=ownRunPeriodEnd($('period').value);$('confirm').checked=false;$('date').focus();controls();}catch(error){status(error.message,'warning');}});
   for(const field of ['period','date','type','kind','codes'])$(field).addEventListener('change',()=>{if(attempt)return;$('confirm').checked=false;if(field==='kind')renderKind();controls();});
   $('confirm').addEventListener('change',controls);$('search').addEventListener('input',()=>{page=1;renderRows();});$('prev').addEventListener('click',()=>{page--;renderRows();});$('next').addEventListener('click',()=>{page++;renderRows();});
-  const task=event=>{active=event.detail?.id==='calculo';if(active)refresh();else suspend('Se retiraron los datos al cambiar de tarea. Abrí Calcular para verificar el acceso otra vez.');};
-  const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Al volver se verificará el acceso antes de continuar.',{preservePreparation:true});else{if(!stopped&&host.isConnected&&typeof host.closest==='function'&&!host.closest('[hidden]'))active=true;if(live())refresh({metadataOnly:true});else controls();}};
+  const task=event=>{active=event.detail?.id==='calculo'&&shown();if(active)refresh();else suspend('Se retiraron los datos al cambiar de tarea. Abrí Calcular para verificar el acceso otra vez.');};
+  const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Al volver se verificará el acceso antes de continuar.',{preservePreparation:true});else{if(!stopped&&host.isConnected&&typeof host.closest==='function'&&!host.closest('[hidden]')&&shown())active=true;if(live())refresh({metadataOnly:true});else controls();}};
   const capability=event=>{stopSessionPoll();const caps=ownRunEventCapabilities(event.detail?.tenantCapabilities);if(!access)return;
     if(!hasOwnRunAccess(caps,OWN_RUN_READ)||hasOwnRunAccess(access.caps,OWN_RUN_NOMINAL)&&!hasOwnRunAccess(caps,OWN_RUN_NOMINAL))suspend('Se retiraron los datos por un cambio de permisos. Actualizá el acceso antes de continuar.');
     else{queuedPreparation=null;access.caps=new Set([...access.caps].filter(c=>caps.has(c)));if(!canPrepare())picker.close();$('confirm').checked=false;controls();}
@@ -633,7 +633,11 @@ export function mountOwnPayrollRun(host,{onReview}={}) {
   document.getElementById('logoutButton')?.addEventListener('click',()=>suspend('Sesión cerrada. Se retiraron los datos.'));
   const poll=setInterval(()=>{if(live()&&!busy&&access)return pollSession();},60000);
   window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capability);},{once:true});
-  controls();return {refresh,queuePreparation(context){
+  controls();return {refresh,
+    // Pantalla secundaria plegada: sólo consulta cuando la persona la abre, y suelta todo al plegarla.
+    show(){if(stopped||active)return;active=true;refresh();},
+    hide(){if(!active)return;active=false;suspend('Se retiraron los datos al plegar el cálculo detallado.');},
+    queuePreparation(context){
     if(busy||attempt&&attempt.key!==knownSavedKey)return false;
     if(context?.kind==='annulled-event'){try{queuedPreparation=ownRecaptureContext(context);return true;}catch{return false;}}
     if(!(context?.kind==='consolidated'?(context.liquidationDate===null||ownRunDate(context.liquidationDate)):salaryUuid(context?.runId))||!salaryUuid(context?.key)||typeof context?.accessKey!=='string'||!context.accessKey)return false;
