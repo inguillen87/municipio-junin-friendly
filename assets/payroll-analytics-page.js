@@ -1,7 +1,7 @@
 // «Sueldos y asistencia, mes a mes» para el intendente y los funcionarios: sólo totales, nunca datos de una persona.
 // Se muestra a quien tiene sesión y permiso de lectura de liquidaciones o novedades; para el resto no aparece.
 import { loadCharts } from './mc-chart-loader.js';
-import { monthlySeries, headline, byAgreement, clockStatus, money, monthLabel, agreementName, KINDS } from './payroll-analytics-model.js';
+import { monthlySeries, headline, byAgreement, clockStatus, money, monthLabel, agreementName, KINDS, monthsInProgress } from './payroll-analytics-model.js';
 
 const API = '/api/internal-payroll-analytics';
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -37,7 +37,15 @@ export async function mountPayrollAnalytics(host) {
     ['Neto promedio por persona', money(h.netPerPerson ?? 0), 'Origen: ' + h.origin],
   ].map(([k, v, s]) => { const c = el('div', 'pa-kpi'); c.append(el('span', 'pa-kpi-k', k), el('strong', '', v), el('small', '', s)); return c; }));
   $('agr-title').textContent = 'Convenios en ' + monthLabel(h.period, true);
-  if (h.partial.length) host.querySelector('.pa-head p').textContent += ' ' + h.partial.map(p => monthLabel(p, true)).join(' y ') + (h.partial.length > 1 ? ' todavía no están completos' : ' todavía no está completo') + ': faltan convenios por cargar, por eso los indicadores muestran ' + monthLabel(h.period, true) + '.';
+  const inProgress = monthsInProgress(data.payroll);
+  for (const m of inProgress) {
+    const note = el('p', 'pa-progress');
+    note.append(el('b', '', (t => t[0].toUpperCase() + t.slice(1))(monthLabel(m.period, true)) + ' en curso'), el('span', '', m.people.toLocaleString('es-AR') + ' personas cerradas en ' + m.done.length + ' de ' + (m.done.length + m.missing.length) + ' convenios'));
+    if (m.missing.length) note.title = 'Faltan: ' + m.missing.join(', ');
+    const bar = el('span', 'pa-progress-bar'); bar.style.setProperty('--pa-done', String(m.done.length / Math.max(1, m.done.length + m.missing.length)));
+    note.append(bar, el('small', '', m.missing.length ? 'Faltan ' + m.missing.join(', ') : 'Todos los convenios cerrados'));
+    host.querySelector('.pa-head').after(note);
+  }
   const clocks = clockStatus(data.clocks);
   $('clocks').replaceChildren(...clocks.map(c => { const li = el('li', 'pa-clock pa-' + c.state); li.append(el('b', '', c.site), el('span', '', c.state === 'sin-datos' ? 'Sin marcas' : c.state === 'al-dia' ? 'Al día' : 'Última marca hace ' + Math.round(c.days) + ' días')); return li; }));
 
@@ -47,10 +55,11 @@ export async function mountPayrollAnalytics(host) {
   const base = { color: PALETTE, textStyle: { fontFamily: 'Inter, system-ui, sans-serif', color: ink }, animationDuration: 700, tooltip: { trigger: 'axis', valueFormatter: v => money(v) } };
   const charts = [];
   const chart = (k, option) => { const c = echarts.init($('chart="' + k + '"') ?? host.querySelector('[data-pa-chart="' + k + '"]')); c.setOption({ ...base, ...option }); charts.push(c); return c; };
+  const trend = series.filter(x => !inProgress.some(m => m.period === x.period));
   const top = byAgreement(data.payroll, h.period).slice(0, 6).map(a => a.agreement);
-  chart('trend', { grid, legend: { top: 0, type: 'scroll' }, xAxis: { type: 'category', data: series.map(s => monthLabel(s.period)) }, yAxis: { type: 'value', splitNumber: 4, axisLabel: { hideOverlap: true, formatter: v => money(v, true) } },
-    series: [...top.map(a => ({ name: agreementName(a), type: 'line', stack: 'neto', areaStyle: { opacity: .85 }, symbol: 'none', smooth: true, data: series.map(s => s.agreements[a] ?? 0) })),
-      { name: 'Otros', type: 'line', stack: 'neto', areaStyle: { opacity: .85 }, symbol: 'none', smooth: true, data: series.map(s => Object.entries(s.agreements).filter(([a]) => !top.includes(a)).reduce((t, [, v]) => t + v, 0)) }] });
+  chart('trend', { grid, legend: { top: 0, type: 'scroll' }, xAxis: { type: 'category', data: trend.map(s => monthLabel(s.period)) }, yAxis: { type: 'value', splitNumber: 4, axisLabel: { hideOverlap: true, formatter: v => money(v, true) } },
+    series: [...top.map(a => ({ name: agreementName(a), type: 'line', stack: 'neto', areaStyle: { opacity: .85 }, symbol: 'none', smooth: true, data: trend.map(s => s.agreements[a] ?? 0) })),
+      { name: 'Otros', type: 'line', stack: 'neto', areaStyle: { opacity: .85 }, symbol: 'none', smooth: true, data: trend.map(s => Object.entries(s.agreements).filter(([a]) => !top.includes(a)).reduce((t, [, v]) => t + v, 0)) }] });
   const agr = byAgreement(data.payroll, h.period).reverse();
   chart('agr', { grid: { ...grid, right: 76 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: v => money(v) }, xAxis: { type: 'value', splitNumber: 3, axisLabel: { hideOverlap: true, formatter: v => money(v, true) } }, yAxis: { type: 'category', data: agr.map(a => a.name) },
     series: [{ type: 'bar', data: agr.map(a => a.net), itemStyle: { color: '#0f6b5b', borderRadius: [0, 6, 6, 0] }, label: { show: true, position: 'right', formatter: p => money(p.value, true) } }] });

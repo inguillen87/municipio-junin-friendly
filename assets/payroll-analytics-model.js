@@ -17,6 +17,19 @@ export function monthlySeries(rows, kind = 'M') {
   return months.map(m => { const x = byMonth.get(m); return { ...x, cost: x.gross + x.employer, origin: [...x.origin].join(' y ') }; });
 }
 
+/** Meses en curso (después del último completo): qué convenios ya están y cuáles faltan, contra el último mes completo. */
+export function monthsInProgress(rows, kind = 'M') {
+  const series = completeMonths(monthlySeries(rows, kind)), last = series.filter(m => m.complete).at(-1);
+  if (!last) return [];
+  const expected = Object.keys(last.agreements);
+  return series.filter(m => !m.complete && m.period > last.period).map(m => {
+    const done = Object.keys(m.agreements);
+    return { period: m.period, people: m.people, net: m.net, origin: m.origin,
+      done: done.map(agreementName).sort((a, b) => a.localeCompare(b, 'es')),
+      missing: expected.filter(a => !done.includes(a)).map(agreementName).sort((a, b) => a.localeCompare(b, 'es')) };
+  });
+}
+
 /** Un mes está completo si liquidó al menos el 90 % de las personas de los meses anteriores (un mes con pocos convenios
  * cargados no se toma como «el último mes»). */
 export function completeMonths(series) {

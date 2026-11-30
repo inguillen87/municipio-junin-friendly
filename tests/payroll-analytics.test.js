@@ -33,3 +33,14 @@ test('un mes con pocos convenios cargados no es «el último mes»', async () =>
   const h = headline(monthlySeries([r('2026-06', 850, 900), r('2026-07', 855, 950), r('2026-08', 854, 960), r('2026-11', 523, 600)]));
   assert.equal(h.period, '2026-08'); assert.deepEqual(h.partial, ['2026-11']);
 });
+
+test('el mes en curso dice qué convenios faltan contra el último mes completo', async () => {
+  const { monthsInProgress } = await import('../assets/payroll-analytics-model.js');
+  const r = (period, agreement, people, net) => ({ period, kind: 'M', agreement, people, net: String(net), gross: '0', employer: '0', origin: 'GRH' });
+  const rows = [r('2026-09', '1', 80, 100), r('2026-09', '4', 160, 100), r('2026-09', '6', 290, 100), r('2026-09', '2', 23, 50),
+    r('2026-10', '1', 80, 100), r('2026-10', '4', 160, 100), r('2026-10', '6', 290, 100), r('2026-10', '2', 23, 50),
+    { ...r('2026-11', '1', 75, 90), origin: 'MuniControl' }];
+  const [m] = monthsInProgress(rows);
+  assert.equal(m.period, '2026-11'); assert.deepEqual(m.done, ['Planta Permanente']);
+  assert.deepEqual(m.missing, ['Funcionarios', 'Personal Interino', 'Personal Temporario']);
+});

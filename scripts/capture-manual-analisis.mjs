@@ -15,6 +15,7 @@ const agreements = { '6': [290, 1.0], '1': [80, 1.8], '4': [160, 0.7], '5': [165
 const payroll = [];
 months.forEach((m, i) => { const infl = 1 + i * 0.022;
   for (const [a, [people, f]] of Object.entries(agreements)) {
+    if (m === '2026-11' && !['1', '4', '6'].includes(a)) continue;
     const net = Math.round(people * f * 820000 * infl);
     payroll.push({ period: m, kind: 'M', agreement: a, people: people + (i % 3) - 1, gross: String(net * 1.42), deduction: String(net * 0.42), net: String(net), employer: String(net * 0.24), origin: m === '2026-11' ? 'MuniControl' : 'GRH' });
     if (m.endsWith('-06') || m.endsWith('-12')) payroll.push({ period: m, kind: 'S', agreement: a, people, gross: String(net * 0.7), deduction: String(net * 0.2), net: String(net * 0.5), employer: '0', origin: 'GRH' });
@@ -39,7 +40,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await page.locator('#payrollAnalytics canvas').first().waitFor({ timeout: 30000 }); await page.waitForTimeout(1500);
   const { mark, shot } = manualCapture(page, shots, '#payrollAnalytics');
-  await mark([{ sel: '[data-pa-kpis]', n: 1, text: 'El último mes: neto, costo total, personas y promedio, con la variación' }]);
+  await mark([{ sel: '[data-pa-kpis]', n: 1, text: 'El último mes completo: neto, costo total, personas y promedio, con la variación' }, { sel: '.pa-progress', n: 2, text: 'El mes en curso: cuántos convenios ya se cerraron y cuáles faltan' }]);
   await shot('f01-indicadores'); captured.push('f01-indicadores');
   await mark([{ sel: '[data-pa-chart="trend"]', n: 1, text: 'Neto pagado por mes, apilado por convenio. Pasá el mouse para ver cada valor' }]);
   await shot('f02-evolucion'); captured.push('f02-evolucion');
