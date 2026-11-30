@@ -37,7 +37,7 @@
       "maxDuration": 25
     },
     "api/internal-attendance.js": {
-      "maxDuration": 20
+      "maxDuration": 60
     },
     "api/internal-grh-source-preview.js": {
       "maxDuration": 20

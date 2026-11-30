@@ -146,7 +146,7 @@ export function mountAttendancePreparte(host,{ canUse, unavailableReason=()=>nul
   function counts(){const count=[...decisions.values()].filter(d=>d.selected).length,rows=visible();$('[data-ap-count]').textContent=`${rows.length} coincidencias · Página ${page} de ${Math.max(1,Math.ceil(rows.length/25))} · ${count} seleccionados en todo el preparte`;}
   function clear(){serial++;data=null;decisions=new Map();page=1;tdDecisions=new Map();tdPage=1;exceptions=null;clearCorrections();$('[data-ap-rows]').replaceChildren();$('[data-ap-td-rows]').replaceChildren();$('[data-ap-result]').hidden=true;$('[data-ap-reference]').value='';$('[data-ap-reviewed]').checked=false;$('[data-ap-search]').value='';$('[data-ap-filter]').value='all';status('Preparte descartado. Las novedades guardadas no se modificaron.');controls();}
   async function read(query,evidence){const params=new URLSearchParams({resource:'clock-preparte',...query,...(evidence?{evidence}:{})});
-    const response=await fetch('/api/internal-attendance?'+params,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(25000),headers:{Accept:'application/json'}});
+    const response=await fetch('/api/internal-attendance?'+params,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(60000),headers:{Accept:'application/json'}});
     let result;try{result=await response.json();}catch{throw Error('La fuente no devolvió un preparte válido.');}
     if(!response.ok){const error=Object.assign(Error(result.error||'No se pudo consultar el preparte.'),{status:response.status});if([401,403].includes(response.status)){clear();status(error.message,true);onDenied?.(error);}throw error;}
     return verifyPreparte(result,query.period,query.site);

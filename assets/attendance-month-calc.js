@@ -16,7 +16,7 @@ const monthName = p => new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5
 const ago = h => h === null ? 'sin datos' : h < 1 ? 'hace minutos' : h < 48 ? 'hace ' + Math.round(h) + ' h' : 'hace ' + Math.round(h / 24) + ' días';
 
 async function getJson(url) {
-  const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(45000) });
+  const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(65000) });
   let j = null; try { j = await r.json(); } catch {}
   if (!r.ok || !j || j.ok === false) throw Object.assign(Error(j?.error || 'No se pudo consultar.'), { status: r.status });
   return j;
