@@ -42,3 +42,6 @@
 .mc-work-frequent-list{display:grid;gap:6px}
 .mc-work-frequent-item{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
 .mc-work-frequent-item:hover,.mc-work-frequent-item:focus-visible{background:rgba(255,255,255,.18);outline:2px solid rgba(255,255,255,.5);outline-offset:1px}
+.mc-work-shortcuts{display:grid;gap:6px;margin:10px 0 14px}
+.mc-work-shortcut{display:block;padding:10px 12px;border-radius:10px;background:#f0b429;color:#123244;font-weight:800;font-size:.9rem;text-decoration:none}
+.mc-work-shortcut:hover,.mc-work-shortcut:focus-visible{background:#ffd166;outline:2px solid #fff;outline-offset:1px}

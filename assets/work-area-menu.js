@@ -1,4 +1,4 @@
-import { WORK_AREAS, classifyWorkItem, matchesMenuQuery } from './work-area-model.js';
+import { WORK_AREAS, classifyWorkItem, matchesMenuQuery, menuShortcuts } from './work-area-model.js';
 import { mountLiquidacionesMenu } from './liquidaciones-menu.js';
 import { readWorkUsage, countWorkUse } from './work-area-usage.js';
 import './reason-defaults.js';
@@ -43,8 +43,8 @@ export async function mountWorkAreaMenu(){
   const mobile=make('button',null,'mc-work-toggle');mobile.type='button';mobile.setAttribute('aria-controls','mcWorkAreaBody');
   const mobileTitle=make('span','Áreas de trabajo'),mobileCurrent=make('strong','Inicio');mobile.append(mobileTitle,mobileCurrent);
   const body=make('div',null,'mc-work-body');body.id='mcWorkAreaBody';
-  const searchBox=make('div',null,'mc-work-search'),label=make('label','Buscar módulo');label.htmlFor='mcWorkAreaSearch';
-  const input=make('input');input.id='mcWorkAreaSearch';input.type='search';input.maxLength=100;input.autocomplete='off';input.placeholder='Nombre de módulo o área';
+  const searchBox=make('div',null,'mc-work-search'),label=make('label','Buscar');label.htmlFor='mcWorkAreaSearch';
+  const input=make('input');input.id='mcWorkAreaSearch';input.type='search';input.maxLength=100;input.autocomplete='off';input.placeholder='Qué querés hacer: 931, banco, aguinaldo…';
   const searchHelp=make('small','Alt + M para buscar');input.setAttribute('aria-describedby','mcWorkAreaHelp');searchHelp.id='mcWorkAreaHelp';
   const clear=make('button','Limpiar búsqueda','mc-work-clear');clear.type='button';clear.hidden=true;
   searchBox.append(label,input,searchHelp,clear);
@@ -53,7 +53,8 @@ export async function mountWorkAreaMenu(){
   // «Lo que más usás»: hasta seis accesos según el uso de esta persona en este navegador. Sólo cuenta clics por acceso;
   // no guarda datos de personas ni de liquidaciones. Respeta los mismos permisos que el menú.
   const frequent=make('div',null,'mc-work-frequent'),frequentTitle=make('p','Lo que más usás','mc-work-frequent-title'),frequentList=make('div',null,'mc-work-frequent-list');frequent.append(frequentTitle,frequentList);frequent.hidden=true;
-  body.append(searchBox,frequent,homeList,areaList,status);nav.append(mobile,body);
+  const shortcuts=make('div',null,'mc-work-shortcuts');shortcuts.hidden=true;
+  body.append(searchBox,shortcuts,frequent,homeList,areaList,status);nav.append(mobile,body);
   const groups=new Map();
   for(const definition of WORK_AREAS){
     const group=definition.id==='liquidaciones'&&payroll?payroll:make('details');
@@ -114,7 +115,10 @@ export async function mountWorkAreaMenu(){
     for(const [id,g]of groups){const visible=entries.some(e=>e.area===id&&e.item.getAttribute('data-work-filtered')==='false'&&!e.item.hidden&&!e.item.hasAttribute('data-mc-capability-denied'));hidden(g.group,!visible);attr(g.group,'data-active',id===active);if(query&&visible)g.group.open=true;else if(active!==lastActive)g.group.open=id===active;}
     hidden(homeList,!entries.some(e=>e.area==='inicio'&&e.item.getAttribute('data-work-filtered')==='false'&&!e.item.hidden));
     const currentLabel=groups.get(active)?.label||'Inicio';if(mobileCurrent.textContent!==currentLabel)mobileCurrent.textContent=currentLabel;
-    const statusText=query?(count?count+(count===1?' acceso encontrado · Enter para abrir':' accesos encontrados · Enter abre el primero'):'No hay accesos habilitados con ese nombre.'):'Abrí un área para ver sus tareas.';
+    let statusText=query?(count?count+(count===1?' acceso encontrado · Enter para abrir':' accesos encontrados · Enter abre el primero'):'No hay accesos habilitados con ese nombre.'):'Abrí un área para ver sus tareas.';
+    // Atajos por palabra clave (931, banco, aguinaldo…): van primero y llevan a la pantalla exacta.
+    const hits=menuShortcuts(query);while(shortcuts.firstChild)shortcuts.removeChild(shortcuts.firstChild);if(hits.length){shortcuts.append(make('p','Ir directo','mc-work-frequent-title'));for(const h of hits){const a=make('a',h.label,'mc-work-shortcut');a.href=h.href;shortcuts.append(a);}}hidden(shortcuts,!hits.length);
+    if(query&&!count&&hits.length)statusText=hits.length+(hits.length===1?' atajo · Enter para abrir':' atajos · Enter abre el primero');
     if(status.textContent!==statusText)status.textContent=statusText;hidden(clear,!query);lastActive=active;mobileState();renderFrequent();
   }
   const schedule=()=>{if(!scheduled&&!suspended){scheduled=true;queueMicrotask(render);}};
@@ -123,6 +127,8 @@ export async function mountWorkAreaMenu(){
   // Enter desde la búsqueda va directo al primer acceso encontrado: escribir el nombre y Enter, sin abrir menús a mano.
   input.addEventListener('keydown',event=>{if(event.key!=='Enter'||!input.value.trim())return;event.preventDefault();
     const first=entries.find(e=>e.item.getAttribute('data-work-filtered')==='false'&&!e.item.hidden&&!e.item.hasAttribute('data-mc-capability-denied'));
+    const hit=menuShortcuts(input.value)[0];
+    if(!first&&hit){location.href=hit.href;return;}
     if(first){countUse(first.item);first.item.click();if(mobileMedia.matches){mobileOpen=false;mobileState();}}});
   mobile.addEventListener('click',()=>{mobileOpen=!mobileOpen;mobileState();if(mobileOpen)input.focus();});mobileMedia.addEventListener('change',mobileState);
   for(const [id,g]of groups)g.group.addEventListener('toggle',()=>{if(suspended||!g.group.open||input.value.trim())return;for(const [other,group]of groups)if(other!==id)group.group.open=false;});

@@ -27,3 +27,28 @@ export function classifyWorkItem({view='',file=''}={}) {
 }
 export const normalizeMenuText=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 export function matchesMenuQuery(text,query){const value=normalizeMenuText(text);return normalizeMenuText(query).split(' ').filter(Boolean).every(term=>value.includes(term));}
+
+// Atajos del buscador: palabras que usa la gente (931, banco, aguinaldo, recibo…) → la pantalla exacta.
+// Sólo navegan: cada pantalla sigue pidiendo sus propios permisos.
+export const MENU_SHORTCUTS = Object.freeze([
+  ['F.931 del mes (MuniControl)', '/nomina#f931', 'f931 931 afip arca sicoss declaracion jurada aportes contribuciones seguridad social'],
+  ['Archivo del banco (MuniControl)', '/nomina#banco', 'banco bna nacion credicoop acreditacion transferencia txt cbu pagar pago sueldos deposito salida bancaria'],
+  ['Recibos de sueldo (MuniControl)', '/nomina#recibos', 'recibo recibos boleta comprobante sueldo haberes emitir'],
+  ['Reporte del mes (MuniControl)', '/nomina#reportes', 'reporte reportes informe planilla excel pdf totales liquidacion mes'],
+  ['Cerrar el mes', '/nomina#cierre', 'cerrar cierre mes periodo firme reabrir'],
+  ['Calcular sueldos', '/nomina#calculo', 'calcular liquidar liquidacion sueldo sueldos haberes convenio'],
+  ['Confirmar o anular', '/nomina#decisiones', 'confirmar anular corregir error persona'],
+  ['Preparar el mes siguiente', '/nomina#resumen', 'mes nuevo siguiente preparar copiar diciembre enero antiguedad jornada condiciones'],
+  ['Aprobar todo lo del mes', '/novedades-nomina.html#aprobar', 'aprobar aprobacion pendientes autorizar revisar aprobar todo'],
+  ['Aguinaldo', '/novedades-nomina.html#aguinaldo', 'aguinaldo sac medio aguinaldo junio diciembre'],
+  ['Convenios docentes y correcciones', '/novedades-nomina.html#docentes', 'docentes docente jardines maternales horas catedra orquestas convenio 5 12 13 14 seguro mutual 606'],
+  ['Cargar novedades', '/novedades-nomina.html', 'novedad novedades horas extra descuento inasistencia falta presentismo ausencia sindicato planilla'],
+  ['Antigüedad salarial', '/nomina#antiguedad', 'antiguedad anos ingreso'],
+  ['Reglas de cálculo', '/nomina#reglas', 'reglas formulas calculo programa conceptos'],
+  ['Maestro salarial (importes)', '/nomina#parametros', 'maestro sueldo basico escala importes categorias valores'],
+  ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
+].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
+export function menuShortcuts(query, limit = 6) {
+  const q = normalizeMenuText(query); if (!q) return [];
+  return MENU_SHORTCUTS.filter(s => matchesMenuQuery(s.label + ' ' + s.keywords, q)).slice(0, limit);
+}
