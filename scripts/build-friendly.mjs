@@ -577,6 +577,7 @@ const shellFiles = [
   'assets/sac-prepare-model.js',
   'assets/sac-prepare-panel.js',
   'assets/docentes-enable-panel.js',
+  'assets/payroll-month-guide.js',
   'assets/sac-program-compose.js',
   'assets/docentes-2026-11-data.js',
   'assets/month-prepare.js',
