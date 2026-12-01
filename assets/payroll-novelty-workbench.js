@@ -22,7 +22,6 @@ import {mountMonthlyCorrection} from './payroll-monthly-correction.js';
 import {mountOwnPayrollNovelties} from './own-payroll-novelties-panel.js';
 import {mountQuickApprovals} from './approvals-quick.js';
 import {mountSacPrepare} from './sac-prepare-panel.js';
-import {mountDocentesEnable} from './docentes-enable-panel.js';
 import {attachConceptHelp,attachCostCenterHelp} from './code-name-help.js';
 
 const API_URL = '/api/internal-payroll-novelties';
@@ -1432,7 +1431,7 @@ function initialize() {
     if (encodingChanged) { byId('bulkSource').value='';byId('bulkFile').value='';showMessage('info','Codificación cambiada','Cargá nuevamente el archivo para decodificar sus bytes con la opción elegida.'); }
   });
   fixedNovelties = mountFixedNovelties(byId('fixedNovelties'), locked => {fixedLocked=locked;applyMonthlyLocks();});
-  {const host=byId('ownNativeBulkNovelties');if(host){const quick=document.createElement('section');host.before(quick);mountQuickApprovals(quick);const sac=document.createElement('section');host.before(sac);mountSacPrepare(sac);const doc=document.createElement('section');host.before(doc);mountDocentesEnable(doc);}}
+  {const host=byId('ownNativeBulkNovelties');if(host){const quick=document.createElement('section');host.before(quick);mountQuickApprovals(quick);const sac=document.createElement('section');host.before(sac);mountSacPrepare(sac);const doc=document.createElement('section');host.before(doc);import('./docentes-enable-panel.js').then(m=>m.mountDocentesEnable(doc)).catch(()=>doc.remove());}}
   ownBulkNovelties = mountOwnPayrollNovelties(byId('ownNativeBulkNovelties'), locked => {if(ownBulkLocked!==locked){ownBulkLocked=locked;applyMonthlyLocks();}});
   employeePicker = createEmployeePicker({
     canUse: () => !pendingWrite && !monthlyContractId && document.body.dataset.busy !== 'true' && !byId('entrySection').hidden && hasCapability('payroll.novelty.prepare'),
