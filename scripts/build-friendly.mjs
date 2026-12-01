@@ -574,6 +574,8 @@ const shellFiles = [
   'assets/approvals-inbox-model.js',
   'assets/approvals-inbox.js',
   'assets/approvals-quick.js',
+  'assets/sac-prepare-model.js',
+  'assets/sac-prepare-panel.js',
   'assets/month-prepare.js',
   'assets/attendance-month-calc.js',
   'assets/attendance-month-calc-model.js',
