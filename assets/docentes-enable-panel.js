@@ -11,8 +11,10 @@ import {ownNoveltyBootstrap} from './own-payroll-novelties-model.js';
 import {salaryNativeBootstrap, salaryNativeDraft, prepareSalaryNative} from './own-contract-salary-conditions-native-model.js';
 import {seniorityBootstrap, prepareSeniority} from './own-salary-seniority-model.js';
 import {workingTimeBootstrap, prepareWorkingTime} from './own-contract-working-time-model.js';
+import {buildSac} from './sac-program-compose.js';
 
 const AGREEMENTS = ['5', '12', '13', '14'];
+const SAC_AGREEMENTS = ['1', '2', '4', '6', '7', '11', '5', '12', '13', '14'];
 const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
 async function sha256(text) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join(''); }
 async function getJson(url) {
@@ -39,12 +41,20 @@ export async function docentesState(delta) {
   const salary = await readSalary();
   const have = new Set(salary.catalog.items.map(salaryRowKey));
   const missing = delta.catalog.filter(x => !have.has(salaryRowKey(x)));
+  // Aguinaldo: concepto 3 en el maestro para cada convenio con reglas mensuales propias que todavía no lo tenga.
+  const act = x => x.validFrom <= '2026-11' && (x.validUntil === null || x.validUntil >= '2026-11');
+  for (const a of SAC_AGREEMENTS) {
+    if (salary.catalog.items.some(x => x.agreementCode === a && x.kind === 'concept' && x.code === '3' && (x.validUntil === null || x.validUntil >= '2026-12')) || missing.some(x => x.agreementCode === a && x.kind === 'concept' && x.code === '3')) continue;
+    const t = salary.catalog.items.find(x => x.agreementCode === a && x.kind === 'concept' && x.code === '1' && act(x)) ?? missing.find(x => x.agreementCode === a && x.kind === 'concept' && x.code === '1');
+    if (t) missing.push({...structuredClone(t), code: '3', unit: 'days', label: 'S.A.C. (AGUINALDO)', nature: 'remuneration', value: null, validFrom: '2026-12', validUntil: null, ruleReference: 'Aguinaldo: mejor remuneración del semestre / 360 × días (GRH concepto 3).'});
+  }
   const salaryPending = salary.proposals.some(p => p.status === 'pending');
   const programme = ownProgramBootstrap(await getJson('/api/internal-own-payroll-program?resource=bootstrap'));
   const def = programme.program.definition;
   const present = AGREEMENTS.filter(a => def?.rules.some(r => r.agreementCode === a));
   const programPending = programme.proposals.some(p => p.status === 'pending');
-  return {salary, programme, missing, salaryPending, programPending, present};
+  const sacMissing = SAC_AGREEMENTS.filter(a => !def?.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
+  return {salary, programme, missing, salaryPending, programPending, present, sacMissing};
 }
 
 export async function proposeSalary(state) {
@@ -52,7 +62,7 @@ export async function proposeSalary(state) {
   if (!missing.length) return null;
   const payload = salaryCommand({command: 'propose', scopeVersion: salary.scopeVersion, baseVersion: salary.catalog.version, classificationVersion: salary.classification.version, proposalId: null, proposalSha256: null,
     items: [...salary.catalog.items, ...missing], reviewConfirmed: false,
-    reason: 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026: importes de catego de GRH (adicional docente SUEL_10, jornada completa GARA_10, adicional directivo ADIC_10) y definiciones de sus conceptos. Verificado contra GRH noviembre.'});
+    reason: 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 y aguinaldo (concepto 3) desde diciembre: importes de catego de GRH (adicional docente SUEL_10, jornada completa GARA_10, adicional directivo ADIC_10) y definiciones de sus conceptos. Verificado contra GRH noviembre.'});
   return post('/api/internal-native-salary', payload);
 }
 
@@ -60,14 +70,20 @@ export async function proposeProgram(state, delta) {
   const {programme} = state;
   const live = programme.program.definition;
   if (!live) throw new Error('No hay programa vigente.');
-  if (AGREEMENTS.some(a => live.rules.some(r => r.agreementCode === a))) throw new Error('El programa ya tiene reglas de convenios docentes; no se agregan dos veces.');
-  const template = await sha256(live.rules.filter(r => r.agreementCode === '6').map(canon).sort().join('\n'));
-  if (template !== delta.templateSha256) throw new Error('Cambiaron las reglas del convenio 1/6 desde que se armó el paquete docente. Hay que regenerarlo antes de proponer.');
-  const def = structuredClone(live);
-  for (const [k, rows] of Object.entries(delta.collections)) { if (!rows.length) continue; def[k] = [...(def[k] ?? []), ...structuredClone(rows)]; }
-  def.periodParticipation = {...def.periodParticipation, treatments: [...def.periodParticipation.treatments, ...structuredClone(delta.treatments)]};
+  let def = structuredClone(live);
+  const withTeachers = AGREEMENTS.every(a => live.rules.some(r => r.agreementCode === a));
+  if (!withTeachers) {
+    if (AGREEMENTS.some(a => live.rules.some(r => r.agreementCode === a))) throw new Error('El programa tiene sólo algunos convenios docentes; revisalo antes de agregar el resto.');
+    const template = await sha256(live.rules.filter(r => r.agreementCode === '6').map(canon).sort().join('\n'));
+    if (template !== delta.templateSha256) throw new Error('Cambiaron las reglas del convenio 1/6 desde que se armó el paquete docente. Hay que regenerarlo antes de proponer.');
+    for (const [k, rows] of Object.entries(delta.collections)) { if (!rows.length) continue; def[k] = [...(def[k] ?? []), ...structuredClone(rows)]; }
+    def.periodParticipation = {...def.periodParticipation, treatments: [...def.periodParticipation.treatments, ...structuredClone(delta.treatments)]};
+  }
+  const sac = SAC_AGREEMENTS.filter(a => def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('monthly')) && !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
+  if (sac.length) def = buildSac(def, sac).d;
+  if (withTeachers && !sac.length) throw new Error('El programa ya tiene los convenios docentes y el aguinaldo.');
   const payload = ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null, program: def, reviewConfirmed: false,
-    reason: 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11). Laboratorio: C5 163/164 idénticos, C12 idéntico, C13 y C14 con 4 y 3 diferencias documentadas.'}, programme.salaryCatalog.items);
+    reason: 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11) y aguinaldo desde diciembre (GRH tipo S). Laboratorio: C5 163/164 idénticos, C12 idéntico; aguinaldo docente verificado contra junio.'}, programme.salaryCatalog.items);
   return post('/api/internal-own-payroll-program', payload);
 }
 
@@ -141,7 +157,7 @@ export async function proposeFacts(onProgress = () => {}) {
 export function mountDocentesEnable(host) {
   if (!host || host.dataset.docMounted) return null; host.dataset.docMounted = '';
   host.className = 'mc-quick-approvals';
-  host.innerHTML = '<header><h3>Habilitar convenios docentes</h3><p>Prepara lo que falta para liquidar los convenios 5, 12, 13 y 14 en MuniControl. Cada paso queda pendiente hasta que otra persona lo apruebe en «Aprobar todo».</p></header>'
+  host.innerHTML = '<header><h3>Habilitar docentes y aguinaldo</h3><p>Prepara lo que falta para liquidar los convenios 5, 12, 13 y 14 y el aguinaldo de todos los convenios en MuniControl. Cada paso queda pendiente hasta que otra persona lo apruebe en «Aprobar todo».</p></header>'
     + '<div class="mc-quick-row"><button type="button" class="button" data-doc-go>Revisar y preparar el paso que falta</button> <button type="button" class="button secondary" data-doc-facts>Preparar antigüedad, jornada y marca docente de noviembre</button></div><p role="status" aria-live="polite" data-doc-status></p>';
   const $ = s => host.querySelector('[data-doc-' + s + ']');
   const status = t => { $('status').textContent = t; };
@@ -152,7 +168,7 @@ export function mountDocentesEnable(host) {
       status('Leyendo el paquete docente, el maestro y el programa…');
       const delta = (await import('./docentes-2026-11-data.js')).default;
       const st = await docentesState(delta);
-      if (st.present.length === AGREEMENTS.length) { status('Listo: el programa ya tiene los convenios 5, 12, 13 y 14.'); return; }
+      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length) { status('Listo: el programa ya tiene los convenios 5, 12, 13 y 14 y el aguinaldo de todos los convenios.'); return; }
       if (st.missing.length) {
         if (st.salaryPending) { status('Hay una propuesta del maestro pendiente. Que otra persona la apruebe en «Aprobar todo» y volvé a tocar el botón.'); return; }
         await proposeSalary(st);
@@ -161,7 +177,7 @@ export function mountDocentesEnable(host) {
       }
       if (st.programPending) { status('Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo» y volvé a tocar el botón.'); return; }
       await proposeProgram(st, delta);
-      status('Paso 2 de 2 listo: se propuso el programa con los convenios docentes. Cuando otra persona lo apruebe en «Aprobar todo», ya se pueden calcular.');
+      status('Paso 2 de 2 listo: se propuso el programa con los convenios docentes y el aguinaldo. Cuando otra persona lo apruebe en «Aprobar todo», ya se pueden calcular.');
     } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; $('go').disabled = false; }
   });
   $('facts').addEventListener('click', async () => {
