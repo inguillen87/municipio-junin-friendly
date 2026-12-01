@@ -9,10 +9,11 @@ import { salaryExact } from '../assets/native-salary-catalog-model.js';
 import { ownProgramCommand, OWN_PROGRAM_MAX_BYTES } from '../assets/own-payroll-program-model.js';
 import { PROGRAM_READ, PROGRAM_CAPS, programFail, programError, programOperation } from '../lib/internal-own-payroll-program.js';
 import { busyRetrySql } from '../lib/busy-read-retry.js';
+import { getInternalLongSql } from '../lib/internal-neon.js';
 export const config = { api: { bodyParser: false } };
 export function createOwnProgramHandler(deps = {}) {
   const env = deps.env ?? process.env, authorize = deps.requireAccess ?? requireCompatibleInternalAccess,
-    getSql = deps.getSql ?? getActionCenterSql, sessionFor = deps.sessionFor ?? actionMutationSession;
+    getSql = deps.getSql ?? getActionCenterSql, getLongSql = deps.getLongSql ?? (deps.getSql ? deps.getSql : getInternalLongSql), sessionFor = deps.sessionFor ?? actionMutationSession;
   return async (req, res) => {
     schoolCertificateHttp.headers(res);
     try {
@@ -46,7 +47,7 @@ export function createOwnProgramHandler(deps = {}) {
         if (!principalHasCapabilities(access.principal, PROGRAM_CAPS[command.command])) programFail('FORBIDDEN', 403, 'La membresía no permite esta operación.');
         operation = 'command'; input = { body: command, key: schoolCertificateHttp.header(req, 'idempotency-key') };
       }
-      const data = await programOperation(method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
+      const data = await programOperation(method === 'GET' ? busyRetrySql(await getSql(env)) : operation === 'command' && input.body?.command === 'propose' ? await getLongSql(env) : await getSql(env), access.principal, session, operation, input);
       if (data.replayed) res.setHeader('Idempotency-Replayed', 'true');
       return res.status(method === 'POST' && !data.replayed ? 201 : 200).json({ ok: true, data });
     } catch (e) {

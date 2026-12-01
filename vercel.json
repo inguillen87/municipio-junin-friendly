@@ -118,6 +118,9 @@
     },
     "api/internal-attendance-area-effectivity.js": {
       "maxDuration": 30
+    },
+    "api/internal-own-payroll-program.js": {
+      "maxDuration": 300
     }
   },
   "rewrites": [
