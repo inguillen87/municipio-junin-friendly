@@ -155,3 +155,13 @@ test('capability withdrawal clears catalog options and a late decision detail ca
 test('panel markup has full comparison and mobile stacking without private persistence',()=>{
  const js=fs.readFileSync(new URL('../assets/own-period-classification-panel.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../assets/own-period-classification-panel.css',import.meta.url),'utf8');assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB/);assert.match(js,/data-classification-before/);assert.match(js,/data-classification-after/);assert.match(js,/aria-live="polite"/);assert.match(css,/@media\(max-width:620px\)/);assert.match(css,/min-height:46px/);assert.match(css,/grid-template-columns:minmax\(0,1fr\)/);
 });
+
+import { periodClassificationPending } from '../assets/own-period-classification-model.js';
+test('pending classification list for «Aprobar todo» is exact and locating only', () => {
+ const row = {id:'11111111-1111-4111-8111-111111111111',contractId:'22222222-2222-4222-8222-222222222222',period:'2026-11',legajo:'1199',agreementCode:'2',categoryCode:'51',reason:'Pasó al convenio 2',authorLabel:'Preparador',createdAt:'2026-11-30T23:00:00Z',canReview:true};
+ const ok = periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[row]});
+ assert.equal(ok.proposals[0].agreementCode,'2');
+ assert.throws(()=>periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[{...row,extra:1}]}));
+ assert.throws(()=>periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[{...row,canReview:'yes'}]}));
+ assert.throws(()=>periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[row,row]}));
+});

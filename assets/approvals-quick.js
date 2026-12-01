@@ -15,6 +15,7 @@ import {workingTimePending,decideWorkingTime} from './own-contract-working-time-
 import {agreementWorkingTimeBootstrap,decideAgreementWorkingTime} from './own-agreement-working-time-model.js';
 import {lifecycleReviewInput,validateLifecycleBootstrap,validateLifecycleProposal} from './native-employment-lifecycle-model.js';
 import {reviewedLifecycleAttempt} from './native-employment-lifecycle-review.js';
+import {periodClassificationPending,decidePeriodClassification} from './own-period-classification-model.js';
 
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const key=()=>crypto.randomUUID();
@@ -88,10 +89,15 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
   if(mine.length<=20)await Promise.all(mine.map(async i=>{try{const b=validateLifecycleBootstrap(await getJson('/api/internal-employment-lifecycle?'+new URLSearchParams({resource:'bootstrap',contractId:i.contractId})),i.contractId);
    const p=(lc.proposals??[]).find(z=>z.id===i.proposalId);if(b.employment.datesVerified===false||p?.baseVersion!==b.employment.version){i.stale=true;i.state='error';i.message='ya no aplica: el legajo cambió después de cargar el movimiento (por ejemplo, se anuló el alta). Se puede descartar.';}}catch{}}));}
  catch(e){if(e.status!==403)errors.push('Bajas y reingresos: '+e.message);}})());
+ // Cambios de convenio o categoría de un mes (encuadre del período): no dependen del mes elegido; se listan siempre.
+ tasks.push((async()=>{try{const pc=periodClassificationPending(await patientRead(()=>getJson('/api/internal-own-period-classification?resource=pending')));
+  for(const x of pc.proposals)items.push({kind:'classification',id:x.id,contractId:x.contractId,period:x.period,
+   label:'Cambio de encuadre de '+(x.legajo?'legajo '+x.legajo:'un contrato')+' en '+periodLabel(x.period)+': convenio '+(x.agreementCode??'—')+', categoría '+(x.categoryCode??'—')+(x.reason?' · '+x.reason:''),canApprove:x.canReview});}
+ catch(e){if(e.status!==403&&e.status!==400)errors.push('Encuadre del período: '+e.message);}})());
  // El maestro va antes que las reglas: una propuesta de reglas puede depender del maestro nuevo.
  let done=0;for(const t of tasks)t.finally(()=>{done++;if(done<tasks.length)onPartial?.([...items]);});
  await Promise.all(tasks);
- const order={fixed:0,novelty:0,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5};items.sort((a,b)=>order[a.kind]-order[b.kind]);
+ const order={fixed:0,novelty:0,classification:1,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5};items.sort((a,b)=>order[a.kind]-order[b.kind]);
  return {items,errors};
 }
 
@@ -121,6 +127,11 @@ export async function approveOne(item){const period=item.period;
   return post('/api/internal-own-contract-salary-conditions',{operation:'command',payload:await decideSalaryConditions(boot,detail,'approve',reason)});}
  if(item.kind==='family'){const detail=await getJson('/api/internal-own-contract-family-payroll-facts-selection?'+new URLSearchParams({resource:'detail',id:item.id}));
   return post('/api/internal-own-contract-family-payroll-facts-selection',{operation:'command',payload:await decideFamilySelected(detail,'approve',reason)});}
+ if(item.kind==='classification'){const endpoint='/api/internal-own-period-classification';
+  // La misma consulta completa que la pantalla de encuadre: contrato, período, propuesta y catálogo vigentes.
+  const boot=await patientRead(()=>getJson(endpoint+'?'+new URLSearchParams({resource:'bootstrap',contractId:item.contractId,period:item.period})));
+  const detail=await patientRead(()=>getJson(endpoint+'?'+new URLSearchParams({resource:'detail',id:item.id})));
+  return post(endpoint,{operation:'command',payload:await decidePeriodClassification(boot,detail,'approve',reason)});}
  if(item.kind==='lifecycle'){const q=r=>'/api/internal-employment-lifecycle?'+new URLSearchParams({resource:r,contractId:item.contractId,...(r==='proposal'?{id:item.proposalId}:{})});
   // Las mismas comprobaciones que la pantalla del legajo: la propuesta sigue pendiente y el historial no cambió desde que se preparó.
   const boot=validateLifecycleBootstrap(await patientRead(()=>getJson(q('bootstrap'))),item.contractId);

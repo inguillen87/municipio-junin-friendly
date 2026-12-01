@@ -27,7 +27,9 @@ test('el panel aprueba sólo lo que esta cuenta puede decidir y usa los mismos c
   assert.match(ui, /decideFamilySelected\(detail,'approve',reason\)/);
   assert.match(ui, /decideSalaryNative\(detail,'approve',reason\)/);
   assert.match(ui, /ownProgramCommand\(\{command:'approve'/);
-  assert.match(ui, /const order=\{fixed:0,novelty:0,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5\}/);
+  assert.match(ui, /const order=\{fixed:0,novelty:0,classification:1,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5\}/);
+  assert.match(ui, /internal-own-period-classification\?resource=pending/);
+  assert.ok(ui.includes("decidePeriodClassification(boot,detail,'approve',reason)"));
   assert.match(ui, /internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision:'approve',reason}}/);
 });
 
