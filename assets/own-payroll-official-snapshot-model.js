@@ -220,8 +220,10 @@ export function ownOfficialEconomicEvidence(value){
    else{const rounded=quantize(exact,q.rounding);need(rounded.amount===q.decimalValue&&same(exactEvidence(decimal(rounded.amount)),q.value),'La cantidad redondeada perdió su evidencia exacta.');}
    qmap.set(q.conceptCode,q);
   }
+  // Las cantidades van en el orden de las fases o en orden de código (así las guardó el motor en las corridas reales de
+  // noviembre 2026, con fases agregadas después). Otro orden sigue rechazándose.
   const phases=s.quantityPhases.filter(p=>p.agreementCode===first.agreementCode&&p.validFrom<=officialContext(s).period&&(p.validUntil===null||p.validUntil>=officialContext(s).period)&&p.liquidationTypes.includes(s.officialTotalsPolicy.liquidationType));
-  need(phases.length>0&&new Set(phases.map(p=>p.code)).size===phases.length&&same(phases.map(p=>p.code),quantities.map(q=>q.conceptCode)),'El registro debe conservar exactamente todas las cantidades de las fases vigentes originales.');
+  need(phases.length>0&&new Set(phases.map(p=>p.code)).size===phases.length&&(same(phases.map(p=>p.code),quantities.map(q=>q.conceptCode))||same(phases.map(p=>p.code).sort(),quantities.map(q=>q.conceptCode))),'El registro debe conservar exactamente todas las cantidades de las fases vigentes originales.');
   for(const p of phases){const q=qmap.get(p.code);need(rows.some(r=>r.nature!=='auxiliary'&&r.conceptCode===p.code)&&['unit','stage','rounding','amountUse','sourceReference','sourceSha256'].every(k=>same(q[k],p[k])),'Una cantidad cambió su unidad, tratamiento o fuente original.');}
   tariffEvidence(value);
  }else need(same(totals,lineTotals)&&totalReconciliation===null&&quantities.length===0&&familyTariffDecisions.length===0&&familyTariffRecord===null,'Un resultado histórico no puede recibir evidencia oficial retroactiva.');

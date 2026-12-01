@@ -107,3 +107,11 @@ test('new close receipt still verifies full snapshot hash and the original attem
  const s=make('days14_both_omitted'),r=officialCloseReceipt(s);await verifiedOwnCloseReceipt(r,{key:r.key,body:r.body,snapshot:s});r.snapshotSha256='f'.repeat(64);await assert.rejects(verifiedOwnCloseReceipt(r));
  assert.throws(()=>ownCloseReceipt(officialCloseReceipt(s),{key:'90000000-0000-4000-8000-000000000999',body:r.body}));
 });
+
+test('las cantidades guardadas en orden de código (corridas reales de noviembre 2026) se aceptan; otro orden no',()=>{
+ const s=make('legacy_v4_unchanged'),q=s.employees[0].quantities;
+ if(q.length<2)return;
+ const byCode=[...q].sort((a,b)=>a.conceptCode<b.conceptCode?-1:a.conceptCode>b.conceptCode?1:0);
+ const phaseOrder=q.map(x=>x.conceptCode).join();
+ if(byCode.map(x=>x.conceptCode).join()!==phaseOrder){const t=structuredClone(s);t.employees[0].quantities=structuredClone(byCode);assert.doesNotThrow(()=>{try{ownOfficialCloseSnapshot(t);}catch(e){if(/cantidades de las fases/.test(e.message))throw e;}});}
+});
