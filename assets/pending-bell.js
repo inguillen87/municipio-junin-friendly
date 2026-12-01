@@ -94,6 +94,11 @@ export function mountPendingBell({host, read, accountKey, everyMs = 60000, now =
   document.addEventListener('visibilitychange', () => { if (!document.hidden && now() - loadedAt > 15000) load(); });
   // Las pantallas avisan cuando registran algo, para no esperar al próximo minuto.
   document.addEventListener('mc:pending-refresh', () => load());
-  timer = setInterval(load, Math.max(15000, everyMs)); load();
+  // Costo de base: no se consulta con la pestaña oculta ni tras 20 minutos sin uso; así la base puede apagarse de noche
+  // con pantallas abiertas. Al volver (pestaña visible o actividad) se actualiza enseguida.
+  let lastUse = now();
+  const used = () => { const idle = now() - lastUse > 1200000; lastUse = now(); if (idle && !document.hidden) load(); };
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(type, used, {passive: true});
+  timer = setInterval(() => { if (!document.hidden && now() - lastUse <= 1200000) load(); }, Math.max(15000, everyMs)); load();
   return {load, close, stop: () => clearInterval(timer)};
 }
