@@ -29,12 +29,15 @@ async function post(payload) {
 export async function readSemester(period) {
   const wanted = sacSemesterMonths(period);
   const catalog = sourceReportCatalog(payrollSourceReport(await getJson('/api/internal-data?resource=payrollsourcereport')));
+  // Los recibos de GRH no traen el convenio: se toma del padrón propio para los docentes (su aguinaldo se calcula distinto).
+  const {AGREEMENT_BY_NAME} = await import('./docentes-enable-panel.js'), {OWN_PAYROLL_READINESS_ROSTER_URL} = await import('./own-payroll-readiness-model.js');
+  const agreementOf = new Map(((await getJson(OWN_PAYROLL_READINESS_ROSTER_URL)).rows ?? []).map(r => [String(r.legajo), AGREEMENT_BY_NAME[String(r.agreement ?? '').trim().toUpperCase()] ?? null]));
   const months = [];
   for (const m of wanted) {
     const item = catalog.items.find(i => i.type === 'M' && String(i.date).slice(0, 7) === m);
     if (!item) continue;
-    const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.id)));
-    months.push({period: m, statements: grh.statements.map(s => ({legajo: s.legajo, agreementCode: s.agreementCode ?? null, lines: s.lines.map(l => ({code: l.code, amount: l.amount, quantity: l.quantity}))}))});
+    const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.datasetId ?? item.id)));
+    months.push({period: m, statements: grh.statements.map(s => ({legajo: s.legajo, agreementCode: s.agreementCode ?? agreementOf.get(String(s.legajo)) ?? null, lines: s.lines.map(l => ({code: l.code, amount: l.amount, quantity: l.quantity}))}))});
   }
   return months;
 }

@@ -89,8 +89,10 @@ export async function proposeProgram(state, delta) {
 
 const PERIOD = '2026-11', PREV = '2026-10', AS_OF = '2026-11-30';
 async function postTo(url, body) {
+  const key = crypto.randomUUID();
   for (let a = 0; a < 5; a++) {
-    const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': crypto.randomUUID()}, body: JSON.stringify(body)});
+    const headers = {'Content-Type': 'application/json', Accept: 'application/json'}; if (body.operation === 'command') headers['Idempotency-Key'] = key;
+    const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify(body)});
     const j = await r.json().catch(() => null);
     if (/BUSY/.test(j?.code || '')) { await new Promise(z => setTimeout(z, 2000)); continue; }
     if (!r.ok || !j?.ok) throw Object.assign(new Error(j?.error || 'No se pudo registrar.'), {code: j?.code});
@@ -99,21 +101,23 @@ async function postTo(url, body) {
   throw new Error('Hay otra operación en curso. Probá de nuevo en un momento.');
 }
 /** Personas de los convenios docentes según el recibo de GRH de noviembre, con su contrato de MuniControl. */
+// Nombre del convenio en el padrón propio -> código de convenio (tabla convenio de GRH).
+export const AGREEMENT_BY_NAME = Object.freeze({'PERSONAL DE JARDINES MATERNALES': '5', 'HORAS CATEDRAS DEP': '12', 'HS CATEDRAS CULT': '13', 'ORQUESTAS INFANTILES': '14'});
 export async function docentesPeople() {
+  const {OWN_PAYROLL_READINESS_ROSTER_URL} = await import('./own-payroll-readiness-model.js');
+  const roster = await getJson(OWN_PAYROLL_READINESS_ROSTER_URL);
   const catalog = sourceReportCatalog(payrollSourceReport(await getJson('/api/internal-data?resource=payrollsourcereport')));
   const item = catalog.items.find(i => i.type === 'M' && String(i.date).slice(0, 7) === PERIOD);
   if (!item) throw new Error('No está incorporado el recibo mensual de GRH de noviembre.');
-  const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.id)));
-  const boot = await getJson('/api/internal-own-payroll-novelties?resource=bootstrap'); ownNoveltyBootstrap(boot);
-  const byLegajo = new Map(boot.subjects.map(x => [String(x.legajo), x]));
-  const people = [], missing = [];
-  for (const st of grh.statements) {
-    if (!AGREEMENTS.includes(String(st.agreementCode))) continue;
-    const subject = byLegajo.get(String(st.legajo));
-    if (!subject) { missing.push(st.legajo); continue; }
-    people.push({contractId: subject.contractId, legajo: String(st.legajo), agreementCode: String(st.agreementCode), teacher: st.lines.some(l => String(l.code) === '19')});
+  const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.datasetId ?? item.id)));
+  const teacher = new Set(grh.statements.filter(st => st.lines.some(l => String(l.code) === '19')).map(st => String(st.legajo)));
+  const people = [];
+  for (const r of roster.rows ?? []) {
+    const a = AGREEMENT_BY_NAME[String(r.agreement ?? '').trim().toUpperCase()];
+    if (!a || r.status !== 'active') continue;
+    people.push({contractId: r.contractId, legajo: String(r.legajo), agreementCode: a, teacher: teacher.has(String(r.legajo))});
   }
-  return {people, missing};
+  return {people, missing: []};
 }
 /** Antigüedad, jornada y condiciones docentes de noviembre (copia de octubre + marca docente según GRH). */
 export async function proposeFacts(onProgress = () => {}) {
@@ -122,12 +126,12 @@ export async function proposeFacts(onProgress = () => {}) {
   // Condiciones nativas: una propuesta por convenio.
   for (const a of AGREEMENTS) {
     const group = people.filter(p => p.agreementCode === a); if (!group.length) continue;
-    const contractIds = group.map(p => p.contractId).sort();
+    const contractIds = group.map(p => p.contractId.toLowerCase()).sort();
     const b = salaryNativeBootstrap(await postTo('/api/internal-own-contract-salary-conditions-native', {operation: 'bootstrap', payload: {period: PERIOD, contractIds}}));
-    if (b.proposals.some(p => p.status === 'pending')) { out.skipped.push('condiciones C' + a + ' (pendiente)'); continue; }
-    const teacher = new Map(group.map(p => [p.contractId, p.teacher]));
-    const items = salaryNativeDraft(b).map(x => ({...x, definition: {teacherPayEnabled: teacher.get(x.contractId) === true, teacherReferenceAmount: null, housingHigherDedicationPayEnabled: false, payrollMonthBaseDays: '30', asOfDate: AS_OF,
-      documentReference: 'Convenio ' + a + ' según GRH noviembre 2026: pago docente ' + (teacher.get(x.contractId) ? 'sí' : 'no') + ' (concepto 19); base 30 días.'}}));
+    if (b.proposals.some(p => p.status === 'pending' && [...(p.contractIds ?? [])].some(id => contractIds.includes(String(id).toLowerCase())))) { out.skipped.push('condiciones C' + a + ' (pendiente)'); continue; }
+    const teacher = new Map(group.map(p => [p.contractId.toLowerCase(), p.teacher]));
+    const items = salaryNativeDraft(b).map(x => ({...x, definition: {teacherPayEnabled: teacher.get(x.contractId.toLowerCase()) === true, teacherReferenceAmount: null, housingHigherDedicationPayEnabled: false, payrollMonthBaseDays: '30', asOfDate: AS_OF,
+      documentReference: 'Convenio ' + a + ' según GRH noviembre 2026: pago docente ' + (teacher.get(x.contractId.toLowerCase()) ? 'sí' : 'no') + ' (concepto 19); base 30 días.'}}));
     try { await postTo('/api/internal-own-contract-salary-conditions-native', {operation: 'command', payload: prepareSalaryNative(b, items, 'Condiciones docentes de noviembre 2026 del convenio ' + a + ' según el recibo de GRH.')}); out.conditions += items.length; }
     catch (e) { if (!/sin cambios|no contiene cambios/i.test(e.message)) throw e; }
   }
