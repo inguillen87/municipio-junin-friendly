@@ -13,7 +13,7 @@ const files=Object.freeze({
  'scripts/lib/own-period-participation-installation.mjs':'2274e017f769ea4b490de36cb473360c26fdd7104fe528bf4fac8e669755b713',
  'scripts/lib/noelia-payroll-circuit-qa.mjs':'5884c679649c5614fd3015dbc9bf3a730452763ed619441f4a0520e17b79c6d0',
  'scripts/verify-salary-auxiliary-namespace.mjs':'bb056fd72d8f3c7d9534a3d61788409ab653621bf4197d00df37183f67fec4a5',
- 'scripts/verify-own-salary-seniority.mjs':'5d0dd47d5f0a5365938c412f63ac0853bb3caf5335edbf4812d76a88aabeef34',
+ 'scripts/verify-own-salary-seniority.mjs':'016de9ab80d975b5015da5ad7c580f08f389e2bd35a3af965568f29930dc0934',
  'scripts/verify-own-period-participation.mjs':'042cf1ff441c58944c68f9a78cb9f8534c802cb0bc9518f1b1f6a520dbac2877',
  'scripts/lib/qa-lock-observation.mjs':'b2c2e099c6597fafaba59cb952c2a54ca4dfca41d01bf5d67d4c716e6fd706f9',
  'scripts/lib/qa-run-capture-lock.mjs':'80369adf746d65426040db4016ee72bf7c49e0ecbb5fe0986458590d5a4f88d6',
