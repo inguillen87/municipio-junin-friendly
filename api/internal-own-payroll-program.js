@@ -29,7 +29,7 @@ export function createOwnProgramHandler(deps = {}) {
         schoolCertificateHttp.assertOrigin(req, env);
         if (schoolCertificateHttp.header(req, 'content-type').split(';')[0].trim().toLowerCase() !== 'application/json') programFail('CONTENT_TYPE', 415, 'Se requiere un formulario JSON.');
         schoolCertificateHttp.checkLength(req, OWN_PROGRAM_MAX_BYTES);
-      } else if ((q.resource === 'bootstrap' || q.resource === 'pending') && Object.keys(q).join('|') === 'resource') { operation = q.resource; input = {}; }
+      } else if ((q.resource === 'bootstrap' || q.resource === 'pending' || q.resource === 'current') && Object.keys(q).join('|') === 'resource') { operation = q.resource === 'bootstrap' && schoolCertificateHttp.header(req, 'x-municontrol-program-read') === 'current' ? 'current' : q.resource; input = {}; }
       else if (q.resource === 'attempt' && Object.keys(q).sort().join('|') === 'key|resource') { operation = 'attempt'; input = { key: q.key }; }
       else programFail('QUERY_INVALID', 400, 'Consulta inválida.');
       const access = await authorize(req, res, { env, requiredCapabilities: PROGRAM_READ, capabilityMode: 'all', requireDataPlaneReady: true, requireCertifiedDataBinding: true, allowLegacy: false });
@@ -47,7 +47,7 @@ export function createOwnProgramHandler(deps = {}) {
         if (!principalHasCapabilities(access.principal, PROGRAM_CAPS[command.command])) programFail('FORBIDDEN', 403, 'La membresía no permite esta operación.');
         operation = 'command'; input = { body: command, key: schoolCertificateHttp.header(req, 'idempotency-key') };
       }
-      const data = await programOperation((operation === 'command' && input.body?.command === 'propose') || operation === 'bootstrap' ? await getLongSql(env) : method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
+      const data = await programOperation((operation === 'command' && input.body?.command === 'propose') || operation === 'bootstrap' || operation === 'current' ? await getLongSql(env) : method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
       if (data.replayed) res.setHeader('Idempotency-Replayed', 'true');
       return res.status(method === 'POST' && !data.replayed ? 201 : 200).json({ ok: true, data });
     } catch (e) {

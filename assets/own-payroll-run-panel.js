@@ -262,8 +262,10 @@ export function mountOwnPayrollRun(host,{onReview,shown=()=>true}={}) {
   async function request(url,options={}){
     if(!live())throw Object.assign(Error('Pantalla no visible.'),{name:'AbortError'});
     const full=url===endpoint||url.startsWith(endpoint+'?');
-    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{Accept:full?OWN_RUN_FULL_JSON:'application/json',...options.headers},signal:controller?.signal});
-    let payload;try{payload=await readOwnPayrollResponse(response,{maxBytes:full?OWN_RUN_FULL_MAX_BYTES:OWN_RUN_MAX_RESPONSE,signal:controller?.signal});}catch(e){if(e.name==='AbortError')throw e;throw Error(e.message||'La respuesta no pudo verificarse. Consultá el mismo intento.');}
+    // El programa completo (10 convenios y aguinaldo) supera la capacidad común: se pide sólo el vigente, sin propuestas.
+    const programme=url==='/api/internal-own-payroll-program?resource=bootstrap';
+    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{Accept:full?OWN_RUN_FULL_JSON:'application/json',...(programme?{'X-MuniControl-Program-Read':'current'}:{}),...options.headers},signal:controller?.signal});
+    let payload;try{payload=await readOwnPayrollResponse(response,{maxBytes:full||programme?OWN_RUN_FULL_MAX_BYTES:OWN_RUN_MAX_RESPONSE,signal:controller?.signal});}catch(e){if(e.name==='AbortError')throw e;throw Error(e.message||'La respuesta no pudo verificarse. Consultá el mismo intento.');}
     if(!response.ok||payload?.ok!==true){const error=Error((payload?.code==='OWN_RUN_INPUT_MISSING'?ownRunMissingMessage(payload.missing):null)??errors[payload?.code]??(response.status===401?'La sesión venció. Volvé a ingresar.':response.status===403?'Tu cuenta no permite esta operación.':'No se confirmó la operación. Consultá el mismo intento antes de continuar.'));error.status=response.status;error.code=payload?.code;throw error;}
     return payload;
   }
