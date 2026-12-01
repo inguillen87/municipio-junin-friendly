@@ -59,6 +59,8 @@
         ['[data-task="recibos"]', '5 · Recibos', 'Generá y descargá los recibos del período cerrado.'],
         ['[data-task="banco"]', '6 · Archivo para el banco', 'Prepará el archivo de acreditación con el formato del banco, listo para subir.'],
         ['[data-task="reportes"]', '7 · Reportes y exportes', 'Descargá reportes, aportes y descuentos por entidad en Excel o en el formato que pide cada organismo.'],
+        ['[data-task="f931"]', '8 · F.931', 'Prepará la declaración del mes desde lo cerrado y los datos fiscales cargados; revisala antes de presentarla.'],
+        ['.mc-month-prepare', 'Mes nuevo', '«Preparar el mes siguiente» copia lo aprobado del mes anterior (antigüedad, jornada, condiciones, familia) para todos los contratos. Otra persona lo aprueba.'],
         ['[data-task="parametros"], [data-task="reglas"]', 'Configuración', 'Maestro salarial y reglas de cálculo: los prepara quien administra y los aprueba otra persona antes de usarse.']
       ],
       explain: [
@@ -76,7 +78,10 @@
         ['[data-n-search]', '1 · ¿A quién?', 'Escribí un legajo o un apellido. También podés pegar varios legajos separados por coma.'],
         ['[data-n-concept]', '2 · ¿Qué novedad?', 'Buscá el concepto por código o por nombre en la lista de GRH; no hace falta saberlo de memoria.'],
         ['#mcTab-fijas', 'Novedades fijas', 'Las que se repiten todos los meses hasta su vencimiento: altas, vigencias y bajas.'],
-        ['#mcTab-otras', 'Archivos y lotes anteriores', 'Importar planilla o TXT/CSV, preparte de relojes, y anular o corregir lotes ya cargados.']
+        ['#mcTab-otras', 'Archivos y lotes anteriores', 'Importar planilla o TXT/CSV, preparte de relojes, y anular o corregir lotes ya cargados.'],
+        ['#aprobar', 'Aprobar todo lo del mes', 'Quien aprueba elige el mes y toca «Ver pendientes»: novedades, datos de contratos, maestro y reglas, todo junto. Lo que preparaste vos lo aprueba otra persona.'],
+        ['#aguinaldo', 'Aguinaldo', 'En junio y diciembre: «Ver bases» muestra la mejor remuneración y los días de cada persona; «Cargar novedades del aguinaldo» deja el lote para aprobar. Los meses sin recibo de GRH se toman de los cierres propios.'],
+        ['[data-doc-go]', 'Convenios docentes', 'Revisa si a los convenios 5, 12, 13 y 14 les falta algo (maestro, reglas, correcciones) y prepara sólo ese paso.']
       ],
       explain: [
         ['.boundary', 'Qué hace esta pantalla', 'Acá se cargan y se aprueban novedades. No cambia GRH ni liquida: el cálculo se hace después, en Liquidaciones.'],

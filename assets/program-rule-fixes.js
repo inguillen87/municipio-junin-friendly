@@ -9,10 +9,22 @@ const prevMonth = m => { const [y, n] = m.split('-').map(Number); return n === 1
 export function pendingRuleFixes(def, fixes = []) {
   return fixes.filter(f => !def?.rules?.some(r => scope(r) === scope(f) && r.validFrom === f.validFrom && canon(r) === canon(f)));
 }
+/** Entradas nuevas que piden las correcciones (por ejemplo un indicador de novedad fija) y su cobertura de fuente. */
+export function pendingBindingFixes(def, bindings = []) {
+  return bindings.filter(b => !def?.bindings?.some(x => x.agreementCode === b.agreementCode && x.key === b.key));
+}
+function applyCoverage(def, items) {
+  for (const c of items) for (const p of def.sourceCoveragePolicies ?? []) {
+    if (p.agreementCode !== c.agreementCode || p.validFrom < c.fromPeriod || p.nativeInputs.some(x => x.code === c.nativeInput.code)) continue;
+    p.nativeInputs = [...p.nativeInputs, structuredClone(c.nativeInput)].sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
+  }
+}
 
 /** Aplica las correcciones sobre una copia del programa. */
-export function applyRuleFixes(live, fixes = []) {
+export function applyRuleFixes(live, fixes = [], extra = {}) {
   const def = structuredClone(live), applied = [];
+  for (const b of pendingBindingFixes(def, extra.bindings ?? [])) { def.bindings.push(structuredClone(b)); applied.push(`${b.agreementCode}/entrada ${b.key}`); }
+  applyCoverage(def, extra.coverage ?? []);
   for (const f of pendingRuleFixes(def, fixes)) {
     const cur = def.rules.find(r => scope(r) === scope(f) && r.validFrom < f.validFrom && (r.validUntil === null || r.validUntil >= f.validFrom));
     if (!cur) throw new Error(`No se encontró la regla vigente ${f.code} del convenio ${f.agreementCode} para corregir.`);

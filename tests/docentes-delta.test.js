@@ -30,12 +30,12 @@ test('paquete docente: fórmulas clave del convenio 5', () => {
 test('correcciones docentes desde diciembre: cierran la regla de noviembre y no tocan noviembre', async () => {
   const {applyRuleFixes, pendingRuleFixes} = await import('../assets/program-rule-fixes.js');
   const {participationRuleKey} = await import('../assets/own-period-participation-program.js');
-  assert.deepEqual(delta.fixes.map(f => f.agreementCode + '/' + f.code).sort(), ['13/144', '14/47']);
+  assert.deepEqual(delta.fixes.map(f => f.agreementCode + '/' + f.code).sort(), ['13/144', '14/47', '14/606']);
   for (const f of delta.fixes) assert.equal(f.validFrom, '2026-12');
   const live = {rules: structuredClone(delta.collections.rules), periodParticipation: {treatments: structuredClone(delta.treatments)}};
-  assert.equal(pendingRuleFixes(live, delta.fixes).length, 2);
+  assert.equal(pendingRuleFixes(live, delta.fixes).length, 3);
   const {def, applied} = applyRuleFixes(live, delta.fixes);
-  assert.deepEqual(applied.sort(), ['13/144', '14/47']);
+  assert.deepEqual(applied.sort(), ['13/144', '14/47', '14/606']);
   for (const f of delta.fixes) {
     const old = def.rules.find(r => r.agreementCode === f.agreementCode && r.code === f.code && r.nature === f.nature && r.validFrom === '2026-11' && r.liquidationTypes.join() === f.liquidationTypes.join());
     assert.equal(old.validUntil, '2026-11');
@@ -51,4 +51,19 @@ test('C14 antigüedad: la tabla se lee «hasta N años» (6 años = 45 %)', () =
   assert.ok(s.includes('"45.00"'));
   const c13 = delta.fixes.find(x => x.agreementCode === '13' && x.code === '144');
   assert.ok(JSON.stringify(c13.expression).includes('"code":"18"'));
+});
+
+test('seguro mutual: marca el contrato del 14 de quien tiene otro contrato docente activo', async () => {
+  const {mutualCandidates} = await import('../assets/docentes-enable-panel.js');
+  const rows = [
+    {status: 'active', cuil: '1', agreement: 'HS CATEDRAS CULT', contractId: 'A', legajo: '10'},
+    {status: 'active', cuil: '1', agreement: 'ORQUESTAS INFANTILES', contractId: 'B', legajo: '11'},
+    {status: 'active', cuil: '2', agreement: 'ORQUESTAS INFANTILES', contractId: 'C', legajo: '12'},
+    {status: 'inactive', cuil: '3', agreement: 'HS CATEDRAS CULT', contractId: 'D', legajo: '13'},
+    {status: 'active', cuil: '3', agreement: 'ORQUESTAS INFANTILES', contractId: 'E', legajo: '14'},
+  ];
+  assert.deepEqual(mutualCandidates(rows), [{contractId: 'b', legajo: '11'}]);
+  assert.equal(delta.fixes.find(f => f.agreementCode === '14' && f.code === '606').validFrom, '2026-12');
+  assert.equal(delta.fixBindings[0].sourceCode, '901000606');
+  assert.ok(delta.catalog.some(x => x.code === '901000606' && x.agreementCode === '14'));
 });

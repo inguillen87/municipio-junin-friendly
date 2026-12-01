@@ -12,7 +12,8 @@ import {salaryNativeBootstrap, salaryNativeDraft, prepareSalaryNative} from './o
 import {seniorityBootstrap, prepareSeniority} from './own-salary-seniority-model.js';
 import {workingTimeBootstrap, prepareWorkingTime} from './own-contract-working-time-model.js';
 import {buildSac} from './sac-program-compose.js';
-import {pendingRuleFixes, applyRuleFixes} from './program-rule-fixes.js';
+import {fixedEmployeesBatch, fixedList} from './payroll-fixed-novelties-model.js';
+import {pendingRuleFixes, pendingBindingFixes, applyRuleFixes} from './program-rule-fixes.js';
 
 const AGREEMENTS = ['5', '12', '13', '14'];
 const SAC_AGREEMENTS = ['1', '2', '4', '6', '7', '11', '5', '12', '13', '14'];
@@ -56,7 +57,7 @@ export async function docentesState(delta) {
   // Una propuesta pendiente armada sobre otra versión del programa ya no se puede aprobar: no bloquea.
   const programPending = programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version);
   const sacMissing = SAC_AGREEMENTS.filter(a => !def?.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
-  const fixesPending = present.length === AGREEMENTS.length ? pendingRuleFixes(def, delta.fixes) : [];
+  const fixesPending = present.length === AGREEMENTS.length ? [...pendingRuleFixes(def, delta.fixes), ...pendingBindingFixes(def, delta.fixBindings)] : [];
   return {salary, programme, missing, salaryPending, programPending, present, sacMissing, fixesPending};
 }
 
@@ -85,7 +86,7 @@ export async function proposeProgram(state, delta) {
   const sac = SAC_AGREEMENTS.filter(a => def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('monthly')) && !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   if (sac.length) def = buildSac(def, sac).d;
   // Correcciones desde diciembre (C13 presentismo por inasistencias, C14 antigüedad «hasta N años» como GRH).
-  const fixed = withTeachers ? applyRuleFixes(def, delta.fixes ?? []) : {def, applied: []};
+  const fixed = withTeachers ? applyRuleFixes(def, delta.fixes ?? [], {bindings: delta.fixBindings ?? [], coverage: delta.fixCoverage ?? []}) : {def, applied: []};
   def = fixed.def;
   if (withTeachers && !sac.length && !fixed.applied.length) throw new Error('El programa ya tiene los convenios docentes, el aguinaldo y las correcciones.');
   const payload = ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null, program: def, reviewConfirmed: false,
@@ -166,6 +167,53 @@ export async function proposeFacts(onProgress = () => {}) {
   return out;
 }
 
+
+// Seguro mutual (606): GRH lo cobra una vez por persona. Quien tiene un contrato en Orquestas Infantiles (14) y otro activo
+// en un convenio docente que ya lo cobra (5, 12 o 13) lleva en el contrato del 14 la novedad fija 901000606 (indicador,
+// sin importe). Se detecta por CUIL en el padrón propio; cada novedad queda pendiente para que otra persona la apruebe.
+const MUTUAL_CODE = '901000606', FIXED_URL = '/api/internal-payroll-fixed-novelties';
+export function mutualCandidates(rows) {
+  const active = (rows ?? []).filter(r => r.status === 'active' && (r.cuil || r.dni));
+  const byPerson = new Map();
+  for (const r of active) { const k = String(r.cuil || r.dni); byPerson.set(k, [...(byPerson.get(k) ?? []), r]); }
+  const out = [];
+  for (const list of byPerson.values()) {
+    const code = r => AGREEMENT_BY_NAME[String(r.agreement ?? '').trim().toUpperCase()];
+    const pays = list.some(r => ['5', '12', '13'].includes(code(r)));
+    if (pays) for (const r of list) if (code(r) === '14') out.push({contractId: String(r.contractId).toLowerCase(), legajo: String(r.legajo)});
+  }
+  return out.sort((a, b) => a.legajo < b.legajo ? -1 : 1);
+}
+export async function proposeMutualMarks(period = '2026-12') {
+  const {OWN_PAYROLL_READINESS_ROSTER_URL} = await import('./own-payroll-readiness-model.js');
+  const cands = mutualCandidates((await getJson(OWN_PAYROLL_READINESS_ROSTER_URL)).rows);
+  const out = {proposed: [], already: [], failed: []};
+  if (!cands.length) return out;
+  const raw = async url => { const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}}); const j = await r.json().catch(() => null); if (!r.ok || j?.ok !== true) throw new Error(j?.error || 'No se pudieron leer las novedades fijas.'); return j; };
+  const existing = fixedList(await raw(FIXED_URL + '?' + new URLSearchParams({resource: 'list', periodMonth: period + '-01'})), period + '-01');
+  // Marcado, aprobado o pendiente: no se vuelve a proponer.
+  const has = new Set(existing.rows.filter(x => [x.approved, x.latest].some(p => p?.values?.conceptSourceId === MUTUAL_CODE)).map(x => x.subject.contractId.toLowerCase()));
+  const todo = cands.filter(c => { if (has.has(c.contractId)) { out.already.push(c.legajo); return false; } return true; });
+  if (!todo.length) return out;
+  const batch = fixedEmployeesBatch(await raw(FIXED_URL + '?' + new URLSearchParams({resource: 'employees', contracts: todo.map(c => c.contractId).join(',')})), todo.map(c => c.contractId));
+  for (const row of batch.rows) {
+    const c = todo.find(x => x.contractId === row.contractId);
+    if (!row.ok) { out.failed.push(c.legajo + ': ' + row.error); continue; }
+    const sub = row.subject;
+    const payload = {recordId: null, expectedVersion: 0, contractId: sub.contractId, legajo: sub.legajo, identityToken: sub.identityToken, operation: 'set',
+      values: {conceptSourceId: MUTUAL_CODE, costCenterSourceId: null, payrollType: 'monthly', quantityDecimal: '1', amountCents: null, forced: false, forcedReason: null,
+        legalInstrument: 'Seguro mutual (606) una vez por persona: ya lo paga en su otro contrato docente, como en GRH.', validFrom: period + '-01', validTo: null},
+      reason: 'Indicador 901000606 en el contrato de Orquestas Infantiles: la persona ya paga el seguro mutual en otro contrato.'};
+    const key = crypto.randomUUID();
+    try {
+      const r = await fetch(FIXED_URL, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': key}, body: JSON.stringify({command: 'propose', payload})});
+      const j = await r.json().catch(() => null);
+      if (!r.ok || j?.ok === false) out.failed.push(c.legajo + ': ' + (j?.error || 'no se registró')); else out.proposed.push(c.legajo);
+    } catch (e) { out.failed.push(c.legajo + ': ' + e.message); }
+  }
+  return out;
+}
+
 export function mountDocentesEnable(host) {
   if (!host || host.dataset.docMounted) return null; host.dataset.docMounted = '';
   host.className = 'mc-quick-approvals';
@@ -180,7 +228,16 @@ export function mountDocentesEnable(host) {
       status('Leyendo el paquete docente, el maestro y el programa…');
       const delta = (await import('./docentes-2026-11-data.js')).default;
       const st = await docentesState(delta);
-      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length) { status('Listo: el programa ya tiene los convenios 5, 12, 13 y 14, el aguinaldo de todos los convenios y las correcciones de diciembre.'); return; }
+      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length && !st.missing.length) {
+        // Con el programa completo, falta sólo marcar a quien ya paga el seguro mutual en otro contrato.
+        status('Programa completo. Revisando el seguro mutual de quienes tienen dos contratos…');
+        const m = await proposeMutualMarks();
+        status('Listo: el programa tiene los convenios 5, 12, 13 y 14, el aguinaldo y las correcciones de diciembre.'
+          + (m.proposed.length ? ' Seguro mutual una vez por persona: se propuso la novedad fija para los legajos ' + m.proposed.join(', ') + '; que otra persona la apruebe en Novedades fijas.' : '')
+          + (m.already.length ? ' Ya marcados: ' + m.already.join(', ') + '.' : '')
+          + (m.failed.length ? ' No se pudo marcar: ' + m.failed.join('; ') + '.' : ''));
+        return;
+      }
       if (st.missing.length) {
         if (st.salaryPending) { status('Hay una propuesta del maestro pendiente. Que otra persona la apruebe en «Aprobar todo» y volvé a tocar el botón.'); return; }
         await proposeSalary(st);
