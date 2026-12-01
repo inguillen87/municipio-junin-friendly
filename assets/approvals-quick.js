@@ -131,7 +131,11 @@ export async function approveOne(item){const period=item.period;
   // La misma consulta completa que la pantalla de encuadre: contrato, período, propuesta y catálogo vigentes.
   const boot=await patientRead(()=>getJson(endpoint+'?'+new URLSearchParams({resource:'bootstrap',contractId:item.contractId,period:item.period})));
   const detail=await patientRead(()=>getJson(endpoint+'?'+new URLSearchParams({resource:'detail',id:item.id})));
-  return post(endpoint,{operation:'command',payload:await decidePeriodClassification(boot,detail,'approve',reason)});}
+  // Una propuesta incompleta o que ya no cubre el mes no se puede aprobar: se ofrece descartarla (rechazo con motivo fijo).
+  if(item.decision==='reject')return post(endpoint,{operation:'command',payload:await decidePeriodClassification(boot,detail,'reject','Descartada desde «Aprobar todo»: la propuesta está incompleta o ya no cubre el mes; se cargó una versión completa.')});
+  let payload;try{payload=await decidePeriodClassification(boot,detail,'approve',reason);}
+  catch(e){if(/PERIOD_CLASSIFICATION_(INCOMPLETE|PARTIAL_PERIOD)/.test(e.code||''))throw Object.assign(new Error('ya no aplica: '+e.message+' Se puede descartar.'),{code:'LIFECYCLE_STALE'});throw e;}
+  return post(endpoint,{operation:'command',payload});}
  if(item.kind==='lifecycle'){const q=r=>'/api/internal-employment-lifecycle?'+new URLSearchParams({resource:r,contractId:item.contractId,...(r==='proposal'?{id:item.proposalId}:{})});
   // Las mismas comprobaciones que la pantalla del legajo: la propuesta sigue pendiente y el historial no cambió desde que se preparó.
   const boot=validateLifecycleBootstrap(await patientRead(()=>getJson(q('bootstrap'))),item.contractId);
