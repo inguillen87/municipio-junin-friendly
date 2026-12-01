@@ -85,7 +85,7 @@ export function normalizeOwnPayrollQuantityInput(raw) {
     if (a.agreementCode === b.agreementCode && a.code === b.code && a.liquidationTypes.some(t => b.liquidationTypes.includes(t))) require((a.validUntil ?? '9999-12') < b.validFrom || (b.validUntil ?? '9999-12') < a.validFrom, 'QUANTITY_PHASE_OVERLAP', 'Hay cantidades superpuestas para el mismo convenio, concepto y tipo.');
   }
   const result = { ...monetary, version: OWN_PAYROLL_QUANTITY_INPUT_VERSION, namespaceVersion: OWN_PAYROLL_NAMESPACE_VERSION, quantityPhasesVersion: OWN_PAYROLL_QUANTITY_PHASES_VERSION, quantityPhases: phases };
-  require(new TextEncoder().encode(salarySerialized(result)).byteLength <= 8 * 1024 * 1024, 'SNAPSHOT_LIMIT', 'El conjunto completo supera la capacidad; no se parte ni se recorta.');
+  require(new TextEncoder().encode(salarySerialized(result)).byteLength <= 32 * 1024 * 1024, 'SNAPSHOT_LIMIT', 'El conjunto completo supera la capacidad; no se parte ni se recorta.');
   return result;
 }
 
@@ -199,6 +199,6 @@ export function calculateOwnPayrollWithQuantities(raw) {
   require(quantities.length === expectedCount, 'QUANTITY_INCOMPLETE', 'La auditoría no conserva todas las cantidades seleccionadas.');
   quantities.sort((a, b) => order(a.contractId, b.contractId) || order(a.conceptCode, b.conceptCode));
   const complete = { ...result, version: OWN_PAYROLL_QUANTITY_RESULT_VERSION, quantityCount: quantities.length, quantities };
-  require(new TextEncoder().encode(salarySerialized(complete)).byteLength <= 32 * 1024 * 1024, 'RESULT_LIMIT', 'El resultado completo supera la capacidad; no se entrega parcialmente.');
+  require(new TextEncoder().encode(salarySerialized(complete)).byteLength <= 128 * 1024 * 1024, 'RESULT_LIMIT', 'El resultado completo supera la capacidad; no se entrega parcialmente.');
   return complete;
 }

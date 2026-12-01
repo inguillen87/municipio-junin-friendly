@@ -55,7 +55,7 @@ function coverage(rows, rule, predicate) {
 export function ownProgramStructure(raw) {
   require(salaryExact(raw, ownProgramFields(raw)), 'PROGRAM_INVALID', 'El programa debe declarar reglas, entradas, precisión y, cuando corresponda, referencias separadas de auxiliares.');
   const conditionalSources=ownProgramConditionalSources(raw),optionalScales=ownProgramOptionalScales(raw),tariffs=ownPayrollFamilyTariffs(raw),namespaced = ownProgramNamespaced(raw), presence=ownProgramNoveltyPresence(raw), conditions=ownProgramConditions(raw), familyFacts=ownPayrollFamilyFacts(raw), rules = validateOwnPayrollRulePeriods(raw.rules, { namespaced, typedConditions:conditions||familyFacts });
-  require(Number.isInteger(raw.totalsPrecision) && raw.totalsPrecision >= 0 && raw.totalsPrecision <= 8 && Array.isArray(raw.bindings) && raw.bindings.length <= 1000, 'PROGRAM_INVALID', 'Revisá la precisión de totales y las entradas del programa.');
+  require(Number.isInteger(raw.totalsPrecision) && raw.totalsPrecision >= 0 && raw.totalsPrecision <= 8 && Array.isArray(raw.bindings) && raw.bindings.length <= 6000, 'PROGRAM_INVALID', 'Revisá la precisión de totales y las entradas del programa.');
   const seniority = ownProgramSeniority(raw), participation = ownProgramParticipation(raw), workingTime = ownProgramWorkingTime(raw), agreementWorkingTime = ownProgramAgreementWorkingTime(raw), periodContext=ownProgramPeriodContext(raw);
   require(!presence||namespaced,'PROGRAM_INVALID','La presencia de novedades requiere referencias separadas y su versión explícita.');
   require(!periodContext||namespaced,'PROGRAM_INVALID','El contexto propio del período requiere referencias separadas y su versión explícita.');

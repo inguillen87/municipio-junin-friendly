@@ -40,7 +40,7 @@ function protectedExpression(node,p){
  const selector=n=>n?.op==='compare'&&['eq','ne'].includes(n.operator)&&n.left?.op==='input'&&n.left.key===p.selectorInputKey&&n.left.unit==='money'&&n.right?.op==='literal'&&n.right.unit==='money'&&money(n.right.value)&&exactCompare(decimal(n.right.value),decimal(p.selectorValue))===0;
  const gate=n=>n?.op==='match'&&n.key===p.activationInputKey&&n.type==='boolean'&&n.operator==='eq'&&n.value===true;
  function walk(n,enabled=false,selected=false){
-  if(!n||typeof n!=='object')return;require(++visits<=100000,'CONDITIONAL_SOURCE_LIMIT','La validación condicional supera su capacidad.');
+  if(!n||typeof n!=='object')return;require(++visits<=1000000,'CONDITIONAL_SOURCE_LIMIT','La validación condicional supera su capacidad.');
   if(['input','match'].includes(n.op)&&n.key===p.inputKey){found++;require(enabled&&selected,'CONDITIONAL_SOURCE_GUARD_REQUIRED','La entrada condicional sólo puede consumirse dentro de sus dos condiciones declaradas.');}
   if(n.op==='choose'){
    walk(n.condition,enabled,selected);const isSelector=selector(n.condition),thenSelected=isSelector&&n.condition.operator===p.selectorOperator;
@@ -55,7 +55,7 @@ export function normalizeConditionalSourceProgram(p){
  require(p.namespaceVersion==='own-payroll-namespaces.v2'&&p.salaryConditionsVersion===SALARY_NATIVE_VERSION,'CONDITIONAL_SOURCE_POLICY_INVALID','La fuente condicional requiere referencias separadas y hechos nativosV2.');
  const declared=normalizeConditionalSourcePolicies({version:p.conditionalSourcesVersion,policies:p.conditionalSourcePolicies}),resolved=resolvePolicySuccession(declared.policies,{identity:p=>p.policyId,scope}),rules=participationRules(p),phases=p.quantityPhases??[];
  require(!phases.some(q=>bindings.some(b=>b.agreementCode===q.agreementCode&&inputKeys(q.expression).includes(b.key))),'CONDITIONAL_SOURCE_CONSUMER_INVALID','Las cantidades no pueden consumir una fuente condicional monetaria o de jornada.');
- let inspected=0;const consume=n=>{inspected+=n;require(inspected<=50000,'CONDITIONAL_SOURCE_LIMIT','La validación por vigencias supera su capacidad; no se omitieron fronteras.');};
+ let inspected=0;const consume=n=>{inspected+=n;require(inspected<=500000,'CONDITIONAL_SOURCE_LIMIT','La validación por vigencias supera su capacidad; no se omitieron fronteras.');};
  for(const entry of resolved){
   const policy=entry.policy,b=p.bindings.find(b=>b.agreementCode===policy.agreementCode&&b.key===policy.inputKey),a=p.bindings.find(b=>b.agreementCode===policy.agreementCode&&b.key===policy.activationInputKey),s=p.bindings.find(b=>b.agreementCode===policy.agreementCode&&b.key===policy.selectorInputKey);
   require(b&&conditionalSourceKind(b.sourceKind)&&b.combine==='single'&&b.onMissing==='error'&&(b.sourceKind==='conditional_scale'?b.unit==='money'&&b.sourceCode===policy.consumerCode:b.unit==='hours'&&['dailyHours','monthlyHours'].includes(b.sourceField)&&p.workingTimeVersion===WORKING_TIME_VERSION),'CONDITIONAL_SOURCE_BINDING_INVALID','La política necesita escala propia o jornada declarada, sin relleno de ausencia.');
