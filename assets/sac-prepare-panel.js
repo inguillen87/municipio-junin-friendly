@@ -3,7 +3,7 @@
 // No liquida ni paga nada: el aguinaldo se calcula después en «Calcular», tipo aguinaldo, con las reglas del programa.
 import {sourceReportCatalog, payrollSourceReport} from './payroll-source-report-model.js';
 import {grhStatementLinesExpand} from './own-grh-comparison-model.js';
-import {sacPrepare, sacNoveltyRows, sacSemesterMonths} from './sac-prepare-model.js';
+import {sacPrepare, sacNoveltyRows, sacSemesterMonths, sacStatementsFromOwnClose} from './sac-prepare-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -26,6 +26,22 @@ async function post(payload) {
   throw new Error('Hay otra operación en curso. Probá de nuevo en un momento.');
 }
 
+// Mes sin recibos de GRH: los cierres mensuales propios del mes (censo de cierres y recibo verificado de cada grupo).
+// Sin cierres propios, el mes queda como faltante y el aguinaldo no se carga.
+export async function readOwnMonth(period) {
+  const {fetchOwnClose} = await import('./own-payroll-close-read.js'), {verifiedOwnCloseReceipt} = await import('./own-payroll-close-model.js');
+  const {verifiedOwnReportCensus} = await import('./own-payroll-report-census-model.js');
+  const read = async params => { const r = await fetchOwnClose(params); if (!r.ok || r.payload?.ok !== true) throw Object.assign(new Error(r.payload?.error || 'No se pudieron leer los cierres propios de ' + period + '.'), {status: r.status, code: r.payload?.code}); return r.payload.data; };
+  let census;
+  try { census = await verifiedOwnReportCensus(await read({resource: 'report-census', period, liquidationType: 'monthly'})); }
+  catch (e) { if (e.status === 404) return null; throw e; }
+  const closed = census.groups.filter(g => g.state === 'closed');
+  if (!closed.length) return null;
+  const receipts = [];
+  for (const g of closed) { const r = await verifiedOwnCloseReceipt(await read({resource: 'group', id: g.id})); if (r.snapshotSha256 !== g.snapshotSha256) throw new Error('Cambió un cierre de ' + period + ' durante la lectura. Volvé a consultar.'); receipts.push(r); }
+  return {period, statements: sacStatementsFromOwnClose(receipts)};
+}
+
 export async function readSemester(period) {
   const wanted = sacSemesterMonths(period);
   const catalog = sourceReportCatalog(payrollSourceReport(await getJson('/api/internal-data?resource=payrollsourcereport')));
@@ -35,7 +51,7 @@ export async function readSemester(period) {
   const months = [];
   for (const m of wanted) {
     const item = catalog.items.find(i => i.type === 'M' && String(i.date).slice(0, 7) === m);
-    if (!item) continue;
+    if (!item) { const own = await readOwnMonth(m); if (own) months.push(own); continue; }
     const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.datasetId ?? item.id)));
     months.push({period: m, statements: grh.statements.map(s => ({legajo: s.legajo, agreementCode: s.agreementCode ?? agreementOf.get(String(s.legajo)) ?? null, lines: s.lines.map(l => ({code: l.code, amount: l.amount, quantity: l.quantity}))}))});
   }

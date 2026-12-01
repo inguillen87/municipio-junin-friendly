@@ -76,3 +76,26 @@ export function sacNoveltyRows(prepared, subjects) {
   }
   return {rows, missing};
 }
+
+// Un mes del semestre sin recibos de GRH se toma de los cierres mensuales propios de MuniControl (recibos de cierre
+// verificados): 993 = total remunerativo, 994 = no remunerativo, cada concepto con su importe y, para el básico (1/10),
+// la cantidad de días del cálculo. El legajo es el número de legajo de la persona, igual que en GRH.
+const fractionText = v => { if (v && typeof v === 'object' && /^-?[0-9]+$/.test(v.numerator) && /^[1-9][0-9]*$/.test(v.denominator)) return String(Math.round(Number(v.numerator) / Number(v.denominator) * 1e6) / 1e6); return typeof v === 'string' ? v : null; };
+export function sacStatementsFromOwnClose(receipts) {
+  need(Array.isArray(receipts), 'Los cierres propios no tienen el formato esperado.');
+  const statements = new Map();
+  for (const r of receipts) {
+    const s = r?.snapshot; need(s && Array.isArray(s.employees) && Array.isArray(s.concepts), 'Un cierre propio no tiene personas ni conceptos.');
+    for (const e of s.employees) {
+      need(!statements.has(String(e.employeeNumber)), 'El legajo ' + e.employeeNumber + ' aparece en dos cierres del mismo mes.');
+      const amounts = new Map();
+      for (const c of s.concepts) if (c.contractId === e.contractId && c.nature !== 'auxiliary') amounts.set(c.conceptCode, (amounts.get(c.conceptCode) ?? 0n) + cents(c.amount));
+      const qty = new Map((e.quantities ?? []).map(q => [q.conceptCode, fractionText(q.exactValue ?? q.value)]));
+      const money = c => { const v = c < 0n ? -c : c, t = (c < 0n ? '-' : '') + (v / 100n) + '.' + String(v % 100n).padStart(2, '0'); return t; };
+      const lines = [...amounts].map(([code, c]) => ({code, amount: money(c), quantity: qty.get(code) ?? null}));
+      lines.push({code: '993', amount: e.totals.remuneration, quantity: null}, {code: '994', amount: e.totals.non_remuneration, quantity: null});
+      statements.set(String(e.employeeNumber), {legajo: String(e.employeeNumber), agreementCode: String(e.agreementCode), lines});
+    }
+  }
+  return [...statements.values()];
+}

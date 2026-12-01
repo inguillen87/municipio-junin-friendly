@@ -59,3 +59,16 @@ test('repeated months or receipts are rejected instead of double counting', () =
   assert.throws(() => sacPrepare({period: '2026-12', months: months([['2026-07', [st('1', '1.00', 30)]], ['2026-07', [st('1', '1.00', 30)]]])}));
   assert.throws(() => sacPrepare({period: '2026-12', months: months([['2026-07', [st('1', '1.00', 30), st('1', '2.00', 30)]]])}));
 });
+
+test('aguinaldo: un mes sin recibos de GRH se toma de los cierres propios', async () => {
+  const {sacStatementsFromOwnClose, sacPrepare} = await import('../assets/sac-prepare-model.js');
+  const e = {contractId: 'c1', employeeNumber: '200', agreementCode: '1', totals: {remuneration: '1000.00', non_remuneration: '0.00'}, quantities: [{conceptCode: '1', exactValue: {numerator: '30', denominator: '1'}}]};
+  const snapshot = {employees: [e], concepts: [{contractId: 'c1', conceptCode: '1', nature: 'remuneration', amount: '800.00'}, {contractId: 'c1', conceptCode: '18', nature: 'auxiliary', amount: '100.00'}, {contractId: 'c1', conceptCode: '144', nature: 'remuneration', amount: '200.00'}]};
+  const st = sacStatementsFromOwnClose([{snapshot}]);
+  assert.equal(st.length, 1);
+  assert.deepEqual(st[0].lines.find(l => l.code === '1'), {code: '1', amount: '800.00', quantity: '30'});
+  assert.ok(!st[0].lines.some(l => l.code === '18'));
+  const p = sacPrepare({period: '2026-12', months: [{period: '2026-12', statements: st}]});
+  assert.equal(p.rows[0].bestCents, '100000'); assert.equal(p.rows[0].days, '30');
+  assert.throws(() => sacStatementsFromOwnClose([{snapshot}, {snapshot}]), /dos cierres/);
+});
