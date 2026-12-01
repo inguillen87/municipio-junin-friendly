@@ -26,10 +26,6 @@ function start(){const root=document.getElementById('reportContent');if(!root||r
  const library=node('div'),catalog=node('div');catalog.id='mc-report-catalog-root';library.append(catalog);const intro=node('div',undefined,'rc-catalog-intro');intro.innerHTML='<h2>¿Qué necesitás resolver?</h2><label>Buscar un reporte<input type="search" data-catalog-search placeholder="Dotación, descuentos, ausencias…" maxlength="80"></label>';catalog.append(intro);
  const grid=node('div',undefined,'rc-catalog');catalog.append(grid);
  const cards=[
-  ['Recibos de sueldo (MuniControl)','Emitir y descargar los recibos de lo liquidado y cerrado en MuniControl.','PDF por persona','/nomina#recibos','Sueldos MuniControl'],
-  ['Archivo del banco (MuniControl)','Planilla de control y archivo de acreditación de lo cerrado en MuniControl.','TXT del banco · Excel de control','/nomina#banco','Sueldos MuniControl'],
-  ['Reporte de la liquidación (MuniControl)','Personas, conceptos y totales de un mes cerrado en MuniControl.','PDF · Excel · CSV','/nomina#reportes','Sueldos MuniControl'],
-  ['F.931 (MuniControl)','Preparar la declaración del mes desde lo cerrado en MuniControl.','Control · archivo','/nomina#f931','Sueldos MuniControl'],
   ['Dotación por sector','Comparar la distribución del padrón activo al corte.','PDF · Excel · CSV','#analizar-sectores','RR. HH.'],
   ['Altas y bajas','Elegir años, revisar movimientos y exportar su balance.','PDF · Excel · CSV','#analizar-movimientos','RR. HH.'],
   ['Ausencias registradas','Analizar eventos y personas por año, sin confundirlos con días.','PDF · Excel · CSV','#analizar-ausencias','RR. HH.'],
