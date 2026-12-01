@@ -40,14 +40,7 @@ export function buildSac(def, agreements) {
     const tq = d.bindings.find(b => b.agreementCode === A && b.sourceKind === 'monthly_quantity');
     d.bindings.push({ ...structuredClone(tmpl), key: 'sacMejorRemuneracion', unit: 'money', sourceCode: '3', combine: 'sum', onMissing: 'error', ruleReference: 'Mejor remuneración total (993) del semestre, informada por «Preparar aguinaldo» desde los recibos.' });
     d.bindings.push({ ...structuredClone(tq), key: 'sacDiasSemestre', unit: 'days', sourceCode: '3', combine: 'sum', onMissing: 'error', ruleReference: 'Días trabajados del semestre (180 si completo), informados por «Preparar aguinaldo».' });
-    // Totales oficiales para el tipo sac.
-    const ot = d.officialTotalsPolicies.filter(p => p.agreementCode === A && p.liquidationType === 'monthly' && (p.validUntil == null || p.validUntil >= '2026-11')).at(-1);
-    if (ot) {
-      const c = { ...structuredClone(ot), liquidationType: 'sac', validFrom: START, validUntil: null, supersedes: null, sourceReference: 'Aguinaldo C' + A + ': 993 = 3; 996 = descuentos; como GRH tipo S de junio 2026.' };
-      c.contributions = { '990': EMP.filter(x => rules.some(r => r.code === x)), '993': ['3'], '994': [], '995': [], '996': [...new Set(ded)].sort() };
-      c.policyId = ('officialTotalsPolicies.' + A + '.' + START + '.sac.' + OT.officialTotalsPolicySha256({ ...c, policyId: 'x' }).slice(0, 32)).slice(0, 128);
-      d.officialTotalsPolicies.push(c);
-    } else report.push('C' + A + ' sin totales oficiales mensuales');
+    // Sin política de totales oficiales para «sac»: el servidor admite esas políticas sólo en liquidación mensual.
     report.push('C' + A + ': ' + rules.length + ' reglas de aguinaldo (' + [...new Set(ded)].join(',') + ')');
   }
   return { d, report };
