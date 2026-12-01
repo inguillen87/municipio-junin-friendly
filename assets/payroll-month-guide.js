@@ -7,7 +7,7 @@
     {title: 'Cargar novedades', text: 'Horas, ausencias, descuentos y todo lo variable del mes, por legajo o por planilla.', href: 'novedades-nomina.html', action: 'Abrir Novedades', tour: 'Todo lo variable del mes se carga acá. Si el mes es nuevo, antes usá «Preparar el mes siguiente» (enlace de abajo) para copiar antigüedad, jornada y condiciones de cada contrato.'},
     {title: 'Aprobar lo del mes', text: 'Otra persona revisa la lista completa y aprueba todo junto.', href: 'novedades-nomina.html#aprobar', action: 'Abrir Aprobar todo', tour: 'Cualquier otra persona con permiso de aprobación revisa y aprueba todo junto: novedades, datos de los contratos, maestro y reglas.'},
     {title: 'Calcular y revisar', text: 'MuniControl liquida los 10 convenios con las reglas aprobadas. Revisá totales y diferencias.', href: 'nomina-control.html#calculo', action: 'Ir a Calcular', tour: 'Convenio por convenio: calculá, mirá personas, bruto, descuentos y neto, y confirmá. Si alguien salió mal, anulá sólo a esa persona y recalculá.'},
-    {title: 'Cerrar y emitir', text: 'Cierre del período, recibos, archivo del banco, reportes y F.931.', href: 'nomina-control.html#cierre', action: 'Ir a Cerrar', tour: 'Cerrá a todas las personas confirmadas. Lo cerrado habilita recibos propios, salida bancaria, reportes, F.931 y el aguinaldo.'},
+    {title: 'Cerrar y emitir', text: 'Cierre del período, recibos, archivo del banco, reportes y F.931.', href: 'nomina-control.html#cierre', action: 'Ir a Cerrar', more: [['Recibos', 'nomina-control.html#recibos'], ['Banco', 'nomina-control.html#banco'], ['Reporte', 'nomina-control.html#reportes'], ['F.931', 'nomina-control.html#f931']], tour: 'Cerrá a todas las personas confirmadas. Lo cerrado habilita recibos propios, salida bancaria, reportes, F.931 y el aguinaldo.'},
   ];
   const css = `
   .mc-month{margin:0 0 22px;padding:22px 24px 24px;border:1px solid var(--line,#d6dedb);border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(18,50,68,.04)}
@@ -19,13 +19,15 @@
   .mc-month-step::before{content:counter(step);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--navy,#123244);color:#fff;font-weight:800;font-size:.85rem}
   .mc-month-step h3{margin:4px 0 0;font-size:1rem;color:var(--navy,#123244)}
   .mc-month-step p{margin:0;color:#4f6470;font-size:.84rem;line-height:1.4;flex:1}
-  .mc-month-step a{align-self:flex-start;margin-top:8px;padding:9px 14px;border-radius:9px;background:var(--blue,#126b79);color:#fff;font-weight:750;font-size:.86rem;text-decoration:none}
-  .mc-month-step a:hover{background:var(--navy-2,#19475b)}
-  .mc-month-step a:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+  .mc-month-step > a{align-self:flex-start;margin-top:8px;padding:9px 14px;border-radius:9px;background:var(--blue,#126b79);color:#fff;font-weight:750;font-size:.86rem;text-decoration:none}
+  .mc-month-step > a:hover{background:var(--navy-2,#19475b)}
+  .mc-month-step > a:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
   .mc-month-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
   .mc-month-tour{padding:7px 12px;border:1px solid var(--blue,#126b79);border-radius:9px;background:#fff;color:var(--blue,#126b79);font:inherit;font-weight:700;font-size:.84rem;cursor:pointer}
   .mc-month-tour:hover{background:#eef6f5}
   .mc-month-tour:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+  .mc-month-more{margin:8px 0 0;font-size:.84rem;color:#4f6470}
+  .mc-month-more a{color:var(--blue,#126b79);font-weight:750}
   .mc-month-extra{margin:14px 0 0;color:#4f6470;font-size:.86rem}
   .mc-month-extra a{color:var(--blue,#126b79);font-weight:750}
   @media (max-width:980px){.mc-month-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -52,7 +54,9 @@
       const h3 = doc.createElement('h3'); h3.textContent = s.title;
       const p = doc.createElement('p'); p.textContent = s.text;
       const a = doc.createElement('a'); a.href = s.href; a.textContent = s.action;
-      li.append(h3, p, a); list.append(li);
+      li.append(h3, p, a);
+      if (s.more) { const more = doc.createElement('p'); more.className = 'mc-month-more'; s.more.forEach(([label, href], i) => { const l = doc.createElement('a'); l.href = href; l.textContent = label; if (i) more.append(doc.createTextNode(' · ')); more.append(l); }); li.append(more); }
+      list.append(li);
     }
     const extra = doc.createElement('p'); extra.className = 'mc-month-extra';
     const m = now.getMonth() + 1;

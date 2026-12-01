@@ -16,9 +16,20 @@ function start(){const root=document.getElementById('reportContent');if(!root||r
  const original=[...root.children],head=document.getElementById('resumen');
  const hero=node('header',undefined,'rc-hero');hero.innerHTML='<div><p class="rc-eyebrow">MuniControl · Inteligencia administrativa</p><h1>Centro de reportes</h1><p>Elegí qué necesitás revisar. Consultá, filtrá y descargá el mismo resultado, sin reconstruir planillas.</p></div><a class="rc-button secondary" href="internal-dashboard.html#legajos">Abrir un legajo</a>';
  root.before(hero);
+ // Lo liquidado en MuniControl vive en Liquidaciones; los reportes de abajo leen las liquidaciones incorporadas de GRH.
+ const own=node('section',undefined,'rc-own');own.setAttribute('aria-label','Sueldos liquidados en MuniControl');
+ own.innerHTML='<div><h2>Sueldos liquidados en MuniControl</h2><p>Recibos, banco, reportes y F.931 de los meses cerrados en MuniControl. Lo de más abajo son las liquidaciones incorporadas de GRH.</p></div><nav><a href="/nomina#cierre">Cerrar el mes</a><a href="/nomina#recibos">Recibos</a><a href="/nomina#banco">Archivo del banco</a><a href="/nomina#reportes">Reporte del mes</a><a href="/nomina#f931">F.931</a></nav>';
+ const ownCss=node('style');ownCss.textContent='.rc-own{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin:16px 0 6px;padding:18px 22px;border:2px solid #126b79;border-radius:14px;background:#eef7f6}.rc-own h2{margin:0 0 4px;font-size:1.15rem;color:#123244}.rc-own p{margin:0;color:#4f6470;font-size:.9rem;max-width:62ch}.rc-own nav{display:flex;flex-wrap:wrap;gap:8px}.rc-own a{padding:9px 14px;border-radius:9px;background:#126b79;color:#fff;font-weight:750;font-size:.88rem;text-decoration:none}.rc-own a:hover{background:#19475b}.rc-own a:focus-visible{outline:3px solid #f0b429;outline-offset:2px}';
+ document.head.append(ownCss);hero.after(own);
+ const bankNote=()=>{const sec=document.getElementById('planilla-bancaria');if(!sec||sec.querySelector('.rc-own-note'))return;const n=node('p',undefined,'rc-own-note');n.innerHTML='Esta planilla es de las liquidaciones de GRH. Para lo liquidado y cerrado en MuniControl usá <a href="/nomina#banco">Archivo del banco (MuniControl)</a>.';n.style.cssText='margin:8px 0 12px;padding:10px 14px;border-left:4px solid #126b79;background:#eef7f6;color:#123244;font-weight:600';(sec.querySelector('h2,h3')??sec.firstElementChild)?.after(n);};
+ bankNote();setTimeout(bankNote,1500);setTimeout(bankNote,5000);
  const library=node('div'),catalog=node('div');catalog.id='mc-report-catalog-root';library.append(catalog);const intro=node('div',undefined,'rc-catalog-intro');intro.innerHTML='<h2>¿Qué necesitás resolver?</h2><label>Buscar un reporte<input type="search" data-catalog-search placeholder="Dotación, descuentos, ausencias…" maxlength="80"></label>';catalog.append(intro);
  const grid=node('div',undefined,'rc-catalog');catalog.append(grid);
  const cards=[
+  ['Recibos de sueldo (MuniControl)','Emitir y descargar los recibos de lo liquidado y cerrado en MuniControl.','PDF por persona','/nomina#recibos','Sueldos MuniControl'],
+  ['Archivo del banco (MuniControl)','Planilla de control y archivo de acreditación de lo cerrado en MuniControl.','TXT del banco · Excel de control','/nomina#banco','Sueldos MuniControl'],
+  ['Reporte de la liquidación (MuniControl)','Personas, conceptos y totales de un mes cerrado en MuniControl.','PDF · Excel · CSV','/nomina#reportes','Sueldos MuniControl'],
+  ['F.931 (MuniControl)','Preparar la declaración del mes desde lo cerrado en MuniControl.','Control · archivo','/nomina#f931','Sueldos MuniControl'],
   ['Dotación por sector','Comparar la distribución del padrón activo al corte.','PDF · Excel · CSV','#analizar-sectores','RR. HH.'],
   ['Altas y bajas','Elegir años, revisar movimientos y exportar su balance.','PDF · Excel · CSV','#analizar-movimientos','RR. HH.'],
   ['Ausencias registradas','Analizar eventos y personas por año, sin confundirlos con días.','PDF · Excel · CSV','#analizar-ausencias','RR. HH.'],
