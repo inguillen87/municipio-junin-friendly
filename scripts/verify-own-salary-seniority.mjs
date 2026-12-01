@@ -89,7 +89,7 @@ export async function verifyOwnSalarySeniority(options) {
   assert.equal(b0.configuration.definition.years, '0');
   assert.equal(b0.configuration.definition.months, null);
   assert.equal(b0.configuration.revision, 1);
-  const otherPeriod = period.slice(0, 4) + '-12';
+  const otherPeriod = (period.endsWith('-12') ? period.slice(0, 4) + '-11' : period.slice(0, 4) + '-12');
   const separate = await api('seniority', { query: { ...query(people[0].contractId), period: otherPeriod } });
   assert.equal(separate.configuration.revision, 0);
   assert.equal(separate.configuration.definition, null);

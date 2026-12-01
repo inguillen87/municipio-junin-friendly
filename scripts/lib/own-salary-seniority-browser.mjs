@@ -54,7 +54,7 @@ export async function verifyOwnSalarySeniorityBrowser({handlers,env,actors,setAc
   await s('years').fill('9');await s('prepare').click();await s('comparison').waitFor({state:'visible'});
   check((await s('before').innerText()).includes('7')&&(await s('after').innerText()).includes('9'),'full before and after are visible before voluntary recording');
   await s('years').fill('10');check(await s('comparison').isHidden()&&await s('send').isHidden(),'editing a reviewed component invalidates its confirmation');
-  await s('period').fill(period.slice(0,4)+'-12');
+  await s('period').fill((period.endsWith('-12')?period.slice(0,4)+'-11':period.slice(0,4)+'-12'));
   check(await s('content').isHidden()&&await s('years').inputValue()==='','changing month withdraws the old nominal declaration and reviewed draft');
   await s('period').fill(period);await s('refresh').click();await idle();
   await select(people[1]);check(await s('years').inputValue()==='1','selecting another contract replaces the entire verified declaration');
