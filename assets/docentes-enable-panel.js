@@ -53,7 +53,8 @@ export async function docentesState(delta) {
   const programme = ownProgramBootstrap(await getJson('/api/internal-own-payroll-program?resource=bootstrap'));
   const def = programme.program.definition;
   const present = AGREEMENTS.filter(a => def?.rules.some(r => r.agreementCode === a));
-  const programPending = programme.proposals.some(p => p.status === 'pending');
+  // Una propuesta pendiente armada sobre otra versión del programa ya no se puede aprobar: no bloquea.
+  const programPending = programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version);
   const sacMissing = SAC_AGREEMENTS.filter(a => !def?.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   const fixesPending = present.length === AGREEMENTS.length ? pendingRuleFixes(def, delta.fixes) : [];
   return {salary, programme, missing, salaryPending, programPending, present, sacMissing, fixesPending};
