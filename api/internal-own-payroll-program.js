@@ -47,7 +47,7 @@ export function createOwnProgramHandler(deps = {}) {
         if (!principalHasCapabilities(access.principal, PROGRAM_CAPS[command.command])) programFail('FORBIDDEN', 403, 'La membresía no permite esta operación.');
         operation = 'command'; input = { body: command, key: schoolCertificateHttp.header(req, 'idempotency-key') };
       }
-      const data = await programOperation(method === 'GET' ? busyRetrySql(await getSql(env)) : operation === 'command' && input.body?.command === 'propose' ? await getLongSql(env) : await getSql(env), access.principal, session, operation, input);
+      const data = await programOperation(operation === 'command' && input.body?.command === 'propose' ? await getLongSql(env) : method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
       if (data.replayed) res.setHeader('Idempotency-Replayed', 'true');
       return res.status(method === 'POST' && !data.replayed ? 201 : 200).json({ ok: true, data });
     } catch (e) {
