@@ -12,6 +12,7 @@ import {salaryNativeBootstrap, salaryNativeDraft, prepareSalaryNative} from './o
 import {seniorityBootstrap, prepareSeniority} from './own-salary-seniority-model.js';
 import {workingTimeBootstrap, prepareWorkingTime} from './own-contract-working-time-model.js';
 import {buildSac} from './sac-program-compose.js';
+import {pendingRuleFixes, applyRuleFixes} from './program-rule-fixes.js';
 
 const AGREEMENTS = ['5', '12', '13', '14'];
 const SAC_AGREEMENTS = ['1', '2', '4', '6', '7', '11', '5', '12', '13', '14'];
@@ -54,7 +55,8 @@ export async function docentesState(delta) {
   const present = AGREEMENTS.filter(a => def?.rules.some(r => r.agreementCode === a));
   const programPending = programme.proposals.some(p => p.status === 'pending');
   const sacMissing = SAC_AGREEMENTS.filter(a => !def?.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
-  return {salary, programme, missing, salaryPending, programPending, present, sacMissing};
+  const fixesPending = present.length === AGREEMENTS.length ? pendingRuleFixes(def, delta.fixes) : [];
+  return {salary, programme, missing, salaryPending, programPending, present, sacMissing, fixesPending};
 }
 
 export async function proposeSalary(state) {
@@ -81,9 +83,14 @@ export async function proposeProgram(state, delta) {
   }
   const sac = SAC_AGREEMENTS.filter(a => def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('monthly')) && !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   if (sac.length) def = buildSac(def, sac).d;
-  if (withTeachers && !sac.length) throw new Error('El programa ya tiene los convenios docentes y el aguinaldo.');
+  // Correcciones desde diciembre (C13 presentismo por inasistencias, C14 antigüedad «hasta N años» como GRH).
+  const fixed = withTeachers ? applyRuleFixes(def, delta.fixes ?? []) : {def, applied: []};
+  def = fixed.def;
+  if (withTeachers && !sac.length && !fixed.applied.length) throw new Error('El programa ya tiene los convenios docentes, el aguinaldo y las correcciones.');
   const payload = ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null, program: def, reviewConfirmed: false,
-    reason: 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11) y aguinaldo desde diciembre (GRH tipo S). Laboratorio: C5 163/164 idénticos, C12 idéntico; aguinaldo docente verificado contra junio.'}, programme.salaryCatalog.items);
+    reason: withTeachers && !sac.length
+      ? 'Correcciones docentes desde diciembre 2026: C13 presentismo según inasistencias (como 12 y 14); C14 antigüedad con la tabla leída «hasta N años» como GRH (6 años = 45 %). Noviembre no cambia.'
+      : 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11) y aguinaldo desde diciembre (GRH tipo S). Laboratorio: C5 163/164 idénticos, C12 idéntico; aguinaldo docente verificado contra junio.'}, programme.salaryCatalog.items);
   return post('/api/internal-own-payroll-program', payload);
 }
 
@@ -172,7 +179,7 @@ export function mountDocentesEnable(host) {
       status('Leyendo el paquete docente, el maestro y el programa…');
       const delta = (await import('./docentes-2026-11-data.js')).default;
       const st = await docentesState(delta);
-      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length) { status('Listo: el programa ya tiene los convenios 5, 12, 13 y 14 y el aguinaldo de todos los convenios.'); return; }
+      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length) { status('Listo: el programa ya tiene los convenios 5, 12, 13 y 14, el aguinaldo de todos los convenios y las correcciones de diciembre.'); return; }
       if (st.missing.length) {
         if (st.salaryPending) { status('Hay una propuesta del maestro pendiente. Que otra persona la apruebe en «Aprobar todo» y volvé a tocar el botón.'); return; }
         await proposeSalary(st);
@@ -180,8 +187,11 @@ export function mountDocentesEnable(host) {
         return;
       }
       if (st.programPending) { status('Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo» y volvé a tocar el botón.'); return; }
+      status('Proponiendo el programa (tarda unos minutos; no cierres esta pestaña)…');
       await proposeProgram(st, delta);
-      status('Paso 2 de 2 listo: se propuso el programa con los convenios docentes y el aguinaldo. Cuando otra persona lo apruebe en «Aprobar todo», ya se pueden calcular.');
+      status(st.present.length === AGREEMENTS.length && !st.sacMissing.length
+        ? 'Listo: se propusieron las correcciones docentes desde diciembre (presentismo del convenio 13 y antigüedad del 14). Que otra persona las apruebe en «Aprobar todo».'
+        : 'Paso 2 de 2 listo: se propuso el programa con los convenios docentes y el aguinaldo. Cuando otra persona lo apruebe en «Aprobar todo», ya se pueden calcular.');
     } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; $('go').disabled = false; }
   });
   $('facts').addEventListener('click', async () => {

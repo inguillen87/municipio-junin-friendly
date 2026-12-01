@@ -26,3 +26,29 @@ test('paquete docente: fórmulas clave del convenio 5', () => {
   assert.equal(r('169').nature, 'non_remuneration');
   assert.ok(JSON.stringify(r('19').expression).includes('teacherPayEnabled'));
 });
+
+test('correcciones docentes desde diciembre: cierran la regla de noviembre y no tocan noviembre', async () => {
+  const {applyRuleFixes, pendingRuleFixes} = await import('../assets/program-rule-fixes.js');
+  const {participationRuleKey} = await import('../assets/own-period-participation-program.js');
+  assert.deepEqual(delta.fixes.map(f => f.agreementCode + '/' + f.code).sort(), ['13/144', '14/47']);
+  for (const f of delta.fixes) assert.equal(f.validFrom, '2026-12');
+  const live = {rules: structuredClone(delta.collections.rules), periodParticipation: {treatments: structuredClone(delta.treatments)}};
+  assert.equal(pendingRuleFixes(live, delta.fixes).length, 2);
+  const {def, applied} = applyRuleFixes(live, delta.fixes);
+  assert.deepEqual(applied.sort(), ['13/144', '14/47']);
+  for (const f of delta.fixes) {
+    const old = def.rules.find(r => r.agreementCode === f.agreementCode && r.code === f.code && r.nature === f.nature && r.validFrom === '2026-11' && r.liquidationTypes.join() === f.liquidationTypes.join());
+    assert.equal(old.validUntil, '2026-11');
+    assert.ok(def.periodParticipation.treatments.some(t => t.ruleKey === participationRuleKey(f)));
+  }
+  assert.equal(pendingRuleFixes(def, delta.fixes).length, 0);
+  assert.equal(applyRuleFixes(def, delta.fixes).applied.length, 0);
+});
+
+test('C14 antigüedad: la tabla se lee «hasta N años» (6 años = 45 %)', () => {
+  const f = delta.fixes.find(x => x.agreementCode === '14' && x.code === '47');
+  const s = JSON.stringify(f.expression);
+  assert.ok(s.includes('"45.00"'));
+  const c13 = delta.fixes.find(x => x.agreementCode === '13' && x.code === '144');
+  assert.ok(JSON.stringify(c13.expression).includes('"code":"18"'));
+});
