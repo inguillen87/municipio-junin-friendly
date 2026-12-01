@@ -21,12 +21,26 @@ test('base is the best monthly 993 and days are the basic days, capped at 180, a
   assert.deepEqual(r.missingMonths, []);
 });
 
-test('missing months are reported, teachers (613) and people without pay are left out', () => {
-  const m = [['2026-07', [st('1', '1000.00', 30), st('2', '900.00', 30, [{code: '613', amount: '10.00', quantity: null}]), st('3', '0.00', 0)]]];
+test('missing months are reported and people without pay are left out', () => {
+  const m = [['2026-07', [st('1', '1000.00', 30), st('3', '0.00', 0)]]];
   const r = sacPrepare({period: '2026-12', months: months(m)});
   assert.deepEqual(r.missingMonths, ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
   assert.deepEqual(r.rows.map(x => x.legajo), ['1']);
-  assert.deepEqual(r.excluded.map(x => x.legajo).sort(), ['2', '3']);
+  assert.deepEqual(r.excluded.map(x => x.legajo).sort(), ['3']);
+});
+
+test('docentes: base con 195 y 169, 30 días por mes cobrado (en el 5, los días del básico)', () => {
+  const t = (legajo, agreementCode, lines) => ({legajo, agreementCode, lines});
+  const m = [['2026-07', [t('10', '12', [{code: '1', amount: '500.00', quantity: '48'}, {code: '993', amount: '600.00', quantity: null}, {code: '195', amount: '400.00', quantity: null}]),
+                          t('11', '5', [{code: '1', amount: '500.00', quantity: '20'}, {code: '993', amount: '700.00', quantity: null}, {code: '169', amount: '100.00', quantity: null}])]],
+             ['2026-08', [t('10', '12', [{code: '993', amount: '600.00', quantity: null}]), t('11', '5', [{code: '993', amount: '50.00', quantity: null}, {code: '97', amount: '50.00', quantity: null}])]]];
+  const r = sacPrepare({period: '2026-12', months: months(m)});
+  const by = Object.fromEntries(r.rows.map(x => [x.legajo, x]));
+  assert.equal(by['10'].bestCents, '100000'); assert.equal(by['10'].days, '60');
+  assert.equal(by['11'].bestCents, '80000'); assert.equal(by['11'].days, '50');
+  // horas cátedra en junio: un docente que entró en mayo cobra 60 días de aguinaldo, como GRH
+  const teacher = [['2026-11', [t('12', null, [{code: '993', amount: '300.00', quantity: null}, {code: '613', amount: '6.00', quantity: null}])]]];
+  assert.equal(sacPrepare({period: '2026-12', months: months(teacher)}).rows[0].days, '30');
 });
 
 test('the additional health percentage (682) is copied from the last month and rows map to registered subjects', () => {
