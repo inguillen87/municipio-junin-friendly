@@ -33,6 +33,23 @@ try{
  const waitReady=()=>page.waitForFunction(()=>!document.querySelector('[data-nr-consult]').disabled);
  const query=async()=>{await consult.click();await panel.locator('[data-nr-result]:not([hidden])').waitFor();await waitReady();};
  await query();assert.equal(await panel.locator('[data-nr-rows] tr').count(),25);assert.match(await panel.locator('[data-nr-counts]').innerText(),/57 legajos · 57 personas/);const before=reads;await panel.getByRole('button',{name:'Siguiente',exact:true}).first().click();await panel.getByRole('button',{name:'Siguiente',exact:true}).last().click();assert.equal(await panel.locator('[data-nr-rows] tr').count(),7);assert.equal(reads,before);assert.match(await panel.locator('[data-nr-rows] a').last().getAttribute('href'),RegExp(id(57)));checks.push('complete native population has three pages; paging needs no API and detail links keep exact contract UUID');
+ // Paging reuses the same verified snapshot. Its full-population charts should update only on a new query.
+ const chartHosts=panel.locator('[data-nr-charts] .mc-chart');
+ await page.waitForFunction(()=>document.querySelectorAll('[data-nr-charts] .mc-chart[data-loading="false"]').length===3);
+ const chartUpdates=await chartHosts.first().evaluateHandle(host=>{
+  const records=[];
+  const observer=new MutationObserver(changes=>records.push(...changes));
+  observer.observe(host.closest('[data-nr-charts]'),{subtree:true,attributes:true,attributeFilter:['data-loading']});
+  return {records,observer};
+ });
+ await panel.getByRole('button',{name:'Anterior',exact:true}).first().click();
+ await panel.getByRole('button',{name:'Siguiente',exact:true}).last().click();
+ assert.equal(await chartUpdates.evaluate(state=>state.records.length),0,'paging must not redraw charts for unchanged data');
+ await query();
+ await page.waitForFunction(state=>state.records.length>=3,chartUpdates);
+ await chartUpdates.evaluate(state=>state.observer.disconnect());
+ await chartUpdates.dispose();
+ checks.push('paging keeps the three full-roster charts intact and a subsequent consultation updates them');
  const download=async(name)=>{const [d]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name}).click()]);await waitReady();const file=await d.path();return fs.readFileSync(file);};
  const xlsx=await download('Descargar Excel completo'),sheet=strFromU8(unzipSync(xlsx)['xl/worksheets/sheet1.xml']);assert.equal((sheet.match(/<row r=/g)||[]).length,58);assert.match(sheet,/PERSONA SINTÉTICA 057/);assert.doesNotMatch(sheet,/<f[\s>]/);checks.push('Excel revalidates the entire server snapshot and contains all 57 contracts as text with provenance/control sheet');
  const csv=(await download('Descargar CSV completo')).toString('utf8');assert.equal(csv.split('\r\n').length,59);assert.match(csv,/PERSONA SINTÉTICA 057/);checks.push('CSV includes all pages and excludes salary amounts; headers and missing fields are preserved');
