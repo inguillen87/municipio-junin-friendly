@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCajasApiClient} from '../assets/own-cajas-api-client.js';
+import {OWN_REPORT_MAX_BYTES} from '../assets/own-payroll-report-model.js';
 import {createCajasControl} from '../assets/own-cajas-control-factory.js';
 import {syntheticApi,fixtureInput,fixtureScope} from './fixtures/own-cajas-fixture-api.js';
 test('complete GET source counts actual UTF8 wire across auth, detail, receipts and both bookends',async()=>{
@@ -150,13 +151,13 @@ test('data response4MiB+1 cancels its open stream and cannot continue to a booke
  await assert.rejects(client.load(fake.input.query),/respuesta completa supera la capacidad/);
  assert.equal(fake.state.calls.length,3);assert.equal(fake.state.cancelled,1);
 });
-test('shared256MiB budget rejects the crossing group before aggregate validation and cancels the stream',async()=>{
- const fake=syntheticApi(),client=createCajasApiClient(fake),limit=4*1024*1024,total=256*1024*1024;
+test('the shared report budget rejects the crossing group before aggregate validation and cancels the stream',async()=>{
+ const fake=syntheticApi(),client=createCajasApiClient(fake),limit=4*1024*1024,total=OWN_REPORT_MAX_BYTES,count=Math.ceil(total/limit)+20;
  const sample=structuredClone(fake.input.receipts[0]),group=structuredClone(fake.input.details[0].groups[0]);
  // Individually valid synthetic close receipts with distinct IDs. Repeated employees intentionally make
  // the aggregate untrusted too; the transport ceiling must reject earlier, before that validator.
  fake.input.receipts=[];fake.input.details[0].groups=[];
- for(let index=0;index<80;index++){
+ for(let index=0;index<count;index++){
   const id='00000000-0000-4000-8000-'+String(index+100).padStart(12,'0');
   fake.input.receipts.push({...structuredClone(sample),id,groupId:id,key:id});
   fake.input.details[0].groups.push({...structuredClone(group),id});
@@ -164,7 +165,7 @@ test('shared256MiB budget rejects the crossing group before aggregate validation
  fake.state.prefixFor=({params,payloadBytes})=>params.resource==='group'?' '.repeat(limit-payloadBytes):'';
  fake.state.keepOpenFor=metrics=>metrics.totalBytesAfter>total;
  await assert.rejects(client.load(fake.input.query),/revisión completa supera su capacidad/);
- assert.ok(fake.state.bytes>total);assert.ok(fake.state.groupReads<80);
+ assert.ok(fake.state.bytes>total);assert.ok(fake.state.groupReads<count);
  assert.equal(fake.state.detailReads,1);assert.equal(fake.state.authReads,1);assert.equal(fake.state.cancelled,1);
 });
 

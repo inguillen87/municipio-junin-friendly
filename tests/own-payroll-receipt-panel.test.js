@@ -366,3 +366,12 @@ test('approve without the review mark keeps the batch and the reason, and sends 
  assert.equal(h.posts().length,before);assert.equal(h.q('status').textContent,'Confirmá la revisión del conjunto completo.');assert.equal(h.q('reason').value,reason);assert.equal(h.q('result').hidden,false,'the batch stays on screen');
  h.q('confirm').checked=true;await h.act('confirm','change');await h.act('approve');assert.equal(h.posts().length,before+1,'after fixing it, one approval is sent');
 });
+
+test('al ocultar la pestaña no queda ningún dato, y al volver hay una salida: se recarga sola y queda el botón «Volver a cargar esta pantalla»',async t=>{
+ const h=harness(t);await h.start();assert.equal(h.q('reload').hidden,true,'sin retiro no hace falta la salida');
+ h.hide();assert.equal(h.q('result').hidden,true);assert.equal(h.q('pdf').disabled,true);assert.equal(h.q('issuer').value,'');
+ assert.equal(h.q('reload').hidden,false,'la salida queda visible');assert.equal(h.q('reload').disabled,true,'pero no actúa con la pestaña oculta');
+ assert.match(h.q('status').textContent,/Volver a cargar esta pantalla/);
+ h.show();await h.settled();assert.equal(h.q('reload').hidden,true,'al volver se cargan de nuevo el acceso y el emisor');assert.equal(h.q('consult').disabled,false,'la pantalla vuelve a quedar usable');
+ h.hide();h.show();await h.q('reload').emit('click');await h.settled();assert.equal(h.q('consult').disabled,false);assert.equal(h.q('reload').hidden,true);
+});

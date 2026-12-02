@@ -67,6 +67,7 @@ const shellFiles = [
   'assets/own-payroll-liquidation-read.js',
   'assets/count-words.js',
   'assets/own-payroll-close-read.js',
+  'assets/own-payroll-read-pool.js',
   'assets/own-contract-salary-conditions-workspace.js',
   'assets/own-contract-salary-conditions-panel.js',
   'assets/own-contract-salary-conditions-pending.js',

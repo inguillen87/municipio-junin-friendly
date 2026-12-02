@@ -5,17 +5,23 @@ import {ownReportBundle} from './own-payroll-report-model.js';
 import {verifiedOwnLiquidationDetail} from './own-payroll-liquidation-model.js';
 import {verifiedOwnCloseDetail,verifiedOwnCloseReceipt} from './own-payroll-close-model.js';
 import {verifiedFiscalFactsCensus} from './own-fiscal-facts-model.js';
+import {ownReadInOrder} from './own-payroll-read-pool.js';
+// Grupos cerrados y capturas originales se piden de a tres (ownReadInOrder) y se reúnen en el mismo orden de siempre:
+// las verificaciones, la relectura final y el resultado no cambian. `progress(texto)` avisa cada lectura terminada.
+async function groupReads(groups,read,current,progress){
+ const closed=groups.filter(g=>g.state==='closed');if(closed.length)progress(`Leyendo cierres: 0 de ${closed.length}…`);
+ return ownReadInOrder(closed,async group=>{const receipt=await verifiedOwnCloseReceipt(await read({resource:'group',id:group.id}));current();return receipt;},{onDone:(done,all)=>progress(`Leyendo cierres: ${done} de ${all}…`)});
+}
 // GET-only adapter to the existing own-close authority. No fiscal/nominal
 // writes, pagination-derived population or current-roster substitutions.
-export async function loadOwnF931Preparation(value,{read,readFiscal=null,session,valid=()=>true}){
+export async function loadOwnF931Preparation(value,{read,readFiscal=null,session,valid=()=>true,progress=()=>{}}){
  const params=ownF931Params(value),details=[],receipts=[];
  const current=()=>{if(!valid())throw Object.assign(Error('La consulta fue retirada.'),{name:'AbortError'});};
  await session();current();
  for(const type of params.types){
+  progress('Leyendo la revisión de cierres del período…');
   const detail=await verifiedOwnCloseDetail(await read({resource:'detail',period:params.period,liquidationType:type}));current();details.push(detail);
-  for(const group of detail.groups.filter(g=>g.state==='closed')){
-   receipts.push(await verifiedOwnCloseReceipt(await read({resource:'group',id:group.id})));current();
-  }
+  receipts.push(...await groupReads(detail.groups,read,current,progress));
  }
  const fiscal=readFiscal?await verifiedFiscalFactsCensus(await readFiscal({resource:'census',period:params.period}),params.period):null;current();
  const result=await prepareOwnF931(params,details,receipts,fiscal);current();
@@ -30,18 +36,21 @@ export async function loadOwnF931Preparation(value,{read,readFiscal=null,session
 
 // Lector histórico explícito (v2). Nunca cae al detalle operativo ni al padrón/reglas actuales;
 // una fuente original no disponible conserva su propio fallo. GET-only; la jurisdicción no viaja.
-export async function loadOwnF931HistoricalPreparation(value,{read,readCapture,readFiscal=null,session,valid=()=>true}){
+export async function loadOwnF931HistoricalPreparation(value,{read,readCapture,readFiscal=null,session,valid=()=>true,progress=()=>{}}){
  const params=ownF931Params(value),censuses=[],receipts=[],captures=[];
  const current=()=>{if(!valid())throw Object.assign(Error('La consulta fue retirada.'),{name:'AbortError'});};
  await session();current();
  for(const type of params.types){
+  progress('Leyendo el censo de cierres del período…');
   const census=await verifiedOwnReportCensus(await read({resource:'report-census',period:params.period,liquidationType:type}));current();censuses.push(census);
-  for(const group of census.groups.filter(g=>g.state==='closed')){receipts.push(await verifiedOwnCloseReceipt(await read({resource:'group',id:group.id})));current();}
+  receipts.push(...await groupReads(census.groups,read,current,progress));
  }
  const bundle=ownReportBundle({from:params.period,to:params.period,types:params.types},censuses,receipts);
  const ids=[...new Set(bundle.employees.map(r=>r.employee.runId))].sort();
  if(ids.length&&typeof readCapture!=='function')throw Error('Falta la lectura completa de las capturas originales.');
- for(const id of ids){const original=await verifiedOwnLiquidationDetail(await readCapture({resource:'detail',id}));current();if(original.id!==id||original.capture.id!==id)throw Error('La captura original pertenece a otra liquidación.');captures.push(original.capture);}
+ if(ids.length)progress(`Leyendo capturas originales: 0 de ${ids.length}. Cada una puede tardar más de un minuto…`);
+ captures.push(...await ownReadInOrder(ids,async id=>{const original=await verifiedOwnLiquidationDetail(await readCapture({resource:'detail',id}));current();if(original.id!==id||original.capture.id!==id)throw Error('La captura original pertenece a otra liquidación.');return original.capture;},{onDone:(done,all)=>progress(`Leyendo capturas originales: ${done} de ${all}. Cada una puede tardar más de un minuto…`)}));
+ progress('Comprobando que el histórico no cambió durante la revisión…');
  const fiscal=readFiscal?await verifiedFiscalFactsCensus(await readFiscal({resource:'census',period:params.period}),params.period):null;current();
  const result=await prepareOwnF931Historical(params,censuses,receipts,captures,fiscal);current();
  // Un censo que cambia durante la revisión invalida el conjunto aunque cada respuesta sea válida.

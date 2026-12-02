@@ -4,6 +4,7 @@ import {verifiedOwnCloseDetail,verifiedOwnCloseReceipt,OWN_CLOSE_NOMINAL} from '
 import {ownRunWorkspaceAccess,hasOwnRunAccess} from './own-payroll-run-workspace-model.js';
 import {OWN_RUN_MAX_RESPONSE} from './own-payroll-run-model.js';
 import {OWN_RUN_FULL_JSON,OWN_RUN_FULL_MAX_BYTES,readOwnPayrollText} from './own-cajas-response.js';
+import {ownReadInOrder} from './own-payroll-read-pool.js';
 const CLOSE='/api/internal-own-payroll-close',AUTH='/api/internal-auth',CLOSE_LIMIT='OWN_CLOSE_LIMIT';
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 const fail=(code,message,status=null)=>{throw Object.assign(Error(message),{code,status});};
@@ -87,7 +88,12 @@ export function createCajasApiClient({fetchImpl=globalThis.fetch}={}){
   if(!detail&&!group)fail('CAJAS_QUERY_INVALID','La consulta no pertenece al lector completo.');
   return request(CLOSE,params,budget,stamp,signal,OWN_RUN_MAX_RESPONSE);
  }
- async function complete(value,{mode='operative',signal,expectedKey=null}={}){
+ // Los grupos cerrados de cada tipo (y su relectura de control) se piden de a tres y se reúnen en el mismo orden: las
+ // verificaciones y el resultado no cambian. Con tres lecturas en curso el presupuesto total se controla al terminar cada
+ // etapa. `onProgress(texto)` avisa cada lectura terminada.
+ const overBudget=budget=>{if(budget.bytes>OWN_REPORT_MAX_BYTES)fail('CAJAS_SOURCE_LIMIT','La fuente completa supera la capacidad de lectura. No se recortó.');};
+ async function complete(value,{mode='operative',signal,expectedKey=null,onProgress=()=>{}}={}){
+ const step=text=>{try{onProgress(text);}catch{/* el aviso no corta la lectura */}};
   if(!Object.hasOwn(CAJAS_SOURCE_MODES,mode))
    fail('CAJAS_SOURCE_MODE_REQUIRED','Elegí una fuente propia disponible.');
   if(!CAJAS_SOURCE_MODES[mode].active)
@@ -103,11 +109,13 @@ export function createCajasApiClient({fetchImpl=globalThis.fetch}={}){
    if(detail.period!==query.from||detail.liquidationType!==type)
     fail('CAJAS_SOURCE_CONTEXT_CHANGED','La fuente no pertenece al período y tipo elegidos.');
    details.push(detail);
-   for(const group of detail.groups.filter(group=>group.state==='closed')){
-    if(receipts.length>=1000)fail('CAJAS_SOURCE_LIMIT','La fuente completa supera su capacidad; no se omitieron grupos.');
+   const closed=detail.groups.filter(group=>group.state==='closed');
+   if(receipts.length+closed.length>1000)fail('CAJAS_SOURCE_LIMIT','La fuente completa supera su capacidad; no se omitieron grupos.');
+   step(`Leyendo cierres: 0 de ${closed.length}…`);
+   receipts.push(...await ownReadInOrder(closed,async group=>{
     const receipt=await verifiedOwnCloseReceipt(await closeRead({resource:'group',id:group.id},budget,stamp,signal));
-    current(stamp,signal);receipts.push(receipt);
-   }
+    current(stamp,signal);return receipt;
+   },{onDone:(done,all)=>step(`Leyendo cierres: ${done} de ${all}…`)}));overBudget(budget);
   }
   const input={query,details,receipts};
   // Never select jurisdiction, nature, unit or concepts before this whole validator.
@@ -121,13 +129,14 @@ export function createCajasApiClient({fetchImpl=globalThis.fetch}={}){
     ||salarySerialized(fresh.groups)!==salarySerialized(detail.groups))
     fail('CAJAS_SOURCE_CHANGED','Cambió la fuente durante la lectura. Reintentá el conjunto entero.');
   }
-  for(const receipt of receipts){
+  step(`Comprobando que los cierres no cambiaron: 0 de ${receipts.length}…`);
+  await ownReadInOrder(receipts,async receipt=>{
    const fresh=await verifiedOwnCloseReceipt(await closeRead(
     {resource:'group',id:receipt.groupId},budget,stamp,signal));current(stamp,signal);
    const identity=value=>[value.groupId,value.id,value.key,value.bodySha256,value.snapshotSha256,value.recordedAt];
    if(salarySerialized(identity(fresh))!==salarySerialized(identity(receipt)))
     fail('CAJAS_SOURCE_CHANGED','Cambió un recibo durante la lectura. Reintentá el conjunto entero.');
-  }
+  },{onDone:(done,all)=>step(`Comprobando que los cierres no cambiaron: ${done} de ${all}…`)});overBudget(budget);
   await session(budget,stamp,signal,before.key);current(stamp,signal);
   const result=freeze({version:'private-cajas-api-source.r6',mode,
    basis:'current_operational_close_detail_and_verified_closed_receipts',
@@ -153,10 +162,10 @@ export function createCajasApiClient({fetchImpl=globalThis.fetch}={}){
   },signal);
  }
  function load(value,options={}){return operation(value,options);}
- async function revalidate(previous,{signal}={}){
+ async function revalidate(previous,{signal,onProgress}={}){
   const prior=issued.get(previous);
   if(!prior)fail('CAJAS_SOURCE_PRODUCER_REQUIRED','La fuente fue retirada. Volvé a leer el conjunto completo.');
-  const fresh=await operation(prior.query,{mode:previous.mode,signal,expectedKey:prior.key});
+  const fresh=await operation(prior.query,{mode:previous.mode,signal,expectedKey:prior.key,onProgress});
   if(!issued.has(previous)||!issued.has(fresh))throw abort();
   if(fresh.fingerprint!==prior.fingerprint)
    fail('CAJAS_SOURCE_CHANGED','Cambió un cierre o su fuente. Volvé a revisar el conjunto completo.');

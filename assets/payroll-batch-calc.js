@@ -43,10 +43,11 @@ async function calculate(batch, plan, boot, key) {
 
 // Confirma una corrida completa: lee su estado vigente y registra la decisión sobre todo su alcance, igual que la
 // pantalla «Calcular». Una corrida ya confirmada se da por hecha.
+// Para armar la decisión alcanzan los estados por persona (265, pocos KB, igual que «Confirmar» de la pestaña Confirmar):
+// antes se leía el detalle completo (23 MB, 40-80 s por tanda). Si el servidor no tiene esa lectura, readRunStates usa el
+// detalle completo como antes. El servidor vuelve a validar estado y huella al registrar.
 async function confirmRun(item, reason) {
-  const read = await fetchOwnLiquidationDetail(item.totals.runId);
-  if (!read.ok || read.payload?.ok !== true) throw Object.assign(Error(read.status === 401 ? 'La sesión venció. Volvé a ingresar.' : read.status === 403 ? 'Tu cuenta no permite confirmar liquidaciones.' : read.payload?.error || 'No se pudo leer la corrida para confirmarla.'), { status: read.status });
-  const detail = read.payload.data, employees = Array.isArray(detail?.employees) ? detail.employees : [];
+  const detail = await readRunStates(item.totals.runId), employees = Array.isArray(detail?.employees) ? detail.employees : [];
   if (employees.length && employees.every(e => e.state === 'confirmed')) return 'already';
   if (!employees.length || employees.some(e => !Array.isArray(e.allowedCommands) || !e.allowedCommands.includes('confirm'))) throw Error(employees.every(e => e.state === 'calculated' && e.blockedBy == null) ? 'La calculaste vos y la tiene que confirmar otra persona. Esa persona entra acá, elige el mismo mes y convenio y usa «Confirmar o anular lo ya calculado».' : 'Esta tanda tiene legajos que no admiten confirmación (otra liquidación activa o un estado distinto).');
   const payload = ownLiquidationCommand({ runId: item.totals.runId, resultSha256: item.totals.resultSha256, scopeVersion: detail.scopeVersion, stateVersion: detail.stateVersion, command: 'confirm', selection: item.totals.selection, reason, reviewConfirmed: true });
@@ -58,7 +59,7 @@ async function confirmRun(item, reason) {
 
 // Lee el detalle vigente de una corrida (para decidir sobre ella).
 async function readRun(runId) {
-  const read = await fetchOwnLiquidationDetail(runId);
+  const read = await fetchOwnLiquidationDetail(runId, { preferFull: true });
   if (!read.ok || read.payload?.ok !== true) throw Object.assign(Error(read.status === 401 ? 'La sesión venció. Volvé a ingresar.' : read.status === 403 ? 'Tu cuenta no permite consultar liquidaciones.' : read.payload?.error || 'No se pudo leer una corrida del mes.'), { status: read.status });
   return read.payload.data;
 }

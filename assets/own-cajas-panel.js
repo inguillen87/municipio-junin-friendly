@@ -59,7 +59,9 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
   if(!live()||busy)return;
   const stamp=++sequence;controller=new AbortController();const owned=controller;
   const valid=()=>stamp===sequence&&live()&&!owned.signal.aborted;
-  const timer=setTimeout(()=>owned.abort(),90000);
+  // 10 minutos (antes 90 s): leer el detalle del mes y cada cierre dos veces (lectura y control) supera 90 s con 8 cierres de
+  // ~17 MB. El aviso dice qué pasó y qué hacer.
+  let expired=false;const timer=setTimeout(()=>{expired=true;owned.abort();},600000);
   busy=true;attempt++;retryStage=stage;$('error').hidden=true;$('retry').hidden=true;
   audit(stage,'iniciado');controls();
   try{await work({valid,signal:owned.signal});if(valid())audit(stage,'completo');}
@@ -70,7 +72,7 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
      retire('Se retiró la revisión por un cambio de sesión o permisos.',{sensitive:true});
      $('login').hidden=error.status!==401;
     }else{
-     const message=error.name==='AbortError'?'La lectura no se completó. Reintentá el conjunto entero sin recortar el archivo.':error.message;
+     const message=error.name==='AbortError'?(expired?'La lectura tardó más de 10 minutos y se canceló. El servidor puede estar ocupado con cierres grandes: reintentá el conjunto entero en unos minutos, sin recortar el archivo.':'La lectura no se completó. Reintentá el conjunto entero sin recortar el archivo.'):error.message;
      $('error').textContent=message;$('error').hidden=false;$('retry').hidden=false;
      $('retry').textContent=stage==='compare'?'Reintentar comparación completa':'Reintentar lectura completa';
      phase=loaded?'mapping':'error';status(message,'error');$('error').focus();
@@ -87,7 +89,7 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
    const file=$('file').files[0];
    if(!file)throw Error('Elegí el Excel de cajas asistenciales.');
    if(file.size<=0||file.size>8*1024*1024)throw Error('El Excel debe tener contenido y no superar8MiB. No se recortaron filas.');
-   const native=await client.load(query(),{mode:$('mode').value,signal});if(!valid())return;
+   const native=await client.load(query(),{mode:$('mode').value,signal,onProgress:text=>{if(valid())status(text);}});if(!valid())return;
    const local=new Uint8Array(await file.arrayBuffer());
    if(!valid()){local.fill(0);return;}bytes=local;
    const next=await model.decode(bytes,selection([],[]),{signal});if(!valid())return;
@@ -105,7 +107,7 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
   }
   const chosen=selection(maps,codes),original=loaded;model.retire();clearResults();
   return perform('compare',async({valid,signal})=>{
-   const fresh=await client.revalidate(original,{signal});if(!valid())return;
+   const fresh=await client.revalidate(original,{signal,onProgress:text=>{if(valid())status(text);}});if(!valid())return;
    const next=await model.decode(bytes,chosen,{signal});if(!valid())return;
    const source=await model.prepareOwn(fresh.input,chosen.scope);if(!valid())return;
    const compared=model.compare(next,source);if(!valid())return;
