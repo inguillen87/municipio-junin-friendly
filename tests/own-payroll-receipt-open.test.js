@@ -17,12 +17,11 @@ test('abrir Recibos es una sola operación del panel: datos del municipio y, una
  assert.match(panel,/const was=active;active=e\.detail\?\.id==='recibos';[^;]*;else\{if\(!was\)autoHistory=true;controls\(\);if\(!issuerProfile\|\|autoHistory\)openTask\(\);\}/);
 });
 
-test('un mes preseleccionado reinicia la apertura; lo que escribe la persona apaga la consulta automática',()=>{
- assert.match(panel,/if\(e\.isTrusted\)autoHistory=false;invalidate\('Cambió el alcance o un dato declarado\. Revisá nuevamente\.'\);if\(!issuerProfile\|\|autoHistory\)openTask\(\);/);
- // Scope and type changes cancel a pending load too: without municipal data they ask for it again.
- assert.match(panel,/autoHistory=false;invalidate\('Cambió el alcance\. Revisá nuevamente los recibos elegidos\.'\);if\(!issuerProfile\)openTask\(\);/);
- assert.match(panel,/autoHistory=false;invalidate\('Tipos actualizados\. Revisá los recibos con esta selección\.',\{state:'neutral'\}\);if\(!issuerProfile\)openTask\(\);/);
- // «Revisar recibos completos» still needs the municipal data; the fix is to load it, not to drop the requirement.
+test('la consulta sigue requiriendo los datos del municipio y la edición manual cancela el historial automático',()=>{
+ // The browser verifier counts the actual issuer and history reads during a navigation prefill.
+ assert.match(panel,/if\(e\.isTrusted\)autoHistory=false/);
+ assert.match(panel,/scopeControls\(\);autoHistory=false;/);
+ assert.match(panel,/const typesChanged=\(\)=>\{autoHistory=false;/);
  assert.match(panel,/\$\('consult'\)\.disabled=locked\|\|!!attempt\|\|!issuerProfile;/);
 });
 
