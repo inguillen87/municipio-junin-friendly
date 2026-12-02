@@ -29,6 +29,8 @@ const shellFiles = [
   'assets/own-art-days-panel.js',
   'assets/own-art-days-panel.css',
   'assets/own-art-report-model.js',
+  'assets/own-osep-report-model.js',
+  'assets/payroll-osep-206-generator.js',
   'assets/own-art-report-panel.js',
   'assets/own-art-report-panel.css',
   'assets/own-art-report-export.js',
