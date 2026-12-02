@@ -44,6 +44,12 @@ test('el motor repartido y los lectores de total oficial llegan al navegador', (
   }
 });
 
+test('el paquete del navegador incluye el adaptador de revisión OSEP 206 y su escritor', () => {
+  for (const file of ['assets/own-osep-report-model.js', 'assets/payroll-osep-206-generator.js']) {
+    assert.ok(published.has(file), file + ' debe incluirse en el armado');
+  }
+});
+
 test('la lista del armado no repite archivos ni nombra uno que no existe', () => {
   const files = list('shellFiles');
   assert.deepEqual(files.filter((f, i) => files.indexOf(f) !== i), []);
