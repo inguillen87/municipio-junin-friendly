@@ -190,7 +190,8 @@ try {
   check(closeRes.statusCode === 200 && closeRes.value?.ok === true && closeRes.value?.data?.period === period, 'concurrent GET close detail recovers after lock release');
   check(closeAttempts.length === 2 && closeAttempts[0].ok === false && closeAttempts[1].ok === true, 'close detail observed real OWN_RUN_BUSY then succeeded on second attempt');
 
-  // 3) Concurrent POST command must never auto-retry: returns 409 OWN_LIQ_BUSY with 1 attempt.
+  // 3) Concurrent POST command must never auto-retry: returns 409 OWN_LIQ_BUSY with 1 attempt and zero DB rows.
+  const liqEventsBefore = await db.run('SELECT to_jsonb(count(*)) FROM own_payroll_liquidation_event');
   const writeAttempts = [];
   const writeHandler = createOwnLiquidationHandler({
     env: { INTERNAL_APP_ORIGIN: 'https://municipio.example' },
@@ -218,10 +219,12 @@ try {
   const postRes = mockRes();
   await writeHandler(postReq, postRes);
   await lock3.done;
+  const liqEventsAfterBlocked = await db.run('SELECT to_jsonb(count(*)) FROM own_payroll_liquidation_event');
   check(postRes.statusCode === 409 && postRes.value?.code === 'OWN_LIQ_BUSY', 'concurrent POST returns 409 OWN_LIQ_BUSY');
-  check(writeAttempts.length === 1 && writeAttempts[0].ok === false, 'concurrent POST never retries write');
+  check(writeAttempts.length === 1 && writeAttempts[0].ok === false && liqEventsAfterBlocked === liqEventsBefore, 'concurrent POST never retries write and persists zero liquidation events');
 
-  // 4) Concurrent POST close command must never auto-retry: returns 409 OWN_CLOSE_BUSY with 1 attempt.
+  // 4) Concurrent POST close command must never auto-retry; explicit post-lock retry + replay writes once.
+  const closeEventsBefore = await db.run('SELECT to_jsonb(count(*)) FROM own_payroll_close_event');
   const closeWriteAttempts = [];
   const closeWriteHandler = createOwnCloseHandler({
     env: { INTERNAL_APP_ORIGIN: 'https://municipio.example' },
@@ -231,29 +234,45 @@ try {
   });
   const lock4 = holdRunLock(0.75);
   await lock4.acquired;
-  const closePostReq = {
+  const closeKey = randomUUID();
+  const closeBody = JSON.stringify({
+    operation: 'command',
+    payload: {
+      period, liquidationType: 'monthly',
+      scopeVersion: closeRes.value.data.scopeVersion,
+      stateVersion: closeRes.value.data.stateVersion,
+      selection: { kind: 'all', values: [] },
+      command: 'close', groupId: null,
+      reason: 'Intento concurrente de cierre que nunca debe reintentarse solo',
+      reviewConfirmed: true
+    }
+  });
+  const makeClosePostReq = () => ({
     method: 'POST',
     url: '/api/internal-own-payroll-close',
     query: {},
-    headers: { origin: 'https://municipio.example', 'content-type': 'application/json', 'idempotency-key': randomUUID() },
-    body: JSON.stringify({
-      operation: 'command',
-      payload: {
-        period, liquidationType: 'monthly',
-        scopeVersion: closeRes.value.data.scopeVersion,
-        stateVersion: closeRes.value.data.stateVersion,
-        selection: { kind: 'all', values: [] },
-        command: 'close', groupId: null,
-        reason: 'Intento concurrente de cierre que nunca debe reintentarse solo',
-        reviewConfirmed: true
-      }
-    })
-  };
+    headers: { origin: 'https://municipio.example', 'content-type': 'application/json', 'idempotency-key': closeKey },
+    body: closeBody
+  });
   const closePostRes = mockRes();
-  await closeWriteHandler(closePostReq, closePostRes);
+  await closeWriteHandler(makeClosePostReq(), closePostRes);
   await lock4.done;
+  const closeEventsAfterBlocked = await db.run('SELECT to_jsonb(count(*)) FROM own_payroll_close_event');
   check(closePostRes.statusCode === 409 && closePostRes.value?.code === 'OWN_CLOSE_BUSY', 'concurrent close POST returns 409 OWN_CLOSE_BUSY');
-  check(closeWriteAttempts.length === 1 && closeWriteAttempts[0].ok === false, 'concurrent close POST never retries write');
+  check(closeWriteAttempts.length === 1 && closeWriteAttempts[0].ok === false && closeEventsAfterBlocked === closeEventsBefore, 'concurrent close POST never retries write and persists zero close events');
+
+  const closeRetryRes = mockRes();
+  await closeWriteHandler(makeClosePostReq(), closeRetryRes);
+  const closeEventsAfterRetry = await db.run('SELECT to_jsonb(count(*)) FROM own_payroll_close_event');
+  const closeReplayRes = mockRes();
+  await closeWriteHandler(makeClosePostReq(), closeReplayRes);
+  const closeEventsAfterReplay = await db.run('SELECT to_jsonb(count(*)) FROM own_payroll_close_event');
+  check(
+    closeRetryRes.statusCode === 201 && closeRetryRes.value?.ok === true &&
+    closeReplayRes.statusCode === 200 && closeReplayRes.headers['Idempotency-Replayed'] === 'true' &&
+    closeEventsAfterRetry === closeEventsBefore + 1 && closeEventsAfterReplay === closeEventsBefore + 1,
+    'explicit post-lock close retry + replay writes exactly once with the same idempotency key'
+  );
 
   // 5) Concurrent GET liquidation detail aborts on session/scope change during lock wait before a second SQL call.
   const scopeChangeAttempts = [];
@@ -277,6 +296,28 @@ try {
   check(scopeRes.statusCode === 409 && scopeRes.value?.code === 'OWN_LIQ_SCOPE_CHANGED', 'concurrent GET liquidation fails with OWN_LIQ_SCOPE_CHANGED when session changes during lock wait');
   check(scopeChangeAttempts.length === 1 && scopeChangeAttempts[0].ok === false, 'scope change blocks second SQL read after real PG17 OWN_RUN_BUSY');
 
+  // 6) Concurrent GET close detail aborts on session/scope change during lock wait before a second SQL call.
+  const closeScopeChangeAttempts = [];
+  let closeScopeAuthCount = 0;
+  const closeScopeChangeHandler = createOwnCloseHandler({
+    env: { INTERNAL_APP_ORIGIN: 'https://municipio.example' },
+    requireAccess: async () => { closeScopeAuthCount++; return { mode: 'managed', principal: principal('checker') }; },
+    sessionFor: () => closeScopeAuthCount > 1 ? { ...session('checker'), id: randomUUID() } : session('checker'),
+    getSql: async () => createSqlTransport(closeScopeChangeAttempts)
+  });
+  const lock6 = holdRunLock(0.75);
+  await lock6.acquired;
+  const closeScopeRes = mockRes();
+  await closeScopeChangeHandler({
+    method: 'GET',
+    url: '/api/internal-own-payroll-close?resource=detail&period=' + period + '&liquidationType=monthly',
+    query: { resource: 'detail', period, liquidationType: 'monthly' },
+    headers: {}
+  }, closeScopeRes);
+  await lock6.done;
+  check(closeScopeRes.statusCode === 409 && closeScopeRes.value?.code === 'OWN_CLOSE_SCOPE_CHANGED', 'concurrent GET close fails with OWN_CLOSE_SCOPE_CHANGED when session changes during lock wait');
+  check(closeScopeChangeAttempts.length === 1 && closeScopeChangeAttempts[0].ok === false, 'close scope change blocks second SQL read after real PG17 OWN_RUN_BUSY');
+
   report = {
     ok: true,
     major,
@@ -289,6 +330,10 @@ try {
     writeAttempts: writeAttempts.length,
     closeWriteAttempts: closeWriteAttempts.length,
     scopeChangeReadAttempts: scopeChangeAttempts.length,
+    closeScopeChangeReadAttempts: closeScopeChangeAttempts.length,
+    liqEventsUnchangedWhileBlocked: liqEventsAfterBlocked === liqEventsBefore,
+    closeEventsUnchangedWhileBlocked: closeEventsAfterBlocked === closeEventsBefore,
+    postLockCloseSingleWriteVerified: closeEventsAfterRetry === closeEventsBefore + 1 && closeEventsAfterReplay === closeEventsBefore + 1,
     source: 'synthetic_disposable_loopback',
     municipalWrites: false
   };
