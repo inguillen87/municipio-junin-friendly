@@ -13,7 +13,7 @@ const root=path.resolve(import.meta.dirname,'..'),args=process.argv.slice(2);ass
 const output=path.join(root,args[0].slice(9));assert.equal(fs.existsSync(output),false);fs.mkdirSync(output,{recursive:true});
 const caps=[...new Set([...OWN_RECEIPT_PREPARE,...OWN_RECEIPT_APPROVE])],tenantId=uid(700),requests=[],checks=[],errors=[],egress=[];
 const csp="default-src 'self';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';connect-src 'self';img-src 'self' data:;font-src 'self';object-src 'none';base-uri 'none'";
-let zero=true,browser,server,failure;
+let zero=true,previewSize=2,browser,server,failure;
 let accountCapabilities=caps,previewCanPrepare=true;
 const issuer=municipalDocumentIssuerProfile({tenantId},new Map([[tenantId,{id:'qa192-independent-receipt-ux',revision:1,issuer:{name:'Municipio exclusivamente sintético',taxId:'30990000001',address:'Domicilio inventado QA'},source:{kind:'municipal_official_backup',label:'Antecedente institucional exclusivamente sintético',cutoff:'2026-10-01T15:00:00',validityDeclared:false}}]]));
 const html=`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recibos · prueba sintética</title><style>body{margin:12px;font-family:Arial,sans-serif}main{max-width:1200px;margin:auto;min-width:0}</style><main id="qa"></main><script type="module">import{mountOwnPayrollReceipts}from'/assets/own-payroll-receipt-panel.js';mountOwnPayrollReceipts(document.getElementById('qa'));document.dispatchEvent(new CustomEvent('taskchange',{detail:{id:'recibos'}}));</script></html>`;
@@ -26,7 +26,7 @@ try{
     let text='';for await(const part of req){text+=part;assert.ok(Buffer.byteLength(text)<=300000);}const body=text?JSON.parse(text):null;requests.push({method:req.method,resource:url.searchParams.get('resource'),operation:body?.operation??null,params:body?.params??null});
     if(req.method==='GET'&&url.searchParams.get('resource')==='issuer')return json(200,{ok:true,data:issuer});
     if(req.method==='GET'&&url.searchParams.get('resource')==='list')return json(200,{ok:true,data:{version:'own-receipt-list.v1',period:url.searchParams.get('period'),scopeVersion:'a'.repeat(64),items:[]}});
-    if(req.method==='POST'&&body?.operation==='preview'){const value=receiptPreview(2);value.permissions.canPrepare=previewCanPrepare;value.snapshot.params=ownReceiptParams(body.params);if(zero)Object.assign(value.snapshot,{records:[],sources:[],recordCount:0,conceptCount:0});value.snapshotSha256=ownRunHash(value.snapshot);return json(200,{ok:true,data:value});}
+    if(req.method==='POST'&&body?.operation==='preview'){const value=receiptPreview(previewSize);value.permissions.canPrepare=previewCanPrepare;value.snapshot.params=ownReceiptParams(body.params);if(zero)Object.assign(value.snapshot,{records:[],sources:[],recordCount:0,conceptCount:0});value.snapshotSha256=ownRunHash(value.snapshot);return json(200,{ok:true,data:value});}
     errors.push('Unexpected receipt operation:'+req.method+':'+url.search);return json(405,{ok:false,error:'No command or document endpoint is enabled in this synthetic verifier.'});
    }
    if(req.method==='GET'&&url.pathname==='/qa.html')return res.writeHead(200,{'Content-Type':'text/html'}).end(html);
@@ -134,6 +134,32 @@ try{
  check(openRequests.filter(url=>url.searchParams.get('resource')==='issuer').length===1,'A navigation month set during initial issuer loading reuses that single read');
  const history=openRequests.filter(url=>url.searchParams.get('resource')==='list');
  check(history.length===1&&history[0].searchParams.get('period')==='2026-11'&&await q('consult').isEnabled(),'The initial loading queries the preselected month exactly once and enables the form');
+ // Search from page two, recover an empty view, and retain the reviewed scope on desktop and mobile.
+ previewSize=31;
+ for(const width of [1366,320]){
+  await page.setViewportSize({width,height:1000});
+  await page.goto(origin+'/qa.html');
+  await q('issuerName').waitFor({state:'visible'});
+  await idle();
+  await q('period').fill('2026-10');
+  await q('type-monthly').check();
+  await q('scope').selectOption('all');
+  await q('consult').click();
+  await idle();
+  const reads=requests.length;
+  const visibleRows=q('rows').getByRole('row');
+  await q('next').click();
+  check(await visibleRows.count()===6,'Page two contains the last six of 31 receipts at '+width);
+  await q('search').fill('sintetico 30');
+  check(await visibleRows.count()===1&&/sintético 30/.test(await visibleRows.innerText()),'An unaccented search finds a name across all pages at '+width);
+  await q('search').fill('coincidencia-inexistente');
+  const clearSearch=page.getByRole('button',{name:/limpiar búsqueda/i});
+  check(await clearSearch.isVisible()&&await q('pdf').isEnabled()&&await q('contracts').locator('option').count()===31,'An empty view keeps the complete scope and offers recovery at '+width);
+  await clearSearch.focus();
+  await page.keyboard.press('Enter');
+  check(await q('search').inputValue()===''&&await visibleRows.count()===25&&/1 de 2/.test(await q('page').innerText()),'Keyboard recovery restores the first page at '+width);
+  check(requests.length===reads,'Filtering, paging and clearing issue no receipt requests at '+width);
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);assert.equal(requests.filter(r=>r.operation==='command').length,0);
  fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({version:'own-receipt-types-browser.v1',passed:true,driverName,checks,checksPassed:checks.length,viewports:[1366,390,320],sourcePanel:true,syntheticHttp:true,commandPosts:0,previewRequests:requests.filter(r=>r.operation==='preview').map(r=>r.params),pdfGenerated:false,sqlExecuted:false,userBrowserUsed:false,productionWrites:0,municipalAcceptance:false},null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({passed:true,checksPassed:checks.length,viewports:[1366,390,320],sqlExecuted:false}));
 }catch(error){failure=error;fs.writeFileSync(path.join(output,'failure.txt'),error.stack??String(error));fs.writeFileSync(path.join(output,'partial.json'),JSON.stringify({checks,requests,errors,egress,sqlExecuted:false},null,2)+'\n');}

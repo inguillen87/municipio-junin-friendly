@@ -169,8 +169,43 @@ export function ownReceiptEvent(value,attempt=null){
  if(attempt)need(value.key===attempt.key&&salarySerialized(value.body)===salarySerialized(attempt.body),'La confirmación corresponde a otro intento.');return value;
 }
 export function ownReceiptAttempt(key,body,accessKey){need(salaryKey(key)&&typeof accessKey==='string'&&accessKey,'Se necesita una referencia de envío y cuenta municipal.');return freeze({key,body:structuredClone(ownReceiptCommand(body)),accessKey});}
-export function ownReceiptVisibleRecords(snapshot,search='',page=1){
- ownReceiptSnapshot(snapshot);need(Number.isSafeInteger(page)&&page>0,'Elegí una página válida.');const term=String(search).trim().toLocaleLowerCase('es'),rows=snapshot.records.filter(record=>!term||[record.employeeNumber,record.name,record.departmentCode,record.agreementCode].some(value=>value.toLocaleLowerCase('es').includes(term))),pages=Math.max(1,Math.ceil(rows.length/25)),current=Math.min(page,pages);return {rows:rows.slice((current-1)*25,current*25),total:snapshot.recordCount,filtered:rows.length,pages,page:current};
+// La ñ es una letra distinta en español. Los acentos sólo se pliegan al buscar por nombre.
+const searchName = lower => lower.normalize('NFD').replace(/n\u0303/g, 'ñ').replace(/\p{M}/gu, '');
+
+export function ownReceiptTableView(snapshot) {
+ ownReceiptSnapshot(snapshot);
+ const sourceTypes = new Map(snapshot.sources.map(source => [source.id, source.type]));
+ const entries = snapshot.records.map((record, index) => ({
+  row: Object.freeze({
+   index, employeeNumber: record.employeeNumber, name: record.name, type: sourceTypes.get(record.sourceGroupId),
+   agreementCode: record.agreementCode, departmentCode: record.departmentCode, net: record.totals.net
+  }),
+  name: searchName(record.name.toLocaleLowerCase('es')),
+  employeeNumber: record.employeeNumber.toLocaleLowerCase('es')
+ }));
+ let lastSearch = '';
+ let matches = entries;
+ return function getPage(search = '', page = 1) {
+  need(Number.isSafeInteger(page) && page > 0, 'Elegí una página válida.');
+  const term = String(search).trim().toLocaleLowerCase('es');
+  if (term !== lastSearch) {
+   const nameTerm = searchName(term);
+   matches = term ? entries.filter(entry =>
+    (nameTerm.length > 0 && entry.name.includes(nameTerm)) || entry.employeeNumber.includes(term) ||
+    entry.row.departmentCode.includes(term) || entry.row.agreementCode.includes(term)
+   ) : entries;
+   lastSearch = term;
+  }
+  const pages = Math.max(1, Math.ceil(matches.length / 25));
+  const current = Math.min(page, pages);
+  const rows = matches.slice((current - 1) * 25, current * 25).map(entry => entry.row);
+  return {rows, total: entries.length, filtered: matches.length, pages, page: current};
+ };
+}
+
+export function ownReceiptVisibleRecords(snapshot, search = '', page = 1) {
+ const view = ownReceiptTableView(snapshot)(search, page);
+ return {...view, rows: view.rows.map(row => snapshot.records[row.index])};
 }
 export const ownReceiptType=type=>OWN_RUN_TYPES[type];
 export function ownReceiptList(value){
