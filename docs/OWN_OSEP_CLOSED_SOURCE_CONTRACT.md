@@ -23,9 +23,9 @@ El resultado conserva `activation: PREPARATION_ONLY`, `institutionalValidation: 
 | `own-close-snapshot.v1` | Puede pasar la verificación histórica, pero carece de jurisdicción capturada. Cualquier población no vacía queda bloqueada para OSEP. |
 | `own-close-snapshot.v2` | Admite revisión con jurisdicción capturada y población completa. |
 | `own-close-snapshot.v3` | Admite revisión; respeta la separación entre conceptos y auxiliares de `own-payroll-namespaces.v2`. |
-| Snapshot privado v4 / cantidades de raíz | **No admitido por este paquete.** El verificador real de PR 262 lo rechaza. No se reemplazaron validadores, imports ni formas de datos para aparentar compatibilidad. |
+| `own-close-snapshot.v4` y `v5` | El modelo integrado admite el cierre oficial con la correspondencia de totales que conserva cada empleado. Las pruebas usan documentos sintéticos de PostgreSQL 18.6 para verificar 993 + 994, 998 y la ausencia de una cuota. Cambiar sólo la etiqueta de un snapshot anterior sigue siendo inválido. |
 
-El worktree Windows contiene trabajo privado posterior de cantidades y snapshots v4. Componerlo, admitir esa forma nueva y verificar su ciclo completo corresponde al integrador. Esta prueba sobre PR 262 no certifica esa composición ni el HEAD productivo. La base de PR 262 tampoco contiene por sí sola los 28 commits de producción posteriores a `master`; integrarla no autoriza perderlos.
+Que una versión del cierre pueda leerse no acredita la correspondencia institucional de los doce importes.
 
 ## Mapeo de los doce importes
 
@@ -70,6 +70,8 @@ La consulta debe corresponder exactamente al período y tipos solicitados. Se re
 La jurisdicción del archivo debe ser una elección explícita, 42 o 55, basada en la clasificación conservada por cada cierre. Si todas las participaciones están clasificadas, se toman **todas** las de la jurisdicción elegida y se informa cuántas pertenecen a la otra. No hay búsqueda, página, rango de legajo ni lista arbitraria que reduzca el TXT.
 
 Si una jurisdicción falta o todavía no se eligió destino, se conservan todas las filas de origen en la revisión bloqueada. No se deduce jurisdicción de nombre, documento, dependencia o cantidad de agentes.
+
+Si dos cierres del mismo contrato registran jurisdicciones diferentes, la revisión muestra ambas procedencias y marca el contrato con `JURISDICTION_CONFLICT`. Elegir 42 o 55 mantiene la revisión bloqueada hasta resolver cómo corresponde tratar esas participaciones.
 
 Este primer contrato exige `populationComplete: true` en cada snapshot. Un conjunto de cierres parciales podría llegar a cubrir una población completa, pero su suma de conteos no es prueba suficiente; la conciliación de esa partición queda pendiente. El adaptador lo informa como `CLOSED_POPULATION_INCOMPLETE` y no fabrica un archivo parcial.
 
@@ -125,7 +127,7 @@ El panel futuro puede seguir el patrón de ART: elegir período/tipos/jurisdicci
 
 Antes de ofrecer una descarga operativa faltan:
 
-- Incorporar el generador corregido y admitir el contrato de cierre efectivamente integrado, incluido v4 si corresponde.
+- Verificar los doce importes y el padrón completo de la jurisdicción en el cierre que se utilizará para la presentación.
 - Resolver y aprobar el mapeo por jurisdicción y programa nativo, el tratamiento de participaciones múltiples y las declaraciones documentales.
 - Establecer la persistencia y autoridad de esas declaraciones con el circuito propio, sin editar el padrón para salvar el formato.
 - Revalidar sesión, capacidades, ámbito, fuente y hashes inmediatamente antes de generar; invalidar ante cambio de cuenta, permisos, selección, contrato o visibilidad.
@@ -135,7 +137,7 @@ No se cablea un botón mientras esas decisiones sigan pendientes. Los permisos d
 
 ## Verificación y composición
 
-Las pruebas se ejecutan con Node y los modelos reales de PR 262, no con un verificador simulado. Cubren bytes y posiciones, mapeos compuestos, tipos documentales, nulos y ceros, precisión por término, límites, neto, colisiones de espacios de nombres e identidad, población y jurisdicción completas, varias liquidaciones, huellas obsoletas, cambios concurrentes en los argumentos y versión v4 rechazada.
+Las pruebas se ejecutan con Node y los modelos del repositorio. Cubren bytes y posiciones, mapeos compuestos, tipos documentales, nulos y ceros, precisión por término, límites, neto, colisiones de espacios de nombres e identidad, población y jurisdicción completas, varias liquidaciones, huellas obsoletas y cambios concurrentes. Incluyen los cierres oficiales v4 y v5, un cambio inválido de etiqueta y jurisdicciones contradictorias para el mismo contrato.
 
 En una composición con las dependencias correctas:
 
