@@ -19,3 +19,16 @@ test('264: detalle y cierre de una sola corrida pasan la corrida al SQL; otra co
  {const a=setup(),r=res(),request=req();request.query={other:'x'};request.url+='?other=x';await a.handler(request,r);assert.equal(r.statusCode,400);assert.equal(a.calls.length,0);}
  {const a=setup(OWN_CLOSE_NOMINAL,closeDetail()),r=res(),request=req();request.method='GET';request.query={resource:'detail',period:closeDetail().period,liquidationType:closeDetail().liquidationType,runId:'nope'};request.url+='?'+new URLSearchParams(request.query);await a.handler(request,r);assert.equal(r.statusCode,400);assert.equal(a.calls.length,0);}
 });
+function busyCloseSetup({persistent=false,afterAuth,nextSession,caps=OWN_CLOSE_NOMINAL}={}){
+ const stats={auth:0,sql:0,connect:0};
+ const handler=createOwnCloseHandler({env:{INTERNAL_APP_ORIGIN:'https://municipio.example'},requireAccess:async()=>{stats.auth++;const base={mode:'managed',principal:structuredClone({...p,tenant:{...p.tenant,effectiveCapabilities:caps}})};return stats.auth>1&&afterAuth?afterAuth(base):base;},sessionFor:()=>stats.auth>1&&nextSession?nextSession(structuredClone(session)):session,getSql:async()=>{stats.connect++;return {query:async()=>{stats.sql++;if(stats.sql===1||persistent)throw Error('OWN_RUN_BUSY');return [{result:closeDetail()}];}};}});
+ return {stats,handler};
+}
+const closeDetailGet=()=>{const r=req();r.method='GET';r.query={resource:'detail',period:closeDetail().period,liquidationType:closeDetail().liquidationType};r.url+='?'+new URLSearchParams(r.query);return r;};
+test('GET detail de cierre con OWN_RUN_BUSY transitorio espera, reautoriza y responde 200',async()=>{const a=busyCloseSetup(),r=res();await a.handler(closeDetailGet(),r);assert.equal(r.statusCode,200);assert.equal(a.stats.auth,2);assert.equal(a.stats.sql,2);assert.equal(a.stats.connect,1);assert.equal(r.value.data.period,closeDetail().period);});
+test('revocación de permisos durante espera BUSY de cierre detiene segunda lectura SQL',async()=>{const a=busyCloseSetup({afterAuth:base=>{base.principal.tenant.effectiveCapabilities=[];return base;}}),r=res();await a.handler(closeDetailGet(),r);assert.equal(r.statusCode,403);assert.equal(a.stats.auth,2);assert.equal(a.stats.sql,1);});
+test('cambio de sesión o ámbito durante espera BUSY de cierre falla con OWN_CLOSE_SCOPE_CHANGED',async()=>{const a=busyCloseSetup({nextSession:s=>({...s,id:uid(99)})}),r=res();await a.handler(closeDetailGet(),r);assert.equal(r.statusCode,409);assert.equal(r.value.code,'OWN_CLOSE_SCOPE_CHANGED');assert.equal(a.stats.sql,1);});
+test('BUSY persistente en GET de cierre hace 2 lecturas y POST nunca reintenta escritura',async()=>{
+ const g=busyCloseSetup({persistent:true}),gr=res();await g.handler(closeDetailGet(),gr);assert.equal(gr.statusCode,409);assert.equal(gr.value.code,'OWN_CLOSE_BUSY');assert.equal(g.stats.sql,2);
+ const w=busyCloseSetup({persistent:true,caps:OWN_CLOSE_WRITE}),wr=res();await w.handler(req(),wr);assert.equal(wr.statusCode,409);assert.equal(wr.value.code,'OWN_CLOSE_BUSY');assert.equal(w.stats.auth,1);assert.equal(w.stats.sql,1);
+});

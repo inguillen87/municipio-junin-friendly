@@ -14,6 +14,7 @@ import {supportsOwnPayrollStream,sendOwnPayrollStream} from '../lib/own-payroll-
 import {ownReportCensusQuery} from '../assets/own-payroll-report-census-model.js';
 import {OWN_F931_HISTORY_ADMISSION,ownF931HistoryAdmission} from '../assets/own-f931-history-admission.js';
 import {actionRuntimeDestinationFromTarget} from '../lib/action-runtime-identity.js';
+import {ownPeriodReadScopeKey,recoverOwnPeriodRead} from '../lib/own-period-read-recovery.js';
 export const config={api:{bodyParser:false}};
 export function createOwnCloseHandler(deps={}){
  const env=deps.env??process.env,authorize=deps.requireAccess??requireCompatibleInternalAccess,getSql=deps.getSql??getActionCenterSql,sessionFor=deps.sessionFor??actionMutationSession;
@@ -37,16 +38,23 @@ export function createOwnCloseHandler(deps={}){
   else if(q.resource==='attempt'&&Object.keys(q).sort().join('|')==='key|resource'){operation='attempt';input={key:q.key};}
   else closeFail('QUERY_INVALID',400,'Consulta inválida.');
   const required=method==='POST'?OWN_CLOSE_WRITE:OWN_CLOSE_NOMINAL;
-  const access=await authorize(req,res,{env,requiredCapabilities:required,capabilityMode:'all',requireDataPlaneReady:true,requireCertifiedDataBinding:true,allowLegacy:false});if(!access)return;
-  if(access.mode!=='managed'||access.principal?.tenant?.source!=='membership'||!principalHasCapabilities(access.principal,required))closeFail('FORBIDDEN',403,'La membresía no permite esta operación.');
-  const session=sessionFor(access,env);employeeContext(access.principal,session);
+  const accessOptions={env,requiredCapabilities:required,capabilityMode:'all',requireDataPlaneReady:true,requireCertifiedDataBinding:true,allowLegacy:false};
+  const assertAccess=a=>{if(a.mode!=='managed'||a.principal?.tenant?.source!=='membership'||!principalHasCapabilities(a.principal,required))closeFail('FORBIDDEN',403,'La membresía no permite esta operación.');};
+  let access=await authorize(req,res,accessOptions);if(!access)return;assertAccess(access);
+  let session=sessionFor(access,env);employeeContext(access.principal,session);
   if(method==='POST'){
    const body=await readRawPrivateJson(req,{maxBytes:OWN_RUN_MAX_BODY,timeoutMs:10000,declaredLength:schoolCertificateHttp.header(req,'content-length'),fail:kind=>closeFail(kind==='large'?'LIMIT':kind==='unavailable'?'UNAVAILABLE':'INPUT_INVALID',kind==='large'?413:kind==='unavailable'?503:400,'No se verificó el envío completo. Consultá el mismo intento.')});
    if(!salaryExact(body,['operation','payload'])||body.operation!=='command')closeFail('INPUT_INVALID',400,'Formulario no admitido.');let payload;try{payload=ownCloseCommand(body.payload);}catch{closeFail('INPUT_INVALID',422,'Revisá cierre, alcance y motivo.');}input={body:payload,key:schoolCertificateHttp.header(req,'idempotency-key'),...(q.runId?{runId:q.runId}:{})};
   }
   const expectedDestination=historyActive&&(fullJson||operation==='report-census')?historyDestination:null;let sql;
   try{sql=await getSql(env,{expectedDestination});}catch(e){if(method==='GET'&&expectedDestination!==null&&e?.code==='ACTION_DATABASE_DESTINATION_REQUIRED')closeFail('UNAVAILABLE',503,'No se pudo verificar el destino de lectura del histórico cerrado. Avisá a administración del sistema antes de volver a consultar.');throw e;}
-  const data=await ownCloseOperation(sql,access.principal,session,operation,input,{fullJson});if(data.replayed)res.setHeader('Idempotency-Replayed','true');const status=method==='POST'&&!data.replayed?201:200;if(fullJson)return await sendOwnPayrollStream(res,status,data);return res.status(status).json({ok:true,data});
+  const read=()=>ownCloseOperation(sql,access.principal,session,operation,input,{fullJson}),scope=method==='GET'?ownPeriodReadScopeKey(access.principal,session):null;
+  const data=method==='GET'?await recoverOwnPeriodRead({method,operation,busyCode:'OWN_CLOSE_BUSY',read,reauthorize:async()=>{
+   const next=await authorize(req,res,accessOptions);if(!next)return false;assertAccess(next);const nextSession=sessionFor(next,env);
+   if(ownPeriodReadScopeKey(next.principal,nextSession)!==scope)closeFail('SCOPE_CHANGED',409,'Cambió la cuenta, la sesión o el ámbito municipal. Volvé a abrir la consulta.');
+   access=next;session=nextSession;return true;
+  }}):await read();
+  if(data===null)return;if(data.replayed)res.setHeader('Idempotency-Replayed','true');const status=method==='POST'&&!data.replayed?201:200;if(fullJson)return await sendOwnPayrollStream(res,status,data);return res.status(status).json({ok:true,data});
  }catch(e){if(res.headersSent){res.destroy();return;}const safe=String(e?.code??'').startsWith('SCHOOL_CERTIFICATE_')?schoolCertificateSafeError(e):closeError(e);return res.status(safe.status).json({ok:false,code:safe.code,error:safe.message});}};
 }
 export default createOwnCloseHandler();

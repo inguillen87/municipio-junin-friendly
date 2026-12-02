@@ -13,6 +13,7 @@ import {OWN_RUN_FULL_JSON} from '../assets/own-payroll-response.js';
 import {supportsOwnPayrollStream,sendOwnPayrollStream} from '../lib/own-payroll-response.js';
 import {OWN_F931_HISTORY_ADMISSION,ownF931HistoryAdmission} from '../assets/own-f931-history-admission.js';
 import {actionRuntimeDestinationFromTarget} from '../lib/action-runtime-identity.js';
+import {ownPeriodReadScopeKey,recoverOwnPeriodRead} from '../lib/own-period-read-recovery.js';
 export const config={api:{bodyParser:false}};
 export function createOwnLiquidationHandler(deps={}){
  const env=deps.env??process.env,authorize=deps.requireAccess??requireCompatibleInternalAccess,getSql=deps.getSql??getActionCenterSql,sessionFor=deps.sessionFor??actionMutationSession;
@@ -36,9 +37,10 @@ export function createOwnLiquidationHandler(deps={}){
    else if(q.resource==='attempt'&&Object.keys(q).sort().join('|')==='key|resource'){operation='attempt';input={key:q.key};}
    else liquidationFail('QUERY_INVALID',400,'Consulta inválida.');
    const required=operation==='bootstrap'?OWN_LIQ_READ:OWN_LIQ_NOMINAL;
-   access=await authorize(req,res,{env,requiredCapabilities:required,capabilityMode:'all',requireDataPlaneReady:true,requireCertifiedDataBinding:true,allowLegacy:false});if(!access)return;
-   if(access.mode!=='managed'||access.principal?.tenant?.source!=='membership'||!principalHasCapabilities(access.principal,required))liquidationFail('FORBIDDEN',403,'La membresía no permite consultar estas liquidaciones.');
-   const session=sessionFor(access,env);employeeContext(access.principal,session);
+   const accessOptions={env,requiredCapabilities:required,capabilityMode:'all',requireDataPlaneReady:true,requireCertifiedDataBinding:true,allowLegacy:false};
+   const assertAccess=a=>{if(a.mode!=='managed'||a.principal?.tenant?.source!=='membership'||!principalHasCapabilities(a.principal,required))liquidationFail('FORBIDDEN',403,'La membresía no permite consultar estas liquidaciones.');};
+   access=await authorize(req,res,accessOptions);if(!access)return;assertAccess(access);
+   let session=sessionFor(access,env);employeeContext(access.principal,session);
    if(method==='POST'){
     // Checking both possible authorities before reading private body preserves
     // the independent reviewer path without requiring prepare permission.
@@ -49,7 +51,13 @@ export function createOwnLiquidationHandler(deps={}){
    }
    const expectedDestination=historyActive&&fullJson?historyDestination:null;let sql;
    try{sql=await getSql(env,{expectedDestination});}catch(e){if(method==='GET'&&expectedDestination!==null&&e?.code==='ACTION_DATABASE_DESTINATION_REQUIRED')liquidationFail('UNAVAILABLE',503,'No se pudo verificar el destino de lectura del histórico cerrado. Avisá a administración del sistema antes de volver a consultar.');throw e;}
-   const data=await ownLiquidationOperation(sql,access.principal,session,operation,input,{fullJson});if(data.replayed)res.setHeader('Idempotency-Replayed','true');const status=method==='POST'&&!data.replayed?201:200;if(fullJson)return await sendOwnPayrollStream(res,status,data);return res.status(status).json({ok:true,data});
+   const read=()=>ownLiquidationOperation(sql,access.principal,session,operation,input,{fullJson}),scope=method==='GET'?ownPeriodReadScopeKey(access.principal,session):null;
+   const data=method==='GET'?await recoverOwnPeriodRead({method,operation,busyCode:'OWN_LIQ_BUSY',read,reauthorize:async()=>{
+    const next=await authorize(req,res,accessOptions);if(!next)return false;assertAccess(next);const nextSession=sessionFor(next,env);
+    if(ownPeriodReadScopeKey(next.principal,nextSession)!==scope)liquidationFail('SCOPE_CHANGED',409,'Cambió la cuenta, la sesión o el ámbito municipal. Volvé a abrir la consulta.');
+    access=next;session=nextSession;return true;
+   }}):await read();
+   if(data===null)return;if(data.replayed)res.setHeader('Idempotency-Replayed','true');const status=method==='POST'&&!data.replayed?201:200;if(fullJson)return await sendOwnPayrollStream(res,status,data);return res.status(status).json({ok:true,data});
   }catch(e){if(res.headersSent){res.destroy();return;}const safe=String(e?.code??'').startsWith('SCHOOL_CERTIFICATE_')?schoolCertificateSafeError(e):liquidationError(e);return res.status(safe.status).json({ok:false,code:safe.code,error:safe.message});}
  };
 }
