@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
+import {liquidationError} from '../lib/internal-own-payroll-liquidation.js';
 
 const sql = readFileSync('scripts/migrations/249-own-novelty-cancel-before-confirm.sql', 'utf8');
 const constant = name => new RegExp(' ' + name + ' constant text:=\\$n\\$([\\s\\S]*?)\\$n\\$;').exec(sql)[1];
@@ -41,8 +42,13 @@ test('la guarda nueva no usa el prefijo own_novelty_ que la verificación de ado
   assert.ok(!readdirSync('scripts/migrations').some(f => f !== '249-own-novelty-cancel-before-confirm.sql' && readFileSync('scripts/migrations/' + f, 'utf8').includes('own_payroll_capture_novelty_guard_v1')));
 });
 
-test('los errores nuevos llegan con texto propio a cálculo y novedades', () => {
+test('los errores nuevos llegan con texto propio a cálculo, liquidación y novedades', () => {
   assert.match(readFileSync('lib/internal-own-payroll-run.js', 'utf8'), /OWN_NOVELTY_NOT_CURRENT[\s\S]{0,80}'NOVELTY_NOT_CURRENT',409/);
   assert.match(readFileSync('lib/internal-own-payroll-novelties.js', 'utf8'), /IN_USE:\[409,'Una liquidación ya confirmada usa este lote/);
+  assert.match(readFileSync('lib/internal-own-payroll-liquidation.js', 'utf8'), /OWN_RUN_NOVELTY_NOT_CURRENT/);
+  const mapped = liquidationError(new Error('ERROR: OWN_NOVELTY_NOT_CURRENT'));
+  assert.equal(mapped.status, 409);
+  assert.equal(mapped.code, 'OWN_LIQ_NOVELTY_NOT_CURRENT');
+  assert.match(mapped.message, /lote de novedades que se canceló/);
   assert.match(readFileSync('.vercelignore', 'utf8'), /^!scripts\/migrations\/249-own-novelty-cancel-before-confirm\.sql$/m);
 });
