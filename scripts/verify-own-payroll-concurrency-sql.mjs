@@ -12,7 +12,7 @@ import { createOwnPayrollPsqlQa } from './lib/own-payroll-psql-qa.mjs';
 import { buildOwnNoveltyQa } from './lib/own-novelties-qa.mjs';
 import { ownRunOperation } from '../lib/internal-own-payroll-run.js';
 import { ownLiquidationOperation, OWN_LIQ_REVIEW } from '../lib/internal-own-payroll-liquidation.js';
-import { OWN_CLOSE_NOMINAL } from '../lib/internal-own-payroll-close.js';
+import { OWN_CLOSE_NOMINAL, OWN_CLOSE_WRITE } from '../lib/internal-own-payroll-close.js';
 import { createOwnLiquidationHandler } from '../api/internal-own-payroll-liquidation.js';
 import { createOwnCloseHandler } from '../api/internal-own-payroll-close.js';
 
@@ -51,7 +51,7 @@ const principal = key => ({
     id: qa.actors[key].tenantId,
     membershipId: qa.actors[key].membershipId,
     sourceBindingId: qa.actors[key].sourceBindingId,
-    effectiveCapabilities: key === 'checker' ? [...OWN_LIQ_REVIEW, ...OWN_CLOSE_NOMINAL] : ['payroll.calculation.nominal.read', 'payroll.novelty.read', 'payroll.novelty.nominal.read', 'payroll.novelty.export', 'payroll.calculation.prepare']
+    effectiveCapabilities: key === 'checker' ? [...new Set([...OWN_LIQ_REVIEW, ...OWN_CLOSE_NOMINAL, ...OWN_CLOSE_WRITE])] : ['payroll.calculation.nominal.read', 'payroll.novelty.read', 'payroll.novelty.nominal.read', 'payroll.novelty.export', 'payroll.calculation.prepare']
   }
 });
 const session = key => ({
@@ -221,6 +221,62 @@ try {
   check(postRes.statusCode === 409 && postRes.value?.code === 'OWN_LIQ_BUSY', 'concurrent POST returns 409 OWN_LIQ_BUSY');
   check(writeAttempts.length === 1 && writeAttempts[0].ok === false, 'concurrent POST never retries write');
 
+  // 4) Concurrent POST close command must never auto-retry: returns 409 OWN_CLOSE_BUSY with 1 attempt.
+  const closeWriteAttempts = [];
+  const closeWriteHandler = createOwnCloseHandler({
+    env: { INTERNAL_APP_ORIGIN: 'https://municipio.example' },
+    requireAccess: async () => ({ mode: 'managed', principal: principal('checker') }),
+    sessionFor: () => session('checker'),
+    getSql: async () => createSqlTransport(closeWriteAttempts)
+  });
+  const lock4 = holdRunLock(0.75);
+  await lock4.acquired;
+  const closePostReq = {
+    method: 'POST',
+    url: '/api/internal-own-payroll-close',
+    query: {},
+    headers: { origin: 'https://municipio.example', 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+    body: JSON.stringify({
+      operation: 'command',
+      payload: {
+        period, liquidationType: 'monthly',
+        scopeVersion: closeRes.value.data.scopeVersion,
+        stateVersion: closeRes.value.data.stateVersion,
+        selection: { kind: 'all', values: [] },
+        command: 'close', groupId: null,
+        reason: 'Intento concurrente de cierre que nunca debe reintentarse solo',
+        reviewConfirmed: true
+      }
+    })
+  };
+  const closePostRes = mockRes();
+  await closeWriteHandler(closePostReq, closePostRes);
+  await lock4.done;
+  check(closePostRes.statusCode === 409 && closePostRes.value?.code === 'OWN_CLOSE_BUSY', 'concurrent close POST returns 409 OWN_CLOSE_BUSY');
+  check(closeWriteAttempts.length === 1 && closeWriteAttempts[0].ok === false, 'concurrent close POST never retries write');
+
+  // 5) Concurrent GET liquidation detail aborts on session/scope change during lock wait before a second SQL call.
+  const scopeChangeAttempts = [];
+  let scopeAuthCount = 0;
+  const scopeChangeHandler = createOwnLiquidationHandler({
+    env: { INTERNAL_APP_ORIGIN: 'https://municipio.example' },
+    requireAccess: async () => { scopeAuthCount++; return { mode: 'managed', principal: principal('checker') }; },
+    sessionFor: () => scopeAuthCount > 1 ? { ...session('checker'), id: randomUUID() } : session('checker'),
+    getSql: async () => createSqlTransport(scopeChangeAttempts)
+  });
+  const lock5 = holdRunLock(0.75);
+  await lock5.acquired;
+  const scopeRes = mockRes();
+  await scopeChangeHandler({
+    method: 'GET',
+    url: '/api/internal-own-payroll-liquidation?resource=detail&id=' + calculated.id,
+    query: { resource: 'detail', id: calculated.id },
+    headers: {}
+  }, scopeRes);
+  await lock5.done;
+  check(scopeRes.statusCode === 409 && scopeRes.value?.code === 'OWN_LIQ_SCOPE_CHANGED', 'concurrent GET liquidation fails with OWN_LIQ_SCOPE_CHANGED when session changes during lock wait');
+  check(scopeChangeAttempts.length === 1 && scopeChangeAttempts[0].ok === false, 'scope change blocks second SQL read after real PG17 OWN_RUN_BUSY');
+
   report = {
     ok: true,
     major,
@@ -231,6 +287,8 @@ try {
     liquidationReadAttempts: liqAttempts.length,
     closeReadAttempts: closeAttempts.length,
     writeAttempts: writeAttempts.length,
+    closeWriteAttempts: closeWriteAttempts.length,
+    scopeChangeReadAttempts: scopeChangeAttempts.length,
     source: 'synthetic_disposable_loopback',
     municipalWrites: false
   };
