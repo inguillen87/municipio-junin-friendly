@@ -133,7 +133,7 @@ async function inspectLegacy(viewport,label,{shellAdmitted=true}={}){
   await populate();
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
   check(!(await $('view').isVisible())&&await $('csv').isDisabled()&&await $('period').inputValue()==='',label+': hidden page clears values and download');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await $('access').click();await idle();corrupt=true;await populate();check(!(await $('view').isVisible())&&await $('csv').isDisabled(),label+': invalid source hash blocks entire preparation');
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await idle();check(!(await $('access').isVisible()),label+': returning to the page re-verifies access by itself (no manual click)');corrupt=true;await populate();check(!(await $('view').isVisible())&&await $('csv').isDisabled(),label+': invalid source hash blocks entire preparation');
   check(await page.evaluate(()=>!Object.keys(localStorage).some(k=>/f931/i.test(k))),label+': no F931 localStorage state');
   corrupt=false;await populate();await downloadCsv();const afterHide=await urlState(),urlHide=afterHide.created.at(-1);
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));

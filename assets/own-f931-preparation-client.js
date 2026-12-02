@@ -6,7 +6,7 @@ import {verifiedOwnLiquidationDetail} from './own-payroll-liquidation-model.js';
 import {verifiedOwnCloseDetail,verifiedOwnCloseReceipt} from './own-payroll-close-model.js';
 import {verifiedFiscalFactsCensus} from './own-fiscal-facts-model.js';
 import {ownReadInOrder} from './own-payroll-read-pool.js';
-// Grupos cerrados y capturas originales se piden de a tres (ownReadInOrder) y se reúnen en el mismo orden de siempre:
+// Grupos cerrados y capturas originales se piden de a uno (ownReadInOrder; el servidor rechaza lecturas pesadas simultáneas) y se reúnen en el mismo orden de siempre:
 // las verificaciones, la relectura final y el resultado no cambian. `progress(texto)` avisa cada lectura terminada.
 async function groupReads(groups,read,current,progress){
  const closed=groups.filter(g=>g.state==='closed');if(closed.length)progress(`Leyendo cierres: 0 de ${closed.length}…`);

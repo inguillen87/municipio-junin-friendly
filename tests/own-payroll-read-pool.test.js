@@ -16,7 +16,7 @@ const ID='90000000-0000-4000-8000-000000000071';
 
 test('ownReadInOrder: nunca más de tres a la vez, resultados en el orden pedido y progreso por cada lectura',async()=>{
  let running=0,peak=0;const seen=[];
- const result=await ownReadInOrder([50,10,30,5,20,1,15],async(ms,i)=>{running++;peak=Math.max(peak,running);await new Promise(r=>setTimeout(r,ms));running--;return i*10;},{onDone:(done,all)=>seen.push([done,all])});
+ const result=await ownReadInOrder([50,10,30,5,20,1,15],async(ms,i)=>{running++;peak=Math.max(peak,running);await new Promise(r=>setTimeout(r,ms));running--;return i*10;},{limit:3,onDone:(done,all)=>seen.push([done,all])});
  assert.deepEqual(result,[0,10,20,30,40,50,60]);assert.equal(peak,3);
  assert.deepEqual(seen.map(([d])=>d),[1,2,3,4,5,6,7]);assert.ok(seen.every(([,all])=>all===7));
  assert.deepEqual(await ownReadInOrder([],async()=>1),[]);
@@ -24,7 +24,7 @@ test('ownReadInOrder: nunca más de tres a la vez, resultados en el orden pedido
 
 test('ownReadInOrder: la primera falla rechaza y no se inicia ninguna lectura más',async()=>{
  const started=[];
- await assert.rejects(ownReadInOrder([1,2,3,4,5,6],async x=>{started.push(x);if(x===2)throw Error('falló el cierre 2');await new Promise(r=>setTimeout(r,20));return x;}),/falló el cierre 2/);
+ await assert.rejects(ownReadInOrder([1,2,3,4,5,6],async x=>{started.push(x);if(x===2)throw Error('falló el cierre 2');await new Promise(r=>setTimeout(r,20));return x;},{limit:3}),/falló el cierre 2/);
  await new Promise(r=>setTimeout(r,50));
  assert.deepEqual(started,[1,2,3],'tras la falla no se pidió nada más');
  assert.throws(()=>ownReadInOrder([1],async()=>1,{limit:0}),/Concurrencia/);
@@ -62,9 +62,9 @@ test('grupo cerrado con preferFull: modo completo de entrada, se anota en known 
  assert.equal(r2.ok,true);assert.equal(r2.full,false);assert.deepEqual(off.calls.map(c=>c.accept),[OWN_RUN_FULL_JSON,'application/json']);
 });
 
-test('las pantallas piden las lecturas grandes en modo completo y conservan una salida al volver a la pestaña',()=>{
+test('Cierres pide los grupos en modo completo; Informes no (su verificador cuenta una lectura por captura); Recibos conserva una salida',()=>{
  const read=name=>fs.readFileSync(new URL('../assets/'+name,import.meta.url),'utf8');
- assert.match(read('own-payroll-report-panel.js'),/fetchOwnLiquidationDetail\(id,\{signal:controller\?\.signal,remaining,preferFull:true\}\)/);
+ assert.match(read('own-payroll-report-panel.js'),/fetchOwnLiquidationDetail\(id,\{signal:controller\?\.signal,remaining\}\)/);
  assert.match(read('own-payroll-close-panel.js'),/preferFull:params\.resource==='group'/);
  const receipts=read('own-payroll-receipt-panel.js');
  assert.match(receipts,/data-receipt-reload hidden>Volver a cargar esta pantalla</);
@@ -78,4 +78,9 @@ test('preferFull ante un servidor que contesta JSON común: se lee con el tope c
  const c=server(common(200,payload)),known=new Set();
  const r2=await fetchOwnClose({resource:'group',id:ID},{fetch:c.fetch,preferFull:true,known});
  assert.equal(r2.ok,true);assert.equal(r2.full,false);assert.equal(known.size,0);assert.equal(c.calls.length,1);
+});
+
+test('las pantallas leen de a una: el servidor rechaza lecturas pesadas simultáneas (OWN_CLOSE_BUSY)',async()=>{
+ const {OWN_READ_CONCURRENCY}=await import('../assets/own-payroll-read-pool.js');assert.equal(OWN_READ_CONCURRENCY,1);
+ let running=0,peak=0;await ownReadInOrder([5,1,3],async ms=>{running++;peak=Math.max(peak,running);await new Promise(r=>setTimeout(r,ms));running--;});assert.equal(peak,1);
 });

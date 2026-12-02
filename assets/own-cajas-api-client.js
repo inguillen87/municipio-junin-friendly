@@ -88,8 +88,8 @@ export function createCajasApiClient({fetchImpl=globalThis.fetch}={}){
   if(!detail&&!group)fail('CAJAS_QUERY_INVALID','La consulta no pertenece al lector completo.');
   return request(CLOSE,params,budget,stamp,signal,OWN_RUN_MAX_RESPONSE);
  }
- // Los grupos cerrados de cada tipo (y su relectura de control) se piden de a tres y se reúnen en el mismo orden: las
- // verificaciones y el resultado no cambian. Con tres lecturas en curso el presupuesto total se controla al terminar cada
+ // Los grupos cerrados de cada tipo (y su relectura de control) se piden de a uno (el servidor rechaza lecturas pesadas simultáneas) y se reúnen en el mismo orden: las
+ // verificaciones y el resultado no cambian. El presupuesto total se controla al terminar cada
  // etapa. `onProgress(texto)` avisa cada lectura terminada.
  const overBudget=budget=>{if(budget.bytes>OWN_REPORT_MAX_BYTES)fail('CAJAS_SOURCE_LIMIT','La fuente completa supera la capacidad de lectura. No se recortó.');};
  async function complete(value,{mode='operative',signal,expectedKey=null,onProgress=()=>{}}={}){

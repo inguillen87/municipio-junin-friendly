@@ -145,7 +145,7 @@ test('las pantallas que leen o registran cierres usan la lectura compartida',()=
  assert.ok(read('../scripts/build-friendly.mjs').includes("'assets/own-payroll-close-read.js'"),'el módulo se publica');
  // Informes, Planilla y Salida bancaria leen cierres por la misma lectura: ninguna pide sólo JSON común.
  const report=read('own-payroll-report-panel.js');
- assert.match(report,/import \{fetchOwnClose\} from '\.\/own-payroll-close-read\.js';/);assert.match(report,/fetchOwnClose\(params,\{signal:controller\?\.signal,remaining,known:largeCloses,preferFull:params\.resource==='group'\}\)/,'Informes conserva su presupuesto de bytes y pide los grupos cerrados en modo completo de entrada');
+ assert.match(report,/import \{fetchOwnClose\} from '\.\/own-payroll-close-read\.js';/);assert.match(report,/fetchOwnClose\(params,\{signal:controller\?\.signal,remaining,known:largeCloses\}\)/,'Informes conserva su presupuesto de bytes; los cierres que no entran se recuerdan y se piden directo en modo completo');
  assert.doesNotMatch(report,/internal-own-payroll-close/);
  for(const name of ['own-payroll-receipt-planilla-panel.js','own-bank-output-panel.js']){
   const panel=read(name);

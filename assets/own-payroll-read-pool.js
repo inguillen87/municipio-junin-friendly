@@ -1,12 +1,14 @@
 // Lecturas independientes con concurrencia acotada para las pantallas de liquidación propia.
 //
 // Con municipios grandes (1100 contratos, 8 o más cierres de ~17 MB por mes) cada grupo cerrado tarda unos 10 s y cada
-// captura original de 30 a 80 s. Pedirlas de a una suma minutos; pedirlas todas juntas satura el servidor. Acá se piden
-// de a `limit` (3 por omisión) y se devuelven EN EL MISMO ORDEN que `items`, así quien llama arma exactamente el mismo
+// captura original de 30 a 80 s. OJO: el servidor toma un candado de capacidad ÚNICO (pg_try_advisory_xact_lock
+// 'own-run:capacity:v1', migración 125) en cada lectura pesada de cierres y rechaza al instante con OWN_CLOSE_BUSY
+// («Otra operación está en curso») a la que llega mientras otra está en curso. Por eso las pantallas leen de a UNA
+// (límite 1 por omisión): pedir varias juntas sólo produce rechazos. Se devuelven EN EL MISMO ORDEN que `items`, así quien llama arma exactamente el mismo
 // conjunto que antes y aplica sus mismas verificaciones. Si una lectura falla no se inicia ninguna más y se rechaza con
 // ese error: nunca se entrega un conjunto parcial. Las que ya estaban en curso terminan solas y su resultado se descarta
 // (quien llama aborta su señal cuando corresponde).
-export const OWN_READ_CONCURRENCY=3;
+export const OWN_READ_CONCURRENCY=1;
 export function ownReadInOrder(items,read,{limit=OWN_READ_CONCURRENCY,onDone=null}={}){
  const list=[...items],results=new Array(list.length);
  if(!Number.isSafeInteger(limit)||limit<1)throw Error('Concurrencia de lectura inválida.');
