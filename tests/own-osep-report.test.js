@@ -219,6 +219,31 @@ test('several liquidation types for one contract are not silently summed or dedu
   assert.equal(report.rows[0].sources.length, 2); assert.equal(report.rows[0].values.netPayCents, null); assert.ok(codes(report).includes('MULTIPLE_PARTICIPATIONS_UNRESOLVED'));
 });
 
+test('choosing a jurisdiction cannot hide a second close of the same contract under another jurisdiction', async () => {
+  const source = osepFixture(1);
+  const second = structuredClone(source.content.groups[0]);
+  second.id = uid(10);
+  second.groupId = second.id;
+  second.key = uid(11);
+  second.body.liquidationType = 'sac';
+  second.snapshot.liquidationType = 'sac';
+  second.snapshot.employees[0].jurisdiction.code = '55';
+  source.content.groups.push(second);
+  source.content.params.types = ['monthly', 'sac'];
+  source.content.sourceRecordCount = 2;
+  rehashFixture(source);
+  for (const jurisdiction of ['42', '55']) {
+    const report = await prepareOwnOsepReport(source, osepOptions(source, jurisdiction));
+    blocked(report);
+    assert.equal(report.scopeResolved, false);
+    assert.equal(report.excludedByDeclaredJurisdictionCount, null);
+    assert.equal(report.selectedParticipationCount, 2);
+    assert.equal(report.rows[0].sources.length, 2);
+    assert.equal(report.rows[0].values.netPayCents, null);
+    assert.ok(codes(report).includes('JURISDICTION_CONFLICT'));
+  }
+});
+
 test('legajo, person and document collisions flag every involved row, with no automatic merge', async () => {
   for (const [change, expected] of [
     [s => renameLegajo(s, 1, '00001001'), 'LEGAJO_DUPLICATE'],

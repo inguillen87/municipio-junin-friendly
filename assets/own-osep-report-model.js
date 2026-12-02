@@ -172,13 +172,31 @@ export async function prepareOwnOsepReport(rawSource, options) {
   need(salarySerialized(ownArtParams(source.content.params)) === salarySerialized(query), 'OWN_OSEP_SCOPE_MISMATCH', 'La fuente no corresponde al período y tipos solicitados.');
   const declared = declarations(opts.identityDeclarations, source), c = source.content, people = new Map(c.people.map(p => [p.contractId, p]));
   const globalIssues = [], participations = [];
-  for (const group of c.groups) for (const employee of group.snapshot.employees) participations.push({
-    group, employee, person: people.get(employee.contractId),
-    jurisdiction: ownClosedJurisdiction(employee, group.snapshot.version),
-    concepts: group.snapshot.concepts.filter(r => r.contractId === employee.contractId),
-  });
-  const classificationComplete = participations.every(p => p.jurisdiction.code !== null), allClosedPopulationsComplete = c.groups.every(g => g.snapshot.populationComplete === true);
-  if (!classificationComplete) globalIssues.push(issue('JURISDICTION_UNRESOLVED', 'Hay jurisdicciones sin capturar; no se puede garantizar un archivo completo de 42 o 55.'));
+  const jurisdictionByContract = new Map(), conflictingContracts = new Set();
+  for (const group of c.groups) {
+    const conceptsByContract = new Map();
+    for (const concept of group.snapshot.concepts) {
+      const rows = conceptsByContract.get(concept.contractId);
+      if (rows) rows.push(concept);
+      else conceptsByContract.set(concept.contractId, [concept]);
+    }
+    for (const employee of group.snapshot.employees) {
+      const jurisdiction = ownClosedJurisdiction(employee, group.snapshot.version);
+      if (jurisdiction.code !== null) {
+        const prior = jurisdictionByContract.get(employee.contractId);
+        if (prior !== undefined && prior !== jurisdiction.code) conflictingContracts.add(employee.contractId);
+        jurisdictionByContract.set(employee.contractId, jurisdiction.code);
+      }
+      participations.push({
+        group, employee, person: people.get(employee.contractId), jurisdiction,
+        concepts: conceptsByContract.get(employee.contractId) ?? [],
+      });
+    }
+  }
+  const allClassified = participations.every(p => p.jurisdiction.code !== null);
+  const classificationComplete = allClassified && conflictingContracts.size === 0;
+  const allClosedPopulationsComplete = c.groups.every(g => g.snapshot.populationComplete === true);
+  if (!allClassified) globalIssues.push(issue('JURISDICTION_UNRESOLVED', 'Hay jurisdicciones sin capturar; no se puede garantizar un archivo completo de 42 o 55.'));
   if (opts.scope.jurisdictionCode === null) globalIssues.push(issue('JURISDICTION_REQUIRED', 'Falta elegir explícitamente la jurisdicción del archivo.'));
   if (!allClosedPopulationsComplete) globalIssues.push(issue('CLOSED_POPULATION_INCOMPLETE', 'Hay cierres de población parcial. Este borrador requiere su conciliación completa antes de generar OSEP.'));
   const scopeResolved = classificationComplete && opts.scope.jurisdictionCode !== null;
@@ -191,6 +209,7 @@ export async function prepareOwnOsepReport(rawSource, options) {
     const p = parts[0].person, declaration = declared.get(p.contractId), issues = [];
     const values = { period: query.period.replace('-', ''), documentTypeCode: declaration?.documentTypeCode ?? null, dni: p.dni, legajo: p.employeeNumber, fullName: p.name, bankrupt: declaration?.bankrupt ?? mapping.bankruptDefault };
     if (values.documentTypeCode === null) issues.push(issue('DOCUMENT_TYPE_UNRESOLVED', 'La fuente no declara el tipo de documento OSEP. Completá su declaración vinculada a esta identidad.'));
+    if (conflictingContracts.has(p.contractId)) issues.push(issue('JURISDICTION_CONFLICT', 'Los cierres de este contrato registran distintas jurisdicciones. Revisá su clasificación antes de preparar el archivo.'));
     if (parts.length !== 1) issues.push(issue('MULTIPLE_PARTICIPATIONS_UNRESOLVED', 'Hay varias liquidaciones del mismo contrato. No se suman ni se elige una automáticamente.'));
     for (const f of mapping.fields) values[f.fieldId] = parts.length === 1 ? amountFor(f, parts[0], issues) : null;
     if (values.netPayCents !== null) {
