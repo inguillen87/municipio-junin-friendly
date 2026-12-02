@@ -14,7 +14,8 @@ const unitLabel=unit=>OWN_VARIABLE_UNITS[unit]??SALARY_UNITS[unit]??unit;
 import {countWords as ownReportCount} from './count-words.js';
 export {ownReportCount};
 export const OWN_REPORT_MAX_ROWS=250000;
-export const OWN_REPORT_MAX_BYTES=256*1024*1024;
+// Un mes grande (8 cierres de ~17 MB y 8 corridas de ~23 MB) ya suma ~270 MB: el tope cubre meses de 1.100 contratos.
+export const OWN_REPORT_MAX_BYTES=1024*1024*1024;
 const need=(value,message)=>{if(!value)throw Error(message);};
 const month=v=>typeof v==='string'&&/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(v);
 const monthIndex=v=>Number(v.slice(0,4))*12+Number(v.slice(5))-1;
