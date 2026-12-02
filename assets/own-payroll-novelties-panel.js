@@ -59,6 +59,7 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
  <div class="own-novelties-actions"><button type="button" data-n-send hidden>Guardar y enviar a aprobación</button><button type="button" data-n-recover hidden>Recuperar el mismo intento</button><button type="button" data-n-revise hidden>Revisar intento no registrado</button><button type="button" data-n-new hidden>Nueva preparación</button></div>`;
  const $=key=>container.querySelector('[data-n-'+key+']');for(const [value,label]of Object.entries(OWN_RUN_TYPES))$('type').append(new Option(label,value));
  let access=null,boot=null,rows=[],selected=new Set(),prepared=null,detail=null,attempt=null,receipt=null,busy=false,external=false,stopped=false,sequence=0,page=0,rowPage=0,notFound=false,controller=null;
+ const contractsByLegajo=new Map();
  // Only an unsent draft is kept in memory while hidden. Restoring it requires the same account, authority and current identities.
  let parked=null;const PARK_MS=30*60*1000;
  const relevantCaps=caps=>[...caps].filter(c=>OWN_NOVELTY_READ.includes(c)||Object.values(OWN_NOVELTY_CAPS).includes(c)||c==='payroll.novelty.export').sort();
@@ -88,22 +89,45 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
   $('restored').hidden=true;$('restored').textContent='';$('draft').hidden=true;$('count').textContent='';$('row-page').textContent='';
   sequence++;controller?.abort();invalidateEntity();entityRoster=null;entityChoices=new Map();entityInput='';entityScaleFor=null;entityTwo=false;entityOwn='';entitySuggested='';pastedFor='';
   for(const key of ['import-hint','paste-hint'])$(key).textContent='';$('paste-value-list').replaceChildren();for(const key of ['paste-identity','paste-amount','paste-quantity','paste-filter'])$(key).replaceChildren();$('paste-kind').value='legajo';$('paste-columns').hidden=true;$('paste-values').hidden=true;
-  stopped=true;access=null;boot=null;rows=[];selected.clear();prepared=null;detail=null;receipt=null;notFound=false;
-  $('content').hidden=true;for(const key of ['people','rows','detail','decisions'])$(key).replaceChildren();$('batch').replaceChildren();for(const e of container.querySelectorAll('input,textarea'))if(e.type==='checkbox')e.checked=false;else e.value='';$('type').value='monthly';$('confirm-box').hidden=true;$('download').hidden=true;status(message);controls();
+  stopped=true;access=null;boot=null;contractsByLegajo.clear();rows=[];selected.clear();prepared=null;detail=null;receipt=null;notFound=false;
+  $('content').hidden=true;for(const key of ['people','chips','rows','detail','decisions'])$(key).replaceChildren();$('batch').replaceChildren();for(const e of container.querySelectorAll('input,textarea'))if(e.type==='checkbox')e.checked=false;else e.value='';$('type').value='monthly';$('confirm-box').hidden=true;$('download').hidden=true;status(message);controls();
  }
  async function request(url,options={}){const token=sequence,response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:controller?.signal,...options}),value=await response.json();if(token!==sequence||!live())throw Object.assign(Error('Vista retirada.'),{name:'AbortError'});if(!response.ok||value.ok===false)throw Object.assign(Error(value.error??'No se confirmó la consulta.'),{status:response.status,code:value.code});return value;}
  async function authorized(command){const next=ownRunWorkspaceAccess(await request('/api/internal-auth'));if(access&&next.key!==access.key||attempt&&next.key!==attempt.accessKey)throw Object.assign(Error('Cambió la sesión o el ámbito. Recuperá el intento desde su cuenta original.'),{status:403});access=next;if(!can(command))throw Object.assign(Error('Tu cuenta no permite esta operación.'),{status:403});}
  async function work(operation){if(busy||external||!live())return;busy=true;controller=new AbortController();const token=sequence;controls();try{await operation();}catch(e){if(token===sequence){if([401,403].includes(e.status))withdraw(e.message);else if(e.name!=='AbortError')status(e.message);}}finally{busy=false;controls();}}
  // Picker: nothing is listed until something is typed; elected legajos show as chips. Several legajos can be pasted at once.
  const legajoList=q=>{const parts=q.split(/[\s,;]+/).filter(Boolean);return parts.length>1&&parts.every(p=>/^\d{1,12}$/.test(p))?parts:null;};
+ function matchLegajos(codes){
+  const unique=[],ambiguous=[],missing=[];
+  for(const code of new Set(codes)){
+   const contracts=contractsByLegajo.get(code)??[];
+   if(contracts.length===1)unique.push(contracts[0]);
+   else if(contracts.length>1)ambiguous.push(code);
+   else missing.push(code);
+  }
+  return {unique,ambiguous,missing};
+ }
  function renderPeople(){
   const raw=$('search').value.trim(),query=raw.toLocaleLowerCase('es'),all=boot?.subjects??[],many=legajoList(raw);
   const filtered=!query||many?[]:all.filter(s=>(s.legajo+' '+(s.employeeName??'')+' '+(s.dni??'')).toLocaleLowerCase('es').includes(query)).sort((a,b)=>(a.legajo===raw?-1:0)-(b.legajo===raw?-1:0)||Number(a.legajo)-Number(b.legajo));
   page=Math.min(page,Math.max(0,Math.ceil(filtered.length/12)-1));$('people').replaceChildren();
-  for(const s of filtered.slice(page*12,page*12+12)){const label=node('label');label.className='own-novelties-check own-novelties-person';const check=node('input');check.type='checkbox';check.checked=selected.has(s.contractId);check.dataset.contract=s.contractId;check.addEventListener('change',()=>{if(attempt)return;check.checked?selected.add(s.contractId):selected.delete(s.contractId);invalidate();renderPeople();});const name=node('span');name.append(node('b',s.legajo),document.createTextNode(' · '+(s.employeeName??'Nombre no informado')));label.append(check,name);$('people').append(label);}
+  for(const s of filtered.slice(page*12,page*12+12)){
+   const label=node('label');label.className='own-novelties-check own-novelties-person';
+   const check=node('input');check.type='checkbox';check.checked=selected.has(s.contractId);check.dataset.contract=s.contractId;
+   check.addEventListener('change',()=>{if(attempt)return;check.checked?selected.add(s.contractId):selected.delete(s.contractId);invalidate();renderPeople();});
+   const name=node('span');name.append(node('b',s.legajo),document.createTextNode(' · '+(s.employeeName??'Nombre no informado')));
+   if(contractsByLegajo.get(s.legajo)?.length>1)name.append(node('small',' · Contrato '+s.contractId));
+   label.append(check,name);$('people').append(label);
+  }
   if(query&&!many&&!filtered.length)$('people').append(node('p','No hay legajos que coincidan con «'+raw+'».'));
-  const found=many?many.map(l=>all.find(s=>s.legajo===l)).filter(Boolean):[];
-  $('add-many').hidden=!many;if(many)$('add-many').textContent='Elegir '+found.length+' de '+countWords(many.length,'legajo escrito','legajos escritos')+(found.length<many.length?' (los demás no están en el padrón)':'');
+  $('add-many').hidden=!many;
+  if(many){
+   const {unique,ambiguous,missing}=matchLegajos(many);
+   $('add-many').disabled=!unique.length;
+   $('add-many').textContent='Elegir '+countWords(unique.length,'legajo identificado','legajos identificados');
+   if(ambiguous.length)$('people').append(node('p','Con más de un contrato: '+ambiguous.join(', ')+'. Buscá cada legajo por separado para elegir su contrato.'));
+   if(missing.length)$('people').append(node('p','Sin coincidencia en el padrón: '+missing.join(', ')+'.'));
+  }
   $('pager').hidden=filtered.length<=12;$('page').textContent=`Página ${page+1} de ${Math.max(1,Math.ceil(filtered.length/12))} · ${filtered.length} coincidencias`;$('previous').disabled=page===0;$('next').disabled=(page+1)*12>=filtered.length;
   const chosen=all.filter(s=>selected.has(s.contractId));$('chips').replaceChildren(...chosen.slice(0,40).map(s=>{const chip=node('span');chip.className='own-novelties-chip';chip.append(node('span',s.legajo+' · '+(s.employeeName??'Nombre no informado')));const x=node('button','×');x.type='button';x.setAttribute('aria-label','Quitar legajo '+s.legajo);x.addEventListener('click',()=>{if(attempt)return;selected.delete(s.contractId);invalidate();renderPeople();});chip.append(x);return chip;}));
   if(chosen.length>40)$('chips').append(node('span','… y '+(chosen.length-40)+' más'));
@@ -122,7 +146,19 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
  }
  const bodyValue=(values=rows)=>({command:'prepare',periodMonth:$('period').value+'-01',payrollType:$('type').value,rows:values,reviewConfirmed:true});
  function renderRows(){rowPage=Math.min(rowPage,Math.max(0,Math.ceil(rows.length/25)-1));$('draft').hidden=rows.length===0;$('count').textContent=`${countWords(rows.length,'fila','filas')} en el lote completo. Se guardan todas, aunque la tabla muestre una página.`;table($('rows'),rows.slice(rowPage*25,rowPage*25+25),true);$('row-page').textContent=`${rowPage+1} / ${Math.max(1,Math.ceil(rows.length/25))}`;controls();}
- async function bootstrap(){const data=ownNoveltyBootstrap((await request(endpoint+'?resource=bootstrap')).data);boot=data;$('content').hidden=false;if(!$('period').value){const d=new Date();d.setDate(1);$('period').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}$('batch').replaceChildren(new Option('Elegir lote…',''),...boot.batches.map(b=>new Option(`${b.periodMonth.slice(0,7)} · ${OWN_RUN_TYPES[b.payrollType]} · ${countWords(b.rowCount,'fila','filas')} · ${labels[b.status]}`,b.id)));renderPeople();controls();restoreParked();return data;}
+ async function bootstrap(){
+  const data=ownNoveltyBootstrap((await request(endpoint+'?resource=bootstrap')).data);
+  boot=data;
+  contractsByLegajo.clear();
+  for(const subject of data.subjects){
+   const matches=contractsByLegajo.get(subject.legajo);
+   if(matches)matches.push(subject);else contractsByLegajo.set(subject.legajo,[subject]);
+  }
+  $('content').hidden=false;
+  if(!$('period').value){const d=new Date();d.setDate(1);$('period').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+  $('batch').replaceChildren(new Option('Elegir lote…',''),...boot.batches.map(b=>new Option(`${b.periodMonth.slice(0,7)} · ${OWN_RUN_TYPES[b.payrollType]} · ${countWords(b.rowCount,'fila','filas')} · ${labels[b.status]}`,b.id)));
+  renderPeople();controls();restoreParked();return data;
+ }
  // Restore only rows whose own contract and identity still match the freshly authorized census.
  function restoreParked(){const p=parked;parked=null;if(!p||rows.length||attempt||!access)return;const note=text=>{$('restored').textContent=text;$('restored').hidden=false;};
   if(p.key!==access.key)return note('El lote que estaba sin guardar no se recuperó porque cambió la cuenta o el ámbito.');
@@ -163,9 +199,26 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
  $('revise').addEventListener('click',()=>{if(busy||external||!attempt||!notFound)return;const previous=attempt.body;attempt=null;receipt=null;notFound=false;prepared=null;if(previous.command==='prepare'){rows=structuredClone(previous.rows);$('period').value=previous.periodMonth.slice(0,7);$('type').value=previous.payrollType;renderRows();}controls();status('El intento no registrado volvió a preparación. Revisá el lote completo antes de un envío nuevo.');});
  $('refresh').addEventListener('click',refresh);$('confirm').addEventListener('change',controls);
  $('search').addEventListener('input',()=>{page=0;renderPeople();});
- $('search').addEventListener('keydown',e=>{if(e.key!=='Enter'||attempt)return;e.preventDefault();const raw=$('search').value.trim(),all=boot?.subjects??[],many=legajoList(raw);
-  if(many){$('add-many').click();return;}const exact=all.find(s=>s.legajo===raw);if(exact){selected.add(exact.contractId);$('search').value='';invalidate();renderPeople();status('Legajo '+exact.legajo+' elegido. Escribí otro o seguí con el concepto.');}});
- $('add-many').addEventListener('click',()=>{if(attempt)return;const all=boot?.subjects??[],many=legajoList($('search').value.trim())??[];let n=0;for(const l of many){const s=all.find(x=>x.legajo===l);if(s){selected.add(s.contractId);n++;}}$('search').value='';invalidate();renderPeople();status(countWords(n,'legajo elegido','legajos elegidos')+'.');});
+ $('search').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||attempt)return;
+  e.preventDefault();
+  const raw=$('search').value.trim();
+  if(legajoList(raw)){$('add-many').click();return;}
+  const {unique,ambiguous}=matchLegajos([raw]);
+  if(ambiguous.length){status('Este legajo tiene más de un contrato. Elegí el que corresponde en la lista.');return;}
+  if(unique.length){selected.add(unique[0].contractId);$('search').value='';invalidate();renderPeople();status('Legajo '+raw+' elegido. Escribí otro o seguí con el concepto.');}
+ });
+ $('add-many').addEventListener('click',()=>{
+  const codes=legajoList($('search').value.trim());
+  if(attempt||!codes)return;
+  const {unique,ambiguous,missing}=matchLegajos(codes);
+  const before=selected.size;
+  for(const subject of unique)selected.add(subject.contractId);
+  $('search').value=[...ambiguous,...missing].join(', ');
+  if(selected.size!==before)invalidate();
+  renderPeople();
+  status(countWords(selected.size-before,'legajo agregado','legajos agregados')+'.'+(ambiguous.length||missing.length?' Revisá los legajos que quedaron en la búsqueda.':''));
+ });
  const conceptHint=()=>{const v=$('concept').value.trim(),c=conceptInfo(v),units=!!v&&(!c||OWN_NOVELTY_UNIT_CONCEPTS.has(c.code)||OWN_NOVELTY_UNIT_CONCEPTS.has(v));$('quantity-box').hidden=!units;if(!units)$('quantity').value='';$('concept-hint').textContent=!v?'':c?conceptLabel(c):/^\d+$/.test(v)?'Código '+v+' fuera del catálogo de referencia: se valida al guardar.':(()=>{const m=searchConcepts(v,{limit:3});return m.length?'¿Quisiste decir '+m.map(x=>x.code+' · '+x.label).join(' / ')+'?':'Sin coincidencias en el catálogo.';})();};
  $('concept').addEventListener('input',conceptHint);const costHint=()=>{$('cost-hint').textContent=costCenterHint($('cost').value);};$('cost').addEventListener('input',costHint);$('cost').addEventListener('change',()=>{const code=costCenterCode($('cost').value);if(code)$('cost').value=code;costHint();});$('concept').addEventListener('change',()=>{const v=$('concept').value.trim();if(v&&!/^\d+$/.test(v)){const m=searchConcepts(v,{limit:1});if(m.length)$('concept').value=m[0].code;}conceptHint();});$('previous').addEventListener('click',()=>{page--;renderPeople();});$('next').addEventListener('click',()=>{page++;renderPeople();});
  // Entity TXT → own draft rows. Read the whole file, link every DNI/legajo to one active own contract, add only those.
