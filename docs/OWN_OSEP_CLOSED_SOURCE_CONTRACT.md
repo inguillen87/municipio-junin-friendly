@@ -145,6 +145,12 @@ En una composición con las dependencias correctas:
 node --test tests/own-osep-report.test.js
 ```
 
-Los cinco archivos de este candidato son el modelo, el JSON de contrato, el test, su fixture y este documento. Los directorios de fuentes, runtime y evidencia son material privado de revisión; no deben copiarse como nuevos archivos de aplicación ni reemplazar las dependencias actuales. El integrador debe resolver diferencias de preimagen y conservar el trabajo productivo existente.
+El verificador `scripts/verify-own-art.mjs` también comprueba el consumidor OSEP sobre la misma fuente de cierres propios. En PostgreSQL 18.6 se calcularon, confirmaron y cerraron liquidaciones sintéticas. La revisión OSEP conservó los 37 contratos de ese cierre. Cada fila señaló la ausencia del tipo documental y de la retención 601; el total de cuota permaneció nulo y el adaptador bloqueó el archivo. En esta prueba se dejó la jurisdicción del destino sin seleccionar.
 
-No se ejecutó SQL ni se probó una sesión de navegador, un cierre real, una descarga productiva o una presentación a OSEP en este incremento.
+Para reproducirlo con el laboratorio local de PostgreSQL 18 configurado, sustituí `COMMIT_COMPLETO` por el commit que se prueba y elegí un directorio de salida nuevo:
+
+```sh
+node scripts/verify-own-art.mjs --major=18 --transport=local --source-commit=COMMIT_COMPLETO --output=verification/osep-206-pg18 --browser=none
+```
+
+El caso de un contrato con jurisdicciones contradictorias se verifica en la suite del modelo. El TXT sintético completo de 61 registros se verifica allí con el generador y el lector. El laboratorio PostgreSQL comprueba el bloqueo con datos incompletos. La conciliación institucional y la presentación permanecen pendientes.
