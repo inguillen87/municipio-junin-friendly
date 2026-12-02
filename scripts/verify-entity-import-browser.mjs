@@ -315,6 +315,21 @@ export async function runEntityImportVerification() {
     check(await $('draft').isHidden() && /cambió la cuenta o el ámbito/.test(await $('restored').innerText()) && await $('paste-value-list').textContent() === '' && await page.locator('[data-n-paste-identity] option, [data-n-paste-filter] option').count() === 0 && !(await $('content').innerText()).includes('FUENTE SINTETICA'), 'otra cuenta no recupera el borrador ni las etiquetas nominales de la fuente anterior');
     await loadDraft(); await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await show();
     check(await $('draft').isHidden() && await $('restored').isHidden(), 'salir de la página descarta un lote real sin enviar y no lo restaura al consultar');
+    currentSubjects=[...subjects,{...subjects[0],contractId:uid(80),registrationId:uid(180),identityToken:'a'.repeat(64)}];
+    await $('refresh').click();await idle();
+    await $('search').fill('12, 45, 45, 0099');
+    check(/Elegir 1 legajo identificado/.test(await $('add-many').innerText()) && /más de un contrato: 12/.test(await $('people').innerText()) && /Sin coincidencia en el padrón: 0099/.test(await $('people').innerText()),'una lista repetida muestra cada legajo único, ambiguo o ausente antes de elegir');
+    await $('add-many').click();
+    check(await $('search').inputValue()==='12, 0099' && await $('chips').locator('button').count()===1 && /45/.test(await $('chips').innerText()),'se agrega un único contrato y quedan los códigos pendientes sin perder sus ceros');
+    await $('search').fill('12');await $('search').press('Enter');
+    check(await $('search').inputValue()==='12' && await $('chips').locator('button').count()===1 && (await $('people').innerText()).includes(uid(80)), 'Enter sobre un legajo ambiguo conserva la búsqueda y muestra los contratos para elegir');
+    await $('people').locator('[data-contract="'+uid(80)+'"]').check();
+    check(await $('chips').locator('button').count()===2,'la elección explícita de un contrato agrega sólo ese contrato');
+    await hide();
+    check(await $('chips').textContent()==='', 'al retirar la vista se vacían también los nombres elegidos');
+    currentSubjects=subjects;await show();
+    await $('search').fill('12');await $('search').press('Enter');
+    check(await $('chips').locator('button').count()===1 && await $('search').inputValue()==='', 'una actualización reemplaza el índice y Enter vuelve a elegir un legajo que ahora es único');
     for (const width of [1280, 390]) { await page.setViewportSize({ width, height: 900 }); check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sin desborde horizontal a ' + width + ' px'); }
     assert.deepEqual(unexpected, [], 'pedidos inesperados'); assert.deepEqual(errors, [], 'errores de página');
     return { passed: true, checks: checks.length };
