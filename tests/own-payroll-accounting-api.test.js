@@ -83,3 +83,23 @@ test('a persistent read BUSY stays 409 after exactly two reads, and a write BUSY
   await a.handler(req, out); assert.equal(out.statusCode, 409); assert.equal(out.value.code, 'ACCOUNTING_BUSY'); assert.equal(reads, expected, req.method);
  }
 });
+
+// Lectura de pendientes (campanita y bandeja): sólo propuestas; sin catálogos propios contesta 200 «sin preparar».
+test('pending devuelve sólo las propuestas de la consulta completa, sin fuentes ni nombres', async () => {
+ const full = bootstrap(), a = setup({ getSql: async () => ({ query: async () => [{ result: full }] }) }), out = response();
+ await a.handler(readRequest({ resource: 'pending' }), out);
+ assert.equal(out.statusCode, 200); assert.deepEqual(Object.keys(out.value.data).sort(), ['proposals', 'ready', 'version']);
+ assert.equal(out.value.data.ready, true); assert.deepEqual(out.value.data.proposals, full.proposals); assert.equal(out.value.data.sources, undefined);
+});
+test('pending sin catálogos propios contesta 200 sin preparar; otros errores siguen siendo errores', async () => {
+ const a = setup({ getSql: async () => ({ query: async () => { throw Error('ACCOUNTING_SOURCE_REQUIRED'); } }) }), out = response();
+ await a.handler(readRequest({ resource: 'pending' }), out);
+ assert.equal(out.statusCode, 200); assert.deepEqual(out.value, { ok: true, data: { version: 'own-payroll-accounting-pending.v1', ready: false, proposals: [] } });
+ const full = setup({ getSql: async () => ({ query: async () => { throw Error('ACCOUNTING_SOURCE_REQUIRED'); } }) }), boot = response();
+ await full.handler(readRequest(), boot); assert.equal(boot.statusCode, 422);
+ for (const [code, status] of [['LIMIT', 422], ['FORBIDDEN', 403], ['UNAVAILABLE_X', 503]]) {
+  const b = setup({ getSql: async () => ({ query: async () => { throw Error('ACCOUNTING_' + code); } }) }), res = response();
+  await b.handler(readRequest({ resource: 'pending' }), res); assert.equal(res.statusCode, status); assert.equal(res.value.ok, false);
+ }
+ const c = setup(), bad = response(); await c.handler(readRequest({ resource: 'pending', extra: '1' }), bad); assert.equal(bad.statusCode, 400); assert.equal(c.calls.length, 0);
+});

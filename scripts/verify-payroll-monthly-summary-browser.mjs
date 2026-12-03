@@ -35,7 +35,7 @@ async function verifyPublishedRelease() {
   buildCommit = release.commitSha;
 }
 if (publishedOrigin) await verifyPublishedRelease();
-const browser = await chromium.launch({ headless: true, ...(process.env.MONTHLY_SUMMARY_BROWSER_CHANNEL || process.env.CLOCK_BROWSER_CHANNEL ? { channel: process.env.MONTHLY_SUMMARY_BROWSER_CHANNEL || process.env.CLOCK_BROWSER_CHANNEL } : {}) });
+const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], ...(process.env.MONTHLY_SUMMARY_BROWSER_CHANNEL || process.env.CLOCK_BROWSER_CHANNEL ? { channel: process.env.MONTHLY_SUMMARY_BROWSER_CHANNEL || process.env.CLOCK_BROWSER_CHANNEL } : {}) });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, locale: 'es-AR', acceptDownloads: true, serviceWorkers: 'block' });
   await context.route('**/*', async route => {
@@ -77,7 +77,7 @@ try {
   async function evidence(name, width = 1440, result = false) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 1050 });
     await page.evaluate(async showResult => { let label = document.getElementById('qa-synthetic-label'); if (!label) { label = document.createElement('div'); label.id = 'qa-synthetic-label'; label.textContent = 'QA SINTÉTICA · APIs simuladas · No evidencia municipal'; label.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#fff0cb;color:#453406;font:700 12px Arial;padding:8px;text-align:center'; document.body.append(label); } document.activeElement?.blur(); await document.fonts.ready; const target = document.querySelector(showResult ? '[data-ms-result]' : '#resumen-mensual'); window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - 80, behavior: 'instant' }); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }, result);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'MOBILE_PAGE_OVERFLOW');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'MOBILE_PAGE_OVERFLOW');
     await page.screenshot({ path: path.join(out, name + '.png') });
   }
   await page.goto(origin + '/reportes#resumen-mensual');

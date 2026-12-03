@@ -65,10 +65,31 @@ export function pendingBellDailySources(data) {
   return data.failedScopes ? [...data.notices, null] : [...data.notices];
 }
 
+/** Promesa que se cumple cuando la pantalla terminó de cargar lo suyo: después del evento load, `quietMs` sin que termine
+ *  ningún pedido a /api/ (como mucho `maxMs` desde load). Los circuitos de la campanita son lecturas grandes que piden lo
+ *  mismo que las pantallas (novedades, cuentas, lotes…): si salen a la vez compiten por la base y chocan con el candado de
+ *  lectura (409 …_BUSY), y la pantalla tarda más. `early` la adelanta (la persona abrió la campanita). */
+export function pageSettled({win = globalThis.window, doc = globalThis.document, quietMs = 1500, maxMs = 12000, early = null,
+  Observer = globalThis.PerformanceObserver} = {}) {
+  return new Promise(resolve => {
+    if (!win || !doc) { resolve(); return; }
+    let done = false, quiet = null, cap = null, observer = null;
+    const finish = () => { if (done) return; done = true; clearTimeout(quiet); clearTimeout(cap); try { observer?.disconnect(); } catch {} resolve(); };
+    const arm = () => { if (!done) { clearTimeout(quiet); quiet = setTimeout(finish, quietMs); } };
+    const start = () => {
+      if (done) return; cap = setTimeout(finish, maxMs);
+      try { observer = new Observer(list => { if (list.getEntries().some(e => /\/api\//.test(String(e.name)))) arm(); }); observer.observe({type: 'resource'}); } catch { observer = null; }
+      arm();
+    };
+    early?.then(finish, finish);
+    if (doc.readyState === 'complete') start(); else win.addEventListener('load', start, {once: true});
+  });
+}
+
 /** Lectura completa de la campanita. Las consultas livianas van siempre; los circuitos de la bandeja son lecturas grandes
  *  y se repiten como mucho cada tres minutos, o enseguida cuando una pantalla avisa que registró algo. La asistencia diaria
  *  se relee como mucho cada cinco minutos. */
-export function pendingBellReading(getJson, readers, sources, {now = () => Date.now(), everyMs = 180000, daily = false} = {}) {
+export function pendingBellReading(getJson, readers, sources, {now = () => Date.now(), everyMs = 180000, daily = false, until = null} = {}) {
   let circuits = null, readAt = 0, running = null, dailySources = null, dailyAt = 0, dailyRunning = null, dailyRefused = false;
   const refresh = () => running ??= pendingBellCircuits(getJson, sources).then(value => { circuits = value; readAt = now(); }).finally(() => { running = null; });
   // Un 403 es definitivo para esta cuenta (sin capacidad, sin vínculo laboral o sin autoridad): no es «sin respuesta» y no se reintenta.
@@ -78,6 +99,8 @@ export function pendingBellReading(getJson, readers, sources, {now = () => Date.
   return {
     invalidate() { readAt = 0; dailyAt = 0; },
     async read() {
+      // La primera lectura espera a que la pantalla termine de cargar (ver pageSettled); después es inmediata.
+      if (until) { await until; until = null; }
       const light = pendingBellSources(getJson, readers);
       const pending = [];
       if (sources.length && (circuits === null || now() - readAt >= everyMs)) pending.push(refresh());
@@ -102,13 +125,15 @@ async function getJson(url) {
 }
 
 /** Monta la campanita en la barra superior si hay sesión y al menos un circuito que la cuenta pueda consultar. Si no, no muestra nada. */
-export async function startPendingBell(doc = document, read = getJson, {retry = (fn, ms) => setTimeout(fn, ms)} = {}) {
+export async function startPendingBell(doc = document, read = getJson, {retry = (fn, ms) => setTimeout(fn, ms), settled = pageSettled} = {}) {
   const actions = doc.querySelector('.topbar .top-actions, .topbar .topbar-actions');
   if (!actions || actions.querySelector('[data-pending-bell-host]')) return null;
   let access; try { access = ownRunWorkspaceAccess(await read('/api/internal-auth')); } catch { return null; }
   const readers = pendingBellReadersFor(access.caps), sources = visibleApprovalSources(access.caps), daily = PENDING_BELL_DAILY.capabilities.every(c => access.caps.has(c));
   if (readers.length === 0 && sources.length === 0 && !daily) return null;
-  const reading = pendingBellReading(read, readers, sources, {daily});
+  // Usar la campanita (o el teclado sobre ella) adelanta la primera lectura.
+  let release; const early = new Promise(resolve => { release = resolve; });
+  const reading = pendingBellReading(read, readers, sources, {daily, until: settled ? settled({early}) : null});
   // Una cuenta que sólo lee asistencia por área ve la campanita recién cuando la lectura diaria está instalada y responde;
   // antes no hay nada que avisarle y una campanita vacía diría que ningún circuito respondió.
   if (readers.length === 0 && sources.length === 0) {
@@ -116,12 +141,13 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
     if (first?.dailyRefused) return null;
     if (!first || first.dailySources.length === 0 || first.dailySources.every(s => s === null)) {
       // Sin avisos todavía o la lectura falló: se vuelve a intentar sola cada cinco minutos, sin recargar la página.
-      retry(() => startPendingBell(doc, read, {retry}), PENDING_BELL_DAILY.everyMs);
+      retry(() => startPendingBell(doc, read, {retry, settled}), PENDING_BELL_DAILY.everyMs);
       return null;
     }
   }
   if (actions.querySelector('[data-pending-bell-host]')) return null;
   const host = doc.createElement('div'); host.dataset.pendingBellHost = ''; actions.prepend(host);
+  for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, () => release(), {once: true});
   // Va antes que el aviso que escucha la campanita: cuando una pantalla registra algo, los circuitos se leen de nuevo.
   doc.addEventListener('mc:pending-refresh', () => reading.invalidate());
   return mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: reading.read, inboxHref: sources.length ? '/nomina#resumen' : ''});
