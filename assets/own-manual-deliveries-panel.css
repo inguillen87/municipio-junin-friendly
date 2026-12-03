@@ -29,3 +29,9 @@
 .own-manual .manual-warnings{border-left:4px solid #a5660d;background:#fff8ee;padding:10px 12px 10px 30px;margin:12px 0}
 .own-manual code{font-size:13px;background:#eef4f3;padding:1px 5px;border-radius:4px}
 @media(max-width:600px){.own-manual{padding:16px}.own-manual .manual-row{display:block}}
+.own-manual .manual-table-wrap{overflow-x:auto;margin:8px 0 14px}
+.own-manual .manual-table{border-collapse:collapse;width:100%;font-size:13px}
+.own-manual .manual-table :is(th,td){border:1px solid #cbdedc;padding:6px 8px;text-align:left;vertical-align:top}
+.own-manual .manual-table thead th{background:#eef6f5}
+.own-manual .manual-table tbody th{font-weight:600;min-width:220px}
+.own-manual [data-manual-agenda-stages] details{margin:6px 0}

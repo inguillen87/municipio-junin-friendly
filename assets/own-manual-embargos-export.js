@@ -1,5 +1,11 @@
-// Archivos de embargos: planilla de cálculo (una hoja por persona), listado de CBU para Tesorería y notas.
+// Archivos de embargos: planilla de cálculo (una hoja por persona), listado de CBU y listados «de familia» y «comercial».
 // Mismo armado que hace hoy la oficina a mano; los importes salen de embargoMonth (own-manual-embargos-model.js).
+// Para qué es cada uno (carpeta de agosto de 2026 y planilla de Cajas):
+//   · planilla de cálculo: en el sistema anterior el embargo se liquida por fuera; el alimentario (670) es un importe
+//     informado que se calcula en esta planilla y se carga como novedad;
+//   · listado de CBU: para Tesorería, que hace una transferencia por embargo desde Banco Nación;
+//   · los dos Word («Embargo sobre remuneración – de familia / comercial»): listados para el expediente de Cajas.
+//     No son notas a los juzgados.
 import {manualXlsx,manualSheetName,manualSheetRef,text,number,money,formula} from './own-manual-xlsx.js';
 import {manualDocx,manualMonthTitle,manualMonthName,manualPesos,manualDots} from './own-manual-docx.js';
 import {EMBARGO_KINDS,EMBARGO_BASE_RULES} from './own-manual-embargos-model.js';
@@ -95,11 +101,12 @@ export function embargoCbuWorkbook(month){
 }
 
 /**
- * Nota para Tesorería / juzgados de un tipo de embargo: encabezado, renglón por orden (DNI, demandado, demandante, autos,
- * importe, vencimiento, cuota, juzgado) y la tabla de CBU. `place` y `form` vienen de la pantalla.
+ * Listado de un tipo de embargo para el expediente de Cajas (no es una nota a los juzgados): encabezado, renglón por orden
+ * (DNI, demandado, demandante, autos, importe, vencimiento, cuota, juzgado) y la tabla de CBU. La columna «cuota N.º»
+ * cuenta los meses descontados de cada orden. `place` y `form` vienen de la pantalla.
  */
 export function embargoNote(month,kindKey,{place='Ciudad de Junín',form='RH F. 07/01',formValidity='Vigencia: Marzo 2016'}={}){
- need(month?.canPay===true,'La nota no se genera con pendientes: '+(month?.blockers?.[0]??'faltan órdenes o cierres.'));
+ need(month?.canPay===true,'El listado para el expediente de Cajas no se genera con pendientes: '+(month?.blockers?.[0]??'faltan órdenes o cierres.'));
  const kind=EMBARGO_KINDS[kindKey];need(kind,'Elegí el tipo de embargo.');
  const lines=month.lines.filter(line=>line.order.kind===kindKey);need(lines.length>0,'No hay embargos de ese tipo en el mes.');
  const period=month.period,month1=manualMonthName(period),title=month1.charAt(0).toUpperCase()+month1.slice(1),total=lines.reduce((sum,line)=>sum+line.payCents,0n);

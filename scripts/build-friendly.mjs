@@ -289,6 +289,7 @@ const shellFiles = [
   'assets/own-manual-cajas.js',
   'assets/own-manual-art.js',
   'assets/own-manual-casa-gobierno.js',
+  'assets/own-manual-agenda.js',
   'assets/own-manual-seos.js',
   'assets/own-manual-deliveries-panel.js',
   'assets/own-manual-deliveries-panel.css',

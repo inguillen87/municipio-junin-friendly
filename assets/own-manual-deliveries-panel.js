@@ -1,5 +1,6 @@
 // «Entregas de la oficina»: las planillas y notas que Liquidación de Haberes arma a mano todos los meses
-// (embargos, tope del 45 %, cajas asistenciales y canon a mutuales, ART, planilla para el Gobierno de Mendoza, SEOS).
+// (embargos, revisión del 45 %, cajas asistenciales y canon a mutuales, ART, planilla informativa para la Contaduría
+// General de la Provincia, SEOS), más la «Agenda del mes» y la ayuda de presentismo, arraigo y garantía.
 // Lee los cierres propios del mes UNA vez (de a un cierre, como el resto de las pantallas) y con esa lectura arma cada
 // archivo. No guarda ni modifica nada en el servidor: sólo descarga archivos para revisar, firmar y enviar.
 import {fetchOwnClose} from './own-payroll-close-read.js';
@@ -15,6 +16,7 @@ import {topeControl,topeWorkbook,topeDecimal} from './own-manual-tope45.js';
 import {canonMonth,canonDetailWorkbook,canonNote,cajasMonth,cajasWorkbooks,CAJAS_ROWS} from './own-manual-cajas.js';
 import {artSummary,artSummaryWorkbook,artNote,artNominalWorkbook} from './own-manual-art.js';
 import {gobiernoMonth,gobiernoWorkbook} from './own-manual-casa-gobierno.js';
+import {OWN_MANUAL_AGENDA,OWN_MANUAL_AGENDA_BASIS,OWN_MANUAL_AGENDA_RULES,OWN_MANUAL_AGENDA_RECEIPTS,OWN_MANUAL_AGENDA_ROLES,OWN_MANUAL_PRESENTISMO,OWN_MANUAL_INPUT_FILES} from './own-manual-agenda.js';
 import {seosMonth,seosInstitutions,seosPreliquidacionWorkbook,seosDeclarationInputs,seosDeclarationWorkbook,seosNote,seosCargosWorkbook} from './own-manual-seos.js';
 
 export const OWN_MANUAL_ROSTER_URL='/api/internal-data?resource=nativeroster&schema=2&status=all';
@@ -25,21 +27,21 @@ const plural=(n,one,many)=>n+' '+(n===1?one:many);
 
 /** Texto de cada entrega: qué es, a quién va y qué mirar antes de enviarla. Lo usa la pantalla y lo revisan las pruebas. */
 export const OWN_MANUAL_GUIDE=Object.freeze({
- embargos:{title:'Embargos (609 y 670)',what:'La planilla con el cálculo de cada embargo (una hoja por persona), el listado de CBU y las dos notas: embargos de familia y comerciales.',
-  who:'El listado de CBU y las notas van a Tesorería, que transfiere a cada cuenta judicial o beneficiario. La planilla de cálculo queda en el expediente.',
+ embargos:{title:'Embargos (609 y 670)',what:'La planilla con el cálculo de cada embargo (una hoja por persona), el listado de CBU y los dos listados: embargos de familia y comerciales. En el sistema anterior el embargo se liquida por fuera: el alimentario (670) es un importe que se calcula en esta planilla y se carga como novedad.',
+  who:'Los dos listados van al expediente de Cajas: no son notas a los juzgados. El listado de CBU es para Tesorería, que hace una transferencia por embargo desde Banco Nación. La planilla de cálculo queda en el expediente.',
   check:'Que cada orden del registro esté aprobada por una segunda persona, que el total coincida con lo retenido en la liquidación (la pantalla lo compara) y que los CBU sean los del último oficio.'},
- tope:{title:'Tope de descuentos (45 %)',what:'El control de que las retenciones de cada persona no superen el máximo permitido: descuentos de ley más el 45 % del resto.',
-  who:'Es un control interno de la oficina. Sirve para avisar a las mutuales y entidades qué descuentos no entran.',
-  check:'La hoja «EXCEDIDOS»: quién se pasa, por cuánto, y si se pasa aun sin contar los embargos judiciales. MuniControl no recorta nada: decidís vos qué descuento se baja.'},
+ tope:{title:'Revisión de descuentos contra el 45 %',what:'Una revisión manual que la oficina hace antes de cerrar la mensual: compara lo retenido a cada persona con una referencia (descuentos de ley más el 45 % del resto). No es un tope: ni el sistema anterior ni MuniControl recortan nada, y no se encontró la norma municipal que lo fije.',
+  who:'Es de uso interno. En agosto de 2026 hubo 39 excedidos y se recortó a 4, siempre un descuento voluntario de mutual. Los embargos cuentan en lo retenido pero no se tocan.',
+  check:'La hoja «EXCEDIDOS» (quién se pasa y por cuánto) y la hoja «RECORTE SUGERIDO» (cuánto habría que bajar de sus descuentos voluntarios). Decidís vos y lo anotás ahí. Ojo: acá se leen meses cerrados; la revisión real se hace sobre el borrador.'},
  cajas:{title:'Cajas asistenciales y canon a mutuales',what:'La planilla de Cajas de cada jurisdicción (qué se retuvo para cada destino, cuánto se deposita y cuánto queda en la coparticipación), el detalle del canon que paga cada entidad y la nota.',
   who:'Las planillas van a Contaduría y Tesorería con el expediente de pago de retenciones. La nota del canon va al Intendente y se notifica a cada entidad.',
   check:'Que la «diferencia» de control dé cero, que los tres valores de la Ordenanza Tarifaria sean los del año y que cada fila tenga su cuenta contable y su banco.'},
  art:{title:'ART: resumen, nota y planilla nominal',what:'La planilla resumen con lo que se paga a la aseguradora (cantidad de personas por suma fija más masa salarial por alícuota), la nota de pago y la planilla nominal con una fila por persona.',
   who:'El resumen y la nota van al Intendente y a Tesorería para el pago. La planilla nominal acompaña la presentación a la aseguradora.',
   check:'Que la alícuota y la suma fija sean las del contrato vigente, y la cantidad de cada grupo: se cuentan personas, no legajos (quien tiene dos legajos va una sola vez). La pantalla avisa si hay personal sin grupo.'},
- gobierno:{title:'Planilla informativa para el Gobierno de Mendoza',what:'El formulario «Planilla informativa de liquidación de haberes» en tres hojas: total general, jurisdicción 42 y jurisdicción 55.',
-  who:'Se presenta firmada a Casa de Gobierno junto con el F.931.',
-  check:'Que la cantidad de agentes y los totales coincidan con el F.931 del mes, y que el pie tenga el nombre y cargo de quien firma.'},
+ gobierno:{title:'Planilla informativa para la Contaduría General (SIPRESS)',what:'El formulario «Planilla informativa de liquidación de haberes» del Gobierno de Mendoza en tres hojas (total general, jurisdicción 42 y jurisdicción 55), más una hoja de control que no se presenta.',
+  who:'Sus totales se tipean como «Anexo» en SIPRESS, la web de la Contaduría General de la Provincia, al subir cada «Expo» del F.931. Firmada, va en la documentación del mes junto con los F.931 impresos.',
+  check:'La hoja «CONTROL SIPRESS»: la diferencia entre lo declarado y lo que SIPRESS va a calcular tiene que ser de centavos. La cantidad de agentes es la cantidad de registros de cada «Expo»; el total general es la suma simple.'},
  seos:{title:'SEOS: preliquidación y rendición de Jardines Maternales',what:'Para los jardines (jurisdicción 55): la planilla de apoyo de la preliquidación con una fila por docente y las mismas columnas que la planilla de la DGE, la declaración jurada de descargo del aporte estatal, la nota de rendición y la planilla de cargos por jardín para completar.',
   who:'Todo va a la Dirección de Educación Privada de la DGE (Servicio Educativo de Origen Social): la preliquidación antes de pagar; la rendición, firmada, después del pago.',
   check:'Que el aporte recibido sea el de los boletos de ingreso, que cada jardín tenga su número de institución, y completar a mano lo que la liquidación no sabe: categoría del cargo, días u horas cátedra, planta funcional y matrícula.'},
@@ -53,16 +55,29 @@ const HTML=`<header><p class="manual-eyebrow">Liquidaciones · desde los cierres
 <fieldset><legend>1. Mes a preparar</legend><div class="manual-row"><label>Mes<input type="month" data-manual-period></label><button type="button" data-manual-load class="manual-primary">Buscar los cierres del mes</button></div>
 <div class="manual-row"><label>Fecha para las notas (opcional)<input type="text" data-manual-note-date placeholder="26 de agosto de 2026"></label><label>Nombre del destinatario de las notas (debajo de «Sr. Intendente»)<input type="text" data-manual-addressee data-manual-keep="addressee"></label></div>
 <p class="manual-hint">Se leen todas las liquidaciones cerradas del mes (mensual, suplementarias, vacaciones, bono). Con muchos cierres puede tardar un par de minutos.</p><p data-manual-summary hidden></p><ul data-manual-issues hidden></ul></fieldset>
+<details data-manual-section="agenda" data-manual-agenda><summary>Agenda del mes: qué se hace cada día, con qué, para quién y cuándo vence</summary>
+ <p>Para que una persona nueva pueda llevar el mes. Está armada con el mes real de la oficina: <span data-manual-agenda-basis></span> No hace falta buscar los cierres para leerla.</p>
+ <div data-manual-agenda-roles></div><div data-manual-agenda-stages></div>
+ <h4>Reglas prácticas</h4><ol data-manual-agenda-rules></ol>
+ <h4>Constancias que conviene guardar siempre</h4><ol data-manual-agenda-receipts></ol></details>
+<details data-manual-section="presentismo"><summary>Presentismo (concepto 144): cómo se carga la nota de Recursos Humanos</summary>
+ <p>No es una entrega de la oficina: es un insumo. <span data-manual-presentismo-source></span>. En el sistema se carga como <b>cantidad</b> del concepto 144, así:</p>
+ <div data-manual-presentismo-table></div>
+ <p class="manual-hint">Quien no figura en la nota tiene que cobrar el presentismo entero: controlalo después de liquidar. La nota se reemite entera cuando cambia; vale la última antes del corte de novedades.</p></details>
+<details data-manual-section="insumos"><summary>Arraigo (97) y garantía (195): son archivos que entran, no entregas</summary>
+ <p>Los dos se calculan en Excel <b>antes</b> de liquidar y se importan como novedad. MuniControl no los genera desde un mes cerrado; acá queda escrito cómo se arman.</p>
+ <div data-manual-insumos-list></div></details>
 <div data-manual-deliveries hidden>
 <details data-manual-section="embargos"><summary>${OWN_MANUAL_GUIDE.embargos.title}</summary>${guide('embargos')}
  <p>El <b>registro de embargos vigentes</b> es una planilla con una fila por orden judicial. La carga una persona y la aprueba otra (columnas «cargo» y «aprobo»). <button type="button" data-manual-emb-template>Descargar la plantilla del registro</button></p>
  <div class="manual-row"><label>Registro de embargos vigentes (CSV)<input type="file" accept=".csv,text/csv" data-manual-emb-file></label>
  <label>Cómo se calcula la base<select data-manual-emb-rule></select></label>
  <label>Salario mínimo vital y móvil del mes (opcional, para controlar el embargo comercial)<input type="text" inputmode="decimal" data-manual-emb-smvm placeholder="0,00"></label></div>
- <button type="button" data-manual-emb-run class="manual-primary">Calcular los embargos del mes</button><div data-manual-emb-out></div></details>
+ <button type="button" data-manual-emb-run class="manual-primary">Calcular los embargos del mes</button><div data-manual-emb-out></div>
+ <p class="manual-hint">Los embargos comerciales (609) no tienen planilla de cálculo en la oficina: sólo el listado de lo retenido, los CBU y el listado para Cajas. La columna «cuota N.º» cuenta los meses descontados de cada orden. Antes de adoptar este registro, confirmá si la oficina empezó a cargar embargos en el módulo del sistema anterior: en noviembre de 2026 aparecieron cargas nuevas ahí.</p></details>
 <details data-manual-section="tope"><summary>${OWN_MANUAL_GUIDE.tope.title}</summary>${guide('tope')}
- <div class="manual-row"><label>Descuentos de ley (%)<input type="text" inputmode="decimal" data-manual-tope-legal value="16,5"></label><label>Tope (%)<input type="text" inputmode="decimal" data-manual-tope-cap value="45"></label></div>
- <button type="button" data-manual-tope-run class="manual-primary">Controlar el tope</button><div data-manual-tope-out></div></details>
+ <div class="manual-row"><label>Descuentos de ley (%; aproximación de la oficina)<input type="text" inputmode="decimal" data-manual-tope-legal value="16,5"></label><label>Porcentaje de referencia (%)<input type="text" inputmode="decimal" data-manual-tope-cap value="45"></label></div>
+ <button type="button" data-manual-tope-run class="manual-primary">Revisar los descuentos</button><div data-manual-tope-out></div></details>
 <details data-manual-section="cajas"><summary>${OWN_MANUAL_GUIDE.cajas.title}</summary>${guide('cajas')}
  <div class="manual-row"><label>Canon: valor por registro ($)<input type="text" inputmode="decimal" data-manual-canon-record data-manual-keep="canonRecord"></label><label>Canon: monto fijo mensual ($)<input type="text" inputmode="decimal" data-manual-canon-fixed data-manual-keep="canonFixed"></label><label>Canon: valor por listado ($)<input type="text" inputmode="decimal" data-manual-canon-listing data-manual-keep="canonListing"></label></div>
  <label>Cuenta contable y banco de cada fila (una por renglón: <code>fila;cuenta contable;banco o forma de pago</code>). Queda guardado en este navegador.<textarea rows="6" data-manual-accounts data-manual-keep="accounts" spellcheck="false"></textarea></label>
@@ -74,6 +89,7 @@ const HTML=`<header><p class="manual-eyebrow">Liquidaciones · desde los cierres
  <p class="manual-hint">La plantilla extra-SUSS con los días trabajados sigue en <a href="/nomina#art">ART Provincia</a>.</p></details>
 <details data-manual-section="gobierno"><summary>${OWN_MANUAL_GUIDE.gobierno.title}</summary>${guide('gobierno')}
  <div class="manual-row"><label>OSEP sobre no remunerativo: aporte (%)<input type="text" inputmode="decimal" data-manual-gob-employee value="6"></label><label>OSEP sobre no remunerativo: contribución (%)<input type="text" inputmode="decimal" data-manual-gob-employer value="7"></label></div>
+ <label>Tope de la imponible 1 del mes (el mismo que cargás en Preparación F.931; opcional)<input type="text" inputmode="decimal" data-manual-gob-cap placeholder="1234567,89"></label>
  <label>Pie de firma (hasta 4 renglones: nombre, cargo, organismo)<textarea rows="3" data-manual-gob-signature data-manual-keep="signature"></textarea></label>
  <button type="button" data-manual-gob-run class="manual-primary">Armar la planilla informativa</button><div data-manual-gob-out></div></details>
 <details data-manual-section="seos"><summary>${OWN_MANUAL_GUIDE.seos.title}</summary>${guide('seos')}
@@ -94,6 +110,14 @@ export function mountOwnManualDeliveries(container,{fetchImpl=(...args)=>globalT
  const $=key=>host.querySelector('[data-manual-'+key+']');
  let access=null,source=null,epoch=0,busy=false,controller=null,expired='';const large=new Set(),urls=[];
  for(const [value,label]of Object.entries(EMBARGO_BASE_RULES)){const option=node('option',label);option.value=value;$('emb-rule').append(option);}
+ // Ayuda fija (no depende de los cierres): agenda, presentismo y archivos de entrada.
+ $('agenda-basis').textContent=OWN_MANUAL_AGENDA_BASIS;
+ const table=(head,rows)=>{const t=node('table'),h=node('thead'),hr=node('tr'),b=node('tbody');t.className='manual-table';for(const label of head){const th=node('th',label);th.scope='col';hr.append(th);}h.append(hr);for(const row of rows){const tr=node('tr');row.forEach((value,i)=>{const cell=node(i===0?'th':'td',value??'—');if(i===0)cell.scope='row';tr.append(cell);});b.append(tr);}t.append(h,b);const wrap=node('div');wrap.className='manual-table-wrap';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabla desplazable');wrap.append(t);return wrap;};
+ {const roles=node('ul');for(const [role,tasks]of OWN_MANUAL_AGENDA_ROLES){const li=node('li');li.append(node('b',role+': '),document.createTextNode(tasks+'.'));roles.append(li);}$('agenda-roles').append(node('h4','Quién hace qué'),roles);
+  for(const stage of OWN_MANUAL_AGENDA){const d=node('details');d.dataset.manualAgendaStage=stage.days;d.append(node('summary',(/^\d/.test(stage.days)?'Día '+stage.days:stage.days)+' · '+stage.title+' ('+stage.rule.charAt(0).toLowerCase()+stage.rule.slice(1)+')'),table(['Qué se produce','Con qué','A quién va','Plazo y constancia','Dónde está en MuniControl'],stage.items.map(i=>[i.what,i.tool,i.to,i.deadline,i.where])));$('agenda-stages').append(d);}
+  for(const rule of OWN_MANUAL_AGENDA_RULES)$('agenda-rules').append(node('li',rule));for(const line of OWN_MANUAL_AGENDA_RECEIPTS)$('agenda-receipts').append(node('li',line));
+  $('presentismo-source').textContent=OWN_MANUAL_PRESENTISMO.source;$('presentismo-table').append(table(['En la nota','Cantidad del concepto 144','Qué significa'],OWN_MANUAL_PRESENTISMO.rows.map(r=>[r.note,r.quantity===null?'no se carga':String(r.quantity),r.meaning])));
+  for(const f of OWN_MANUAL_INPUT_FILES){const box=node('div');box.append(node('h4',f.title));const list=node('ul');for(const [label,value]of [['Cómo se calcula',f.how],['Qué archivo se importa',f.files],['Por qué no sale de MuniControl',f.missing]]){const li=node('li');li.append(node('b',label+'. '),document.createTextNode(value));list.append(li);}box.append(list);$('insumos-list').append(box);}}
  $('account-keys').textContent='Filas: '+CAJAS_ROWS.flatMap(row=>[row.key,...(row.children??[]).map(child=>child.key)]).join(', ')+'.';
  // Lo que la oficina carga una vez (tarifas, cuentas, firma) se recuerda en este navegador. Nunca datos de personas.
  const kept=()=>{try{return JSON.parse(storage?.getItem(STORE)??'{}')??{};}catch{return {};}};
@@ -178,13 +202,16 @@ export function mountOwnManualDeliveries(container,{fetchImpl=(...args)=>globalT
   const month=embargoMonth(source,embargoRegister(parseEmbargoCsv(await file.text())),{baseRule:$('emb-rule').value,minimumWageCents:smvm===null?null:smvm.toString()});
   const files=[],lines=[plural(month.lines.length,'orden vigente','órdenes vigentes')+' · calculado '+manualPesos(month.totals.calculatedCents)+' · retenido en la liquidación '+manualPesos(month.totals.withheldCents)+'.'];
   if(month.canCalculate)files.push({...embargoWorkbook(month),note:'cálculo por persona y control'});
-  if(month.canPay){files.push({...embargoCbuWorkbook(month),note:'para Tesorería'});for(const kind of ['alimentario','comercial'])if(month.lines.some(line=>line.order.kind===kind))files.push({...embargoNote(month,kind),note:'nota'});}
-  else lines.push('El listado de CBU y las notas no se generan hasta resolver lo siguiente:');
+  if(month.canPay){files.push({...embargoCbuWorkbook(month),note:'para Tesorería: una transferencia por embargo'});for(const kind of ['alimentario','comercial'])if(month.lines.some(line=>line.order.kind===kind))files.push({...embargoNote(month,kind),note:'listado para el expediente de Cajas'});}
+  else lines.push('El listado de CBU y los listados para el expediente de Cajas no se generan hasta resolver lo siguiente:');
   return {files,lines,warnings:[...month.blockers,...month.warnings.map(text=>'Revisar: '+text)]};
  }));
  $('tope-run').addEventListener('click',()=>deliver($('tope-out'),async()=>{
   const control=topeControl(source,{legalRate:$('tope-legal').value,capRate:$('tope-cap').value});
-  return {files:[{...topeWorkbook(control),note:'control completo y hoja de excedidos'}],lines:[plural(control.count,'legajo controlado','legajos controlados')+' · '+plural(control.exceededCount,'excedido','excedidos')+' · '+control.exceededWithoutJudicialCount+' siguen excedidos sin contar embargos judiciales · exceso total $ '+topeDecimal(control.excessUnits).replace(/\.(\d\d)\d+$/,',$1')+'.']};
+  return {files:[{...topeWorkbook(control),note:'revisión completa, excedidos y recorte sugerido'}],lines:[
+   plural(control.count,'legajo revisado','legajos revisados')+' · '+plural(control.exceededCount,'excedido','excedidos')+' · '+control.exceededWithoutJudicialCount+' siguen excedidos sin contar embargos judiciales · exceso total $ '+topeDecimal(control.excessUnits).replace(/\.(\d\d)\d+$/,',$1')+'.',
+   'Recorte sugerido sobre descuentos voluntarios: '+manualPesos(control.suggestedCutCents)+' en '+plural(control.suggestedCutCount,'legajo','legajos')+'; '+control.resolvableCount+' de '+control.exceededCount+' volverían a la referencia. Exceso que queda aunque se recorte (ley y embargos): '+manualPesos(control.remainingExcessCents)+'.',
+   'Es una revisión, no un tope: MuniControl no recorta nada y los embargos no se tocan. La decisión se anota en la hoja «RECORTE SUGERIDO».']};
  }));
  const accounts=()=>{const out={};for(const line of $('accounts').value.split(/\r?\n/)){const [key,account='',bank='']=line.split(';').map(part=>part.trim());if(key)out[key]={account,bank};}return out;};
  $('cajas-run').addEventListener('click',()=>deliver($('cajas-out'),async()=>{
@@ -206,9 +233,17 @@ export function mountOwnManualDeliveries(container,{fetchImpl=(...args)=>globalT
   return {files,lines,warnings};
  }));
  $('gob-run').addEventListener('click',()=>deliver($('gob-out'),async()=>{
-  const month=gobiernoMonth(source,{osepEmployeeRate:$('gob-employee').value,osepEmployerRate:$('gob-employer').value}),g=month.scopes.general;
+  const month=gobiernoMonth(source,{osepEmployeeRate:$('gob-employee').value,osepEmployerRate:$('gob-employer').value,imponible1Cap:$('gob-cap').value}),g=month.scopes.general;
   const signature=$('gob-signature').value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).slice(0,4);
-  return {files:month.canExport?[{...gobiernoWorkbook(month,{signature}),note:'tres hojas'}]:[],lines:[plural(g.agents,'agente','agentes')+' ('+month.scopes['42'].agents+' en jurisdicción 42 y '+month.scopes['55'].agents+' en 55) · '+plural(g.teachers,'docente','docentes')+'.'],warnings:month.problems};
+  const lines=[plural(g.agents,'agente','agentes')+' = registros de los «Expo» ('+month.scopes['42'].agents+' en jurisdicción 42 más '+month.scopes['55'].agents+' en 55, suma simple) · '+plural(g.legajos,'legajo','legajos')+' · '+plural(g.teachers,'legajo docente','legajos docentes')+'.'],warnings=[...month.problems];
+  for(const j of ['42','55']){const count=month.agentRule.counting[j],c=month.sipress[j];
+   if(count.informedZero.length||count.omitted.length)lines.push('Jurisdicción '+j+': sin haber en todo el mes (se cuentan; en el «Expo» van con situación 13): '+(count.informedZero.join(', ')||'ninguno')+' · con cero acá y haber en la otra nómina (no se cuentan acá): '+(count.omitted.join(', ')||'ninguno')+'.');
+   if(!c.comparison){warnings.push('Control SIPRESS de la jurisdicción '+j+': '+c.note);continue;}
+   const review=c.comparison.rows.filter(row=>row.state==='revisar');
+   lines.push('Control SIPRESS jurisdicción '+j+': '+(review.length?plural(review.length,'renglón para revisar','renglones para revisar')+' antes de subir (ver los avisos).':'las diferencias con lo que SIPRESS va a determinar son de centavos o cero.'));
+   for(const row of review)warnings.push('Revisar antes de subir la jurisdicción '+j+': '+row.label+' · declarado '+manualPesos(row.declaredCents)+' · SIPRESS va a determinar '+manualPesos(row.determinedCents)+' · diferencia '+manualPesos(row.differenceCents)+'.');}
+  if(month.imponible1CapCents===null)warnings.push('Sin el tope de la imponible 1 el control de aportes supone que nadie supera la base imponible máxima del mes. Cargá el mismo tope que en Preparación F.931.');
+  return {files:month.canExport?[{...gobiernoWorkbook(month,{signature}),note:'tres hojas del formulario y la hoja de control SIPRESS (no se presenta)'}]:[],lines,warnings};
  }));
  $('seos-run').addEventListener('click',()=>deliver($('seos-out'),async()=>{
   const institutions=seosInstitutions($('seos-institutions').value),month=seosMonth(source,{institutions:institutions.map}),files=[],warnings=[...month.problems,...institutions.problems.map(text=>'Número de institución, '+text+'.')];

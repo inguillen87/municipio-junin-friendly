@@ -16,7 +16,7 @@ assert.ok(channel === undefined || ['chrome', 'msedge'].includes(channel)); if (
 const PEOPLE = [
   { legajo: '101', name: 'PRUEBA, UNO', dni: '20000001', sector: '1', monthly: [[1, 'remuneration', '1000000.00'], [301, 'non_remuneration', '70000.00'], [600, 'deduction', '110000.00'], [601, 'deduction', '50000.00'], [606, 'deduction', '3000.00'], [665, 'deduction', '20000.00'], [670, 'deduction', '286100.00'], [701, 'employer_contribution', '70000.00'], [703, 'employer_contribution', '107530.00']] },
   { legajo: '202', name: 'PRUEBA, DOS', dni: '20000002', sector: '4', monthly: [[1, 'remuneration', '800000.00'], [600, 'deduction', '88000.00'], [601, 'deduction', '40000.00'], [650, 'deduction', '400000.00'], [703, 'employer_contribution', '86020.00']] },
-  { legajo: '303', name: 'PRUEBA, TRES', dni: '20000003', sector: '17', jurisdiction: '55', monthly: [[1, 'remuneration', '600000.00'], [19, 'remuneration', '100000.00'], [47, 'remuneration', '350000.00'], [195, 'non_remuneration', '50000.00'], [600, 'deduction', '115500.00'], [601, 'deduction', '30000.00'], [613, 'deduction', '21000.00'], [609, 'deduction', '40000.00'], [701, 'employer_contribution', '73500.00'], [703, 'employer_contribution', '112875.00']] },
+  { legajo: '303', name: 'PRUEBA, TRES', dni: '20000003', sector: '17', jurisdiction: '55', agreement: '5', monthly: [[1, 'remuneration', '600000.00'], [19, 'remuneration', '100000.00'], [47, 'remuneration', '350000.00'], [195, 'non_remuneration', '50000.00'], [600, 'deduction', '115500.00'], [601, 'deduction', '30000.00'], [613, 'deduction', '21000.00'], [609, 'deduction', '40000.00'], [701, 'employer_contribution', '73500.00'], [703, 'employer_contribution', '112875.00']] },
   { legajo: '404', name: 'PRUEBA, CUATRO', dni: '20000004', sector: '13', monthly: [[1, 'remuneration', '500000.00'], [600, 'deduction', '55000.00']], supplementary: [[550, 'non_remuneration', '24000.00']] },
   { legajo: '505', name: 'PRUEBA, CINCO', dni: '20000005', sector: '6', monthly: [[1, 'remuneration', '900000.00'], [600, 'deduction', '99000.00']] },
 ];
@@ -58,6 +58,17 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForFunction(() => window.mounted === true);
   const host = page.locator('#entregas-oficina'); await host.waitFor(); checks++;
   assert.equal(await host.locator('[data-manual-deliveries]').isHidden(), true); checks++;
+  // La agenda del mes y las ayudas de insumos se leen sin buscar cierres y sin pedir nada al servidor.
+  const agenda = host.locator('details[data-manual-section="agenda"]'); await agenda.locator('summary').first().click();
+  assert.equal(await agenda.locator('[data-manual-agenda-stage]').count(), 13); assert.match(await agenda.locator('[data-manual-agenda-basis]').textContent(), /Agosto de 2026 \(día de pago: 27\)/);
+  const agendaText = await agenda.textContent();
+  for (const expected of [/Día 27 · Día de pago/, /Contaduría General de la Provincia/, /subirlo a SIPRESS/, /Último día hábil del segundo mes siguiente/, /Dirección de Educación Privada/, /Los archivos de banco se arman dos días hábiles antes del pago\./, /Quién hace qué/]) assert.match(agendaText, expected);
+  assert.equal(await agenda.locator('[data-manual-agenda-rules] li').count(), 8); assert.equal(await agenda.locator('[data-manual-agenda-receipts] li').count(), 5); checks++;
+  const presentismo = host.locator('details[data-manual-section="presentismo"]'); await presentismo.locator('summary').click();
+  assert.deepEqual(await presentismo.locator('tbody tr').evaluateAll(rows => rows.map(r => [...r.children].slice(0, 2).map(c => c.textContent))), [['No figura en la nota', '30'], ['33 %', '29'], ['50 %', '28'], ['100 %', 'no se carga']]); checks++;
+  const insumos = host.locator('details[data-manual-section="insumos"]'); await insumos.locator('summary').click();
+  assert.match(await insumos.textContent(), /Garantía provincial \(195\)[\s\S]*× 0,81[\s\S]*Dos archivos TXT de 18 posiciones con el mismo nombre[\s\S]*Arraigo municipal \(97\)[\s\S]*repartición 40/); checks++;
+  assert.equal(requests.some(r => r.includes('/api/')), false, 'la agenda no lee nada del servidor'); checks++;
   // Sin permiso no se lee nada.
   const granted = session.access.tenantCapabilities; session.access.tenantCapabilities = granted.slice(1);
   await host.locator('[data-manual-period]').fill('2026-08'); await host.locator('[data-manual-load]').click();
@@ -66,7 +77,7 @@ try {
   await host.locator('[data-manual-load]').click();
   await page.waitForFunction(() => !document.querySelector('[data-manual-deliveries]').hidden, null, { timeout: 60000 });
   assert.match(await host.locator('[data-manual-summary]').textContent(), /agosto de 2026: 2 cierres vigentes, 5 legajos/); checks++;
-  assert.equal(await host.locator('details[data-manual-section]').count(), 6);
+  assert.equal(await host.locator('[data-manual-deliveries] details[data-manual-section]').count(), 6); assert.equal(await host.locator('details[data-manual-section]').count(), 9);
   for (const key of ['embargos', 'tope', 'cajas', 'art', 'gobierno', 'seos']) assert.equal(await host.locator(`details[data-manual-section="${key}"] .manual-steps li`).count(), 3, key); checks++;
   const run = async (section, button, out, prepare) => {
     const box = host.locator(`details[data-manual-section="${section}"]`); await box.locator('summary').click(); if (prepare) await prepare(box);
@@ -78,15 +89,25 @@ try {
     return { text: await box.locator(`[data-manual-${out}]`).textContent(), links };
   };
   const emb = await run('embargos', 'emb-run', 'emb-out', box => box.locator('[data-manual-emb-file]').setInputFiles({ name: 'registro.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') }));
-  assert.equal(emb.links.length, 4); assert.match(emb.text, /2 órdenes vigentes · calculado \$ 326\.100,00 · retenido en la liquidación \$ 326\.100,00/); checks++;
+  assert.equal(emb.links.length, 4); assert.match(emb.text, /para Tesorería: una transferencia por embargo/); assert.match(emb.text, /listado para el expediente de Cajas/); assert.match(await host.locator('details[data-manual-section="embargos"] .manual-steps').textContent(), /no son notas a los juzgados/); assert.match(emb.text, /2 órdenes vigentes · calculado \$ 326\.100,00 · retenido en la liquidación \$ 326\.100,00/); checks++;
   // Tope: legajo 202 → máximo 800.000 × 0,54075 = 432.600; retenido 528.000 → excedido en 95.400. Legajo 101: 540.750 − 469.100, no excede.
-  const tope = await run('tope', 'tope-run', 'tope-out'); assert.match(tope.text, /5 legajos controlados · 1 excedido /); assert.match(tope.text, /95400,00/); checks++;
+  const tope = await run('tope', 'tope-run', 'tope-out'); assert.match(tope.text, /5 legajos revisados · 1 excedido /); assert.match(tope.text, /95400,00/);
+  // Recorte sugerido: el exceso (95.400) entra en el descuento voluntario 650 (400.000) → 1 de 1 volvería a la referencia.
+  assert.match(tope.text, /Recorte sugerido sobre descuentos voluntarios: \$ 95\.400,00 en 1 legajo; 1 de 1 volverían a la referencia\. Exceso que queda aunque se recorte \(ley y embargos\): \$ 0,00\./); assert.match(tope.text, /Es una revisión, no un tope/);
+  assert.match(await host.locator('details[data-manual-section="tope"] .manual-steps').textContent(), /No es un tope[\s\S]*no se encontró la norma municipal/); checks++;
   const cajas = await run('cajas', 'cajas-run', 'cajas-out', async box => { await box.locator('[data-manual-canon-record]').fill('10'); await box.locator('[data-manual-canon-fixed]').fill('100'); await box.locator('[data-manual-canon-listing]').fill('50'); });
   assert.match(cajas.text, /diferencia \$ 0,00/); assert.ok(cajas.links.length >= 3); checks++;
   // ART: 5 personas × 100 + masa (1.000.000 + 70.000 + 800.000 + 1.050.000 + 500.000 + 900.000 = 4.320.000) × 3 % = 500 + 129.600
   const art = await run('art', 'art-run', 'art-out', async box => { await box.locator('[data-manual-art-rate]').fill('3'); await box.locator('[data-manual-art-fixed]').fill('100'); });
   assert.match(art.text, /5 trabajadores · masa salarial \$ 4\.320\.000,00 · total a pagar \$ 130\.100,00/); assert.equal(art.links.length, 3); checks++;
-  const gob = await run('gobierno', 'gob-run', 'gob-out'); assert.match(gob.text, /5 agentes \(4 en jurisdicción 42 y 1 en 55\) · 1 docente/); assert.equal(gob.links.length, 1); checks++;
+  const gob = await run('gobierno', 'gob-run', 'gob-out'); assert.match(gob.text, /5 agentes = registros de los «Expo» \(4 en jurisdicción 42 más 1 en 55, suma simple\) · 5 legajos · 1 legajo docente/); assert.equal(gob.links.length, 1);
+  // Control SIPRESS. J55 (docente por convenio 5): 13 % de 1.050.000 = 136.500 = 115.500 + 21.000 declarados → igual.
+  // J42: aportes 11 % de 3.200.000 = 352.000 = declarados; contribuciones 10,753 % de 3.200.000 = 344.096,00 contra 193.550,00 declarados → revisar.
+  assert.match(gob.text, /Control SIPRESS jurisdicción 42: 1 renglón para revisar antes de subir/); assert.match(gob.text, /Revisar antes de subir la jurisdicción 42: Contribuciones de seguridad social · declarado \$ 193\.550,00 · SIPRESS va a determinar \$ 344\.096,00 · diferencia \$ -150\.546,00/);
+  assert.match(gob.text, /Sin el tope de la imponible 1 el control de aportes supone/); assert.doesNotMatch(gob.text, /Aportes de seguridad social · declarado/); checks++;
+  // Con el tope oficial cargado (850.000): la imponible 1 del legajo 101 baja a 850.000 y del 505 también → 11 % de 3.000.000 = 330.000 contra 352.000 declarados.
+  const capped = await run('gobierno', 'gob-run', 'gob-out', async box => { await box.locator('summary').click(); await box.locator('[data-manual-gob-cap]').fill('850.000,00'); });
+  assert.match(capped.text, /Revisar antes de subir la jurisdicción 42: Aportes de seguridad social · declarado \$ 352\.000,00 · SIPRESS va a determinar \$ 330\.000,00 · diferencia \$ 22\.000,00/); assert.doesNotMatch(capped.text, /Sin el tope de la imponible 1/); checks++;
   // SEOS: aporte 1.400.000; aplicado = 1.050.000 + 50.000 + 112.875 + 73.500 = 1.286.375 → saldo 113.625.
   const seos = await run('seos', 'seos-run', 'seos-out', async box => { await box.locator('[data-manual-seos-institutions]').fill('17;44;Jardín Inventado'); await box.locator('[data-manual-seos-received]').fill('1400000,00'); });
   assert.match(seos.text, /1 docente de la jurisdicción 55/); assert.match(seos.text, /recibido \$ 1\.400\.000,00 · aplicado \$ 1\.286\.375,00 · saldo \$ 113\.625,00/); assert.equal(seos.links.length, 4); checks++;
