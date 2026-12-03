@@ -31,6 +31,8 @@
 .ab-seg{display:inline-flex;padding:3px;border:1px solid var(--line,#d7dfdc);border-radius:999px;background:#fff}
 .ab-seg button{white-space:nowrap;min-height:36px;padding:6px 14px;border:0;border-radius:999px;background:transparent;color:#33454f;font:700 12.5px/1 inherit;cursor:pointer}
 .ab-seg button[aria-pressed=true]{background:#0f766e;color:#fff}
+/* En pantallas angostas (y con la barra clásica de Windows ocupando su lugar) los dos botones no entran en una línea: se reparten el ancho y su texto baja. */
+@media (max-width:480px){.ab-seg{display:flex;max-width:100%}.ab-seg button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.15}}
 .ab-people-status{margin:0 0 10px;color:var(--muted,#5d6f78);font-size:13px}
 .ab-people{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .ab-people>div{min-width:0}

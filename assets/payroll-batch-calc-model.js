@@ -9,7 +9,7 @@ const LEGAJO = /^\d{1,9}$/;
 // (bono no remunerativo y premios); en MuniControl se registra con el código «vacation».
 export const BATCH_CALC_TYPES = Object.freeze([
   { value: 'monthly', label: 'Mensual', reason: 'Liquidación mensual' },
-  { value: 'vacation', label: 'Bono no remunerativo (2.ª liquidación, tipo V de GRH)', reason: 'Bono no remunerativo' },
+  { value: 'vacation', label: 'Segunda liquidación: bono no remunerativo (tipo V de GRH)', reason: 'Bono no remunerativo' },
   { value: 'sac', label: 'Aguinaldo', reason: 'Aguinaldo' },
 ]);
 export const batchCalcType = value => BATCH_CALC_TYPES.find(t => t.value === value) ?? BATCH_CALC_TYPES[0];

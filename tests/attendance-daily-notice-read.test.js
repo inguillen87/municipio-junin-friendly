@@ -166,7 +166,7 @@ test('the endpoint is registered with a bounded duration and the bell mounts it 
   const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
   assert.deepEqual(config.functions['api/internal-attendance-daily-notice.js'], {maxDuration: 20});
   const mount = fs.readFileSync('assets/pending-bell-mount.js', 'utf8');
-  assert.ok(mount.includes("capabilities: Object.freeze(" + JSON.stringify(['attendance.area.read']).replaceAll('"', "'").replaceAll(',', ', ') + ")") && mount.includes('{daily}'));
+  assert.ok(mount.includes("capabilities: Object.freeze(" + JSON.stringify(['attendance.area.read']).replaceAll('"', "'").replaceAll(',', ', ') + ")") && /\{daily[,}]/.test(mount));
   const lib = fs.readFileSync('lib/internal-attendance-daily-notice.js', 'utf8');
   assert.ok(!/sql\.query|FROM |native_leave|time_source/.test(lib), 'the reader never reads tables itself');
 });

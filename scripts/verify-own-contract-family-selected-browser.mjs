@@ -115,6 +115,21 @@ try{
  await page.setViewportSize({width:390,height:844});await open(actors.maker);await consult();await choose(subjects[0].contractId);await s('load').click();await idle();
  check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile selected view has no horizontal overflow');
  await page.locator('.family-selected').screenshot({path:path.join(output,'seleccion-mobile.png')});
+ // Archivo por legajo: los legajos se ubican en el padrón, los ausentes se informan y la propuesta va a otra persona.
+ await page.setViewportSize({width:1366,height:900});await open(actors.maker);await consult();
+ const cols=['legajo','conyuge','hijos','hijos_discapacidad','prenatal','familia_numerosa','preescolar','preescolar_discapacidad','primaria','primaria_discapacidad','media_superior','media_superior_discapacidad','familiares_a_cargo','meses_ajuste_prenatal','region','promedio_semestral','fecha_constancia','constancia'];
+ const fileLine=(legajo,children)=>[legajo,'0',children,'0','0','0','0','0','0','0','0','0','0','0','1','0','2026-10-31','Constancia exclusivamente sintética QA'].join(';');
+ const csvText='﻿'+[cols.join(';'),fileLine('QA-6','1'),fileLine('QA-5','0'),fileLine('QA-99999','2')].join('\r\n')+'\r\n';
+ await page.locator('[data-family-selected-file-box] > summary').click();
+ await s('file').setInputFiles({name:'familia-por-legajo.csv',mimeType:'text/csv',buffer:Buffer.from(csvText,'utf8')});
+ const before=writes.length;await s('file-read').click();await idle();await s('scope').waitFor({state:'visible'});
+ check(await s('rows').locator('[data-family-selected-row]').count()===2&&(await s('scope-title').innerText()).startsWith('2 contratos'),'a legajo file opens exactly the selection of its legajos found in the roster');
+ check((await s('file-issues').innerText()).includes('QA-99999')&&(await s('status').innerText()).includes('1 legajos sin contrato'),'a legajo outside the roster is reported and left out');
+ const fileRows=s('rows').locator('[data-family-selected-row]');
+ check(await fileRows.nth(0).getByLabel('Hijos',{exact:true}).inputValue()!==await fileRows.nth(1).getByLabel('Hijos',{exact:true}).inputValue()&&writes.length===before,'file values fill the editable rows and nothing is sent before comparing');
+ await s('prepare').click();await idle();await s('confirm').check();await s('send').click();await idle();await s('receipt').waitFor({state:'visible'});
+ const filed=server.proposals.at(-1).body;
+ check(writes.length===before+1&&filed.command==='propose'&&filed.items.length===2&&filed.items.map(i=>i.definition.quantities.children).sort().join()==='0,1'&&filed.items.every(i=>i.definition.tariffSelection.region==='1'),'the file becomes one pending proposal of the selection for another person');
  check(errors.length===0,'browser reports no uncaught runtime error');
  const result={version:'family-selected-browser-qa.v1',status:'PASS',checks,checkCount:checks.length,synthetic:true,municipalSessionsUsed:0,municipalWrites:0,network:'all requests intercepted for one .invalid origin',screenshots:'internal synthetic visual QA only; excluded from deliverable archives'};
  fs.writeFileSync(path.join(output,'RESULT.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify({status:result.status,checks:checks.length,synthetic:true}));

@@ -152,3 +152,11 @@ test('relojes sin datos: avisa los que pasaron más de un día sin mandar marcas
   const source = APPROVAL_SOURCES.find(s => s.key === 'clock-silence');
   assert.equal(source.url({}), '/api/internal-clock-fleet'); assert.deepEqual(source.caps, ['attendance.read', 'attendance.review']);
 });
+
+test('asociaciones contables: la bandeja usa la lectura liviana y «sin preparar» no deja nada pendiente', async () => {
+  const { APPROVAL_SOURCES } = await import('../assets/approvals-inbox-model.js');
+  const s = APPROVAL_SOURCES.find(x => x.key === 'accounting');
+  assert.equal(s.url({ period: '2026-11' }), '/api/internal-own-payroll-accounting?resource=pending');
+  assert.deepEqual(s.pick({ ok: true, data: { version: 'own-payroll-accounting-pending.v1', ready: false, proposals: [] } }), { count: 0, reviewable: 0, items: [] });
+  assert.equal(s.pick({ ok: true, data: { ready: true, proposals: [{ status: 'pending', canReview: true, authorLabel: 'QA', createdAt: '2026-11-02T10:00:00Z', reason: 'Prueba' }, { status: 'approved' }] } }).count, 1);
+});

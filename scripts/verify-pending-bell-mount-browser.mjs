@@ -75,7 +75,8 @@ try {
 
   // 4. La lectura falla: se dice, no se muestra cero
   s = await open({session: true, caps: CAPS, status: 503, body: {ok: false, code: 'UNAVAILABLE'}});
-  await s.page.locator('.mc-bell-button').waitFor(); await s.page.locator('.mc-bell-button').click(); await s.page.locator('.mc-bell-panel').waitFor();
+  // La primera lectura espera a que la pantalla termine de cargar: se mira el panel cuando dejó de decir «consultando».
+  await s.page.locator('.mc-bell-button').waitFor(); await s.page.waitForFunction(() => document.querySelector('.mc-bell-button').getAttribute('aria-label') !== 'Pendientes: consultando'); await s.page.locator('.mc-bell-button').click(); await s.page.locator('.mc-bell-panel').waitFor();
   check((await s.page.locator('.mc-bell-panel').innerText()).includes('No se cuentan como cero'), 'si la lectura no responde, la campanita lo dice en lugar de mostrar cero');
   await s.context.close();
 
