@@ -10,13 +10,14 @@ import { accountingCommand, ACCOUNTING_MAX_BYTES } from '../assets/own-payroll-a
 import { ACCOUNTING_READ, ACCOUNTING_CAPS, accountingFail, accountingError, accountingOperation } from '../lib/internal-own-payroll-accounting.js';
 import { ownPeriodReadScopeKey, recoverOwnPeriodRead } from '../lib/own-period-read-recovery.js';
 export const config = { api: { bodyParser: false } };
+export const ACCOUNTING_PENDING_VERSION = 'own-payroll-accounting-pending.v1';
 export function createOwnAccountingHandler(deps = {}) {
   const env = deps.env ?? process.env, authorize = deps.requireAccess ?? requireCompatibleInternalAccess,
     getSql = deps.getSql ?? getActionCenterSql, sessionFor = deps.sessionFor ?? actionMutationSession;
   return async (req, res) => {
     schoolCertificateHttp.headers(res);
     try {
-      const method = req.method || 'GET', q = req.query ?? {}; let operation, input;
+      const method = req.method || 'GET', q = req.query ?? {}; let operation, input, pending = false;
       if (!['GET', 'POST'].includes(method)) { res.setHeader('Allow', 'GET, POST'); accountingFail('METHOD_INVALID', 405, 'Método no admitido.'); }
       if (!q || typeof q !== 'object' || Array.isArray(q) || Object.values(q).some(v => typeof v !== 'string')) accountingFail('QUERY_INVALID', 400, 'Consulta inválida.');
       if (req.url) {
@@ -29,6 +30,10 @@ export function createOwnAccountingHandler(deps = {}) {
         if (schoolCertificateHttp.header(req, 'content-type').split(';')[0].trim().toLowerCase() !== 'application/json') accountingFail('CONTENT_TYPE', 415, 'Se requiere un formulario JSON.');
         schoolCertificateHttp.checkLength(req, ACCOUNTING_MAX_BYTES);
       } else if (q.resource === 'bootstrap' && Object.keys(q).join('|') === 'resource') { operation = 'bootstrap'; input = {}; }
+      // Lectura de pendientes para la campanita y la bandeja: la misma consulta completa, pero devuelve sólo las propuestas
+      // (sin fuentes ni nombres). Mientras faltan los catálogos propios no pudo prepararse ninguna propuesta: no hay nada
+      // pendiente y se contesta 200 «sin preparar», no 422 en cada pantalla que muestra la campanita.
+      else if (q.resource === 'pending' && Object.keys(q).join('|') === 'resource') { operation = 'bootstrap'; input = {}; pending = true; }
       else if (q.resource === 'detail' && Object.keys(q).sort().join('|') === 'id|resource') { operation = 'detail'; input = { id: q.id }; }
       else if (q.resource === 'attempt' && Object.keys(q).sort().join('|') === 'key|resource') { operation = 'attempt'; input = { key: q.key }; }
       else accountingFail('QUERY_INVALID', 400, 'Consulta inválida.');
@@ -52,12 +57,16 @@ export function createOwnAccountingHandler(deps = {}) {
       // Una lectura que choca con un candado de escritura (409 ACCOUNTING_BUSY) se recupera como en los demás circuitos del
       // período: una espera, una reautorización completa y, si la cuenta y el ámbito son los mismos, una sola lectura más.
       const sql = await getSql(env), read = () => accountingOperation(sql, access.principal, session, operation, input), scope = method === 'GET' ? ownPeriodReadScopeKey(access.principal, session) : null;
-      const data = method === 'GET' ? await recoverOwnPeriodRead({ method, operation, busyCode: 'ACCOUNTING_BUSY', read, reauthorize: async () => {
+      let data; try { data = method === 'GET' ? await recoverOwnPeriodRead({ method, operation, busyCode: 'ACCOUNTING_BUSY', read, reauthorize: async () => {
         const next = await authorize(req, res, accessOptions); if (!next) return false; assertAccess(next); const nextSession = sessionFor(next, env);
         if (ownPeriodReadScopeKey(next.principal, nextSession) !== scope) accountingFail('SCOPE_CHANGED', 409, 'Cambió la cuenta, la sesión o el ámbito municipal. Volvé a abrir la consulta.');
         access = next; session = nextSession; return true;
-      } }) : await read();
+      } }) : await read(); } catch (e) {
+        if (!pending || accountingError(e).code !== 'ACCOUNTING_SOURCE_REQUIRED') throw e;
+        return res.status(200).json({ ok: true, data: { version: ACCOUNTING_PENDING_VERSION, ready: false, proposals: [] } });
+      }
       if (data === null) return;
+      if (pending) return res.status(200).json({ ok: true, data: { version: ACCOUNTING_PENDING_VERSION, ready: true, proposals: data.proposals } });
       if (data.replayed) res.setHeader('Idempotency-Replayed', 'true');
       return res.status(method === 'POST' && !data.replayed ? 201 : 200).json({ ok: true, data });
     } catch (e) {

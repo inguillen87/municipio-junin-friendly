@@ -110,7 +110,8 @@ export const APPROVAL_SOURCES = Object.freeze([
   { key: 'bank-accounts', area: 'Liquidaciones', title: 'Cuentas bancarias', href: '/nomina#cuentas', caps: ['workforce.employee.read', 'payroll.parameter.read'],
     url: () => '/api/internal-own-bank-accounts?resource=bootstrap', pick: p => proposals(p?.data?.proposals, x => text(x.reason) + (Number.isInteger(x.accountCount) ? ' · ' + x.accountCount + ' cuentas' : '')) },
   { key: 'accounting', area: 'Liquidaciones', title: 'Asociaciones contables', href: '/nomina#contabilidad', caps: ['workforce.employee.read', 'payroll.parameter.read'],
-    url: () => '/api/internal-own-payroll-accounting?resource=bootstrap', pick: p => proposals(p?.data?.proposals) },
+    // Lectura liviana: sólo propuestas. Sin catálogos propios aprobados contesta «sin preparar» (ready=false) y nada espera.
+    url: () => '/api/internal-own-payroll-accounting?resource=pending', pick: p => proposals(p?.data?.proposals) },
   { key: 'own-novelties', area: 'Novedades', title: 'Lotes de novedades', href: '/novedades#ownNativeBulkNovelties', caps: ['workforce.employee.read', 'payroll.novelty.read', 'payroll.novelty.nominal.read'],
     url: () => '/api/internal-own-payroll-novelties?resource=bootstrap',
     pick: p => { const rows = list(p?.data?.batches).filter(b => b?.status === 'submitted'); const can = p?.data?.permissions?.canApprove === true;
