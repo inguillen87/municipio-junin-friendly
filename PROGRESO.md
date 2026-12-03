@@ -35,6 +35,7 @@ Pedido extra (coordinador): Novedades — «Tenés N cosas para aprobar», tarje
 - [x] «Qué hacés acá» + siguiente paso como botón en cada paso
 - [x] verify-approvals-drawer-browser (5); verify-pending-bell-mount ajustado a 10 lecturas (dos circuitos nuevos): 13
 
-## Pendiente
-- [ ] corrida de pruebas relacionadas (/tmp/wpr) y verificadores de navegador de pantallas tocadas tras build
-- [ ] barrido de privacidad y commit
+## Estado
+- Commits: 01302ac (barras + Novedades), 6b38ab0 (Para aprobar, menú por pasos, fechas es-AR, Confirmar con totales), bf4ed4a (etiqueta del campo de fecha)
+- Pendiente: diferencia contra GRH en Confirmar (no hay comparativo guardado); nombre de quien calculó (la API no lo expone)
+- Verificadores que fallan igual en la base 27fbaf5 (no son de este trabajo): fixed-bulk, legajo-workdays, own-payroll-receipt-month, own-bank-output-period, own-payroll-novelties (pide PG 17/18), pending-bell, work-area-menu, native-salary (se pasa de tiempo)
