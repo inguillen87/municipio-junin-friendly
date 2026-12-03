@@ -38,6 +38,7 @@ import {mountMonthPrepare,mountMonthStatus} from './month-prepare.js';
 import {mountBatchCalc} from './payroll-batch-calc.js';
 import {mountOwnManualDeliveries} from './own-manual-deliveries-panel.js';
 import {mountOwnOfficeDocs} from './own-office-docs-panel.js';
+import {mountParitariaSimulator} from './paritaria-sim-panel.js';
 // Sidebar menu (liquidaciones-menu.js adopts the workspace navigation): one accordion per process, a null label is a
 // standalone task, and the order inside each section is the visual order. Anular período precedes Confirmar y anular;
 // confirmation and annulment rules are untouched. Every task id below must be a workspace group.
@@ -51,6 +52,8 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  const deliveries=document.createElement('div');mountOwnManualDeliveries(deliveries);report.append(deliveries);
  // «Documentos del expediente» (planilla por repartición, informe, resumen y listado por concepto): debajo, con ancla #documentos-expediente. No lee nada hasta que alguien busca un mes.
  const officeDocs=document.createElement('div');mountOwnOfficeDocs(officeDocs);report.append(officeDocs);
+ // «Simulador de paritaria»: al pie de Reportes, con ancla #simulador-paritaria. Sólo lee al pedirlo y no guarda nada.
+ const paritaria=document.createElement('div');mountParitariaSimulator(paritaria);report.append(paritaria);
  const comparison=document.createElement('div'),ownComparison=document.createElement('div'),grhComparison=document.createElement('div'),sourceComparison=document.createElement('div');mountOwnPayrollComparison(ownComparison);mountOwnGrhComparisonPanel(grhComparison);mountPayrollComparison(sourceComparison);comparison.append(ownComparison,toolDetails(grhComparison,'Comparar MuniControl contra GRH por legajo'),toolDetails(sourceComparison,'Comparar liquidaciones incorporadas desde respaldos'));
  let workspace,calculationPanel,decisionsPanel,fiscalFactsPanel,f931Panel;
  const calculation=document.createElement('div');
