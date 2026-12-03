@@ -1387,7 +1387,7 @@ function operationalSummaryResult(payload = {}) {
     definitions: { active: 'proxy_source_without_exit_date', peopleMetricAvailable: false },
   };
   return {
-    answer: `El resumen operativo de GRH registra ${formatNumber(workforce.historicalRecords)} legajos por empresa, ${formatNumber(workforce.activeRecords)} activos según el proxy de fecha de egreso vacía y ${formatNumber(workforce.inactiveRecords)} inactivos. También contiene ${formatNumber(data.absenceEvents)} eventos en el registro de ausencias y ${formatNumber(data.leaveRecords)} registros de la fuente histórica legado de licencias. Estos conteos son registros laborales, no personas únicas; los tres bloques no comparten necesariamente una misma fecha de corte.`,
+    answer: `Los datos incorporados del sistema anterior (GRH) registran ${formatNumber(workforce.historicalRecords)} legajos por empresa, ${formatNumber(workforce.activeRecords)} activos según el proxy de fecha de egreso vacía y ${formatNumber(workforce.inactiveRecords)} inactivos. También contienen ${formatNumber(data.absenceEvents)} eventos en el registro de ausencias y ${formatNumber(data.leaveRecords)} registros de la fuente histórica legado de licencias. Estos conteos son registros laborales, no personas únicas; los tres bloques no comparten necesariamente una misma fecha de corte.`,
     data,
     targetPath: '/internal-dashboard#inicio',
     relatedSections: relatedSections(['personas', 'estructura', 'ausentismo', 'calidad']),
@@ -1457,7 +1457,7 @@ function structureAnalysisResult(payload = {}, filters = {}) {
   const selectedFilter = filters.sector || filters.organization || filters.role;
   const selectedMatches = filters.sector ? sectors : filters.organization ? organizations : filters.role ? roles : null;
   return {
-    answer: `La estructura GRH cubre globalmente ${formatNumber(coverage.historicalRecords)} legajos por empresa: ${formatNumber(coverage.withOrganization)} con organización literal, ${formatNumber(coverage.withSector)} con sector y ${formatNumber(coverage.withRole)} con cargo.${selectedFilter ? ` El filtro “${selectedFilter}” coincide con ${formatNumber(selectedMatches?.totalMatches)} filas agregadas y se muestran ${formatNumber(selectedMatches?.shown)}.` : ''} ${hierarchyAvailable ? 'La fuente publica vínculos jerárquicos y se muestran sin completar relaciones faltantes.' : 'La fuente no publica vínculos jerárquicos suficientes; no se infiere un organigrama.'}`,
+    answer: `La estructura incorporada del sistema anterior (GRH) cubre globalmente ${formatNumber(coverage.historicalRecords)} legajos por empresa: ${formatNumber(coverage.withOrganization)} con organización literal, ${formatNumber(coverage.withSector)} con sector y ${formatNumber(coverage.withRole)} con cargo.${selectedFilter ? ` El filtro “${selectedFilter}” coincide con ${formatNumber(selectedMatches?.totalMatches)} filas agregadas y se muestran ${formatNumber(selectedMatches?.shown)}.` : ''} ${hierarchyAvailable ? 'La fuente publica vínculos jerárquicos y se muestran sin completar relaciones faltantes.' : 'La fuente no publica vínculos jerárquicos suficientes; no se infiere un organigrama.'}`,
     data,
     targetPath: '/estructura',
     relatedSections: relatedSections(['estructura', 'personas', 'calidad']),
@@ -1640,8 +1640,8 @@ function workforceResult(integration, scope) {
   const cutoffLabel = formatDateOnlyEsAr(asOf);
   const cutoffNote = cutoffLabel ? ` Corte GRH: ${cutoffLabel}.` : '';
   const answer = (administrative === null || liquidable === null || gap === null
-    ? `GRH contiene ${formatNumber(scope.totalContracts)} legajos históricos y ${formatNumber(scope.totalPeople)} personas canónicas. El control administrativo/liquidable todavía no está listo para publicarse.`
-    : `GRH contiene ${formatNumber(scope.totalContracts)} legajos históricos y ${formatNumber(scope.totalPeople)} personas canónicas. Hay ${formatNumber(administrative)} activos administrativos, ${formatNumber(liquidable)} incluidos en la corrida operativa y una brecha de ${formatNumber(gap)} legajos${reconciled ? ' completamente explicada por estados de control' : ' pendiente de revisión'}.`) + cutoffNote;
+    ? `Del sistema anterior (GRH) se incorporaron ${formatNumber(scope.totalContracts)} legajos históricos y ${formatNumber(scope.totalPeople)} personas canónicas. El control administrativo/liquidable todavía no está listo para publicarse.`
+    : `Del sistema anterior (GRH) se incorporaron ${formatNumber(scope.totalContracts)} legajos históricos y ${formatNumber(scope.totalPeople)} personas canónicas. Hay ${formatNumber(administrative)} activos administrativos, ${formatNumber(liquidable)} incluidos en la corrida operativa y una brecha de ${formatNumber(gap)} legajos${reconciled ? ' completamente explicada por estados de control' : ' pendiente de revisión'}.`) + cutoffNote;
   return {
     answer,
     data: {
@@ -1969,7 +1969,7 @@ function absenceAnalysisResult(result) {
     : '';
 
   return {
-    answer: `Entre ${range.effective.from || 'el inicio disponible'} y ${range.effective.to || 'el corte disponible'}, GRH registra ${formatNumber(summary.events)} eventos administrativos de ausencia sobre ${formatNumber(summary.affectedContracts)} contratos laborales vinculados y ${formatNumber(summary.sourceDeclaredDays)} días declarados en origen.${leadingReasonText}${comparisonText} Estos datos no constituyen una tasa de ausentismo, presentismo, productividad ni jornadas perdidas.`,
+    answer: `Entre ${range.effective.from || 'el inicio disponible'} y ${range.effective.to || 'el corte disponible'}, el sistema anterior (GRH) registra ${formatNumber(summary.events)} eventos administrativos de ausencia sobre ${formatNumber(summary.affectedContracts)} contratos laborales vinculados y ${formatNumber(summary.sourceDeclaredDays)} días declarados en origen.${leadingReasonText}${comparisonText} Estos datos no constituyen una tasa de ausentismo, presentismo, productividad ni jornadas perdidas.`,
     data: {
       summary,
       range,
@@ -2320,8 +2320,8 @@ function employeeSearchResult(result, scope, options = {}) {
   const year = Number.isInteger(options.year) ? options.year : null;
   const focusLabel = focus === 'licenses' ? 'licencias' : focus === 'absences' ? 'ausencias' : 'la ficha';
   const noResults = focus
-    ? 'No encontré una coincidencia suficiente en el directorio GRH. No reemplacé tu consulta nominal por estadísticas generales: probá con apellido, legajo o una parte adicional del nombre.'
-    : 'No encontré legajos con esos criterios en el directorio canónico GRH.';
+    ? 'No encontré una coincidencia suficiente en el directorio histórico del sistema anterior (GRH). No reemplacé tu consulta nominal por estadísticas generales: probá con apellido, legajo o una parte adicional del nombre.'
+    : 'No encontré legajos con esos criterios en el directorio histórico del sistema anterior (GRH).';
   return {
     status: result.status,
     answer: total
@@ -2357,9 +2357,9 @@ function employeeDetailResult(result, scope, options = {}) {
   const yearLabel = year ? ` durante ${year}` : '';
   let answer = `Ficha interna de ${row.nombre || `legajo ${row.legajo}`}: estado administrativo ${row.administrativeStatus || 'sin clasificar'}, estado de nómina ${row.payrollStatus || 'sin clasificar'} y control ${row.controlState || 'sin clasificar'}.`;
   if (focus === 'licenses') {
-    answer = `GRH registra ${formatNumber(leaveTotal)} licencias históricas${yearLabel} y ${formatNumber(absenceTotal)} eventos administrativos de ausencia para ${row.nombre || `el legajo ${row.legajo}`}. La consulta recuperó ${formatNumber(leaveRowsReturned)} de ${formatNumber(leaveTotal)} filas de licencia y la pantalla resume hasta 4. La tabla de licencias es un archivo legado finalizado en 2009 y no acredita una licencia vigente; revisá las fechas y el legajo antes de usar el dato.`;
+    answer = `El sistema anterior (GRH) registra ${formatNumber(leaveTotal)} licencias históricas${yearLabel} y ${formatNumber(absenceTotal)} eventos administrativos de ausencia para ${row.nombre || `el legajo ${row.legajo}`}. La consulta recuperó ${formatNumber(leaveRowsReturned)} de ${formatNumber(leaveTotal)} filas de licencia y la pantalla resume hasta 4. La tabla de licencias es un archivo legado finalizado en 2009 y no acredita una licencia vigente; revisá las fechas y el legajo antes de usar el dato.`;
   } else if (focus === 'absences') {
-    answer = `GRH registra ${formatNumber(absenceTotal)} eventos administrativos de ausencia${yearLabel} y ${formatNumber(leaveTotal)} licencias históricas para ${row.nombre || `el legajo ${row.legajo}`}. La consulta recuperó ${formatNumber(absenceRowsReturned)} de ${formatNumber(absenceTotal)} eventos y la pantalla resume hasta 4. Son registros administrativos: no equivalen por sí solos a tasa de ausentismo, jornadas perdidas ni licencia vigente.`;
+    answer = `El sistema anterior (GRH) registra ${formatNumber(absenceTotal)} eventos administrativos de ausencia${yearLabel} y ${formatNumber(leaveTotal)} licencias históricas para ${row.nombre || `el legajo ${row.legajo}`}. La consulta recuperó ${formatNumber(absenceRowsReturned)} de ${formatNumber(absenceTotal)} eventos y la pantalla resume hasta 4. Son registros administrativos: no equivalen por sí solos a tasa de ausentismo, jornadas perdidas ni licencia vigente.`;
   }
   return {
     status: 200,
@@ -3258,11 +3258,11 @@ function providerStatus(provider, status, extra = {}) {
 
 function aggregateInsightTopic(intent) {
   return {
-    operational_summary: 'Explicá el resumen operativo agregado de GRH. Los conteos son legajos por empresa, no personas únicas; activo es el proxy de egreso vacío. Los bloques no comparten un corte y ausencias es un total de registro no validado por rango; licencias es una fuente histórica legado.',
-    structure_analysis: 'Explicá la cobertura estructural agregada de GRH. Organización, sector y cargo son asignaciones literales; no infieras jerarquías ni organigramas.',
+    operational_summary: 'Explicá el resumen operativo agregado de los datos históricos del sistema anterior (GRH). Los conteos son legajos por empresa, no personas únicas; activo es el proxy de egreso vacío. Los bloques no comparten un corte y ausencias es un total de registro no validado por rango; licencias es una fuente histórica legado.',
+    structure_analysis: 'Explicá la cobertura estructural agregada de los datos históricos del sistema anterior (GRH). Organización, sector y cargo son asignaciones literales; no infieras jerarquías ni organigramas.',
     workforce_summary: 'Explicá el control agregado de dotación y su brecha operativa.',
     payroll_control: 'Explicá el estado agregado de nómina, distinguiendo cerrado publicable de abierto no publicable.',
-    integration_quality: 'Explicá la calidad de integración: GRH manda en lo laboral y PERSONAS sólo enriquece identidad y territorio.',
+    integration_quality: 'Explicá la calidad de integración: la situación laboral surge de los legajos y PERSONAS sólo enriquece identidad y territorio. GRH es el sistema anterior: sus datos son históricos, incorporados hasta su fecha de corte; no lo presentes como autoridad.',
     quality_analysis: 'Explicá los hallazgos agregados de calidad por severidad, dominio, crosswalk y estado de seguimiento. No inventes un score ni una fecha de corte. Controles PERSONAS no materializados significa no evaluado, no calidad perfecta.',
     absence_analysis: 'Explicá los eventos administrativos de ausencia, su comparación homogénea y sus límites metodológicos. No los conviertas en tasa, presentismo, productividad ni jornadas perdidas.',
     management_comparison: 'Explicá la comparación agregada entre gestiones sobre exactamente la misma cantidad de días. Diferenciá altas, bajas, balance y eventos administrativos por 100 contrato-mes con liquidación cerrada. Nunca llames tasa a esa medida, no infieras causas y no extrapoles el período parcial.',
