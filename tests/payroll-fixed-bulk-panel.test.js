@@ -47,7 +47,7 @@ class Element{
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function settle(h){for(let i=0;i<100;i++){await tick();if(h.host.attributes['aria-busy']==='false')return;}throw Error('La operación sintética no terminó.');}
-async function setup({records=[],role='preparer'}={}){
+async function setup({records=[],role='preparer',href='https://example.invalid',beforeAccess=null}={}){
  const fixture=fixedFixture();fixture.state.records=records;fixture.state.role=role;
  const document={hidden:false,events:{},createElement:tag=>new Element(tag),addEventListener(type,fn){this.events[type]=fn;},removeEventListener(){}};
  const shell=new Element('details');shell.open=true;const host=new Element();host.dataset.fixedHost='';shell.append(host);
@@ -63,9 +63,9 @@ async function setup({records=[],role='preparer'}={}){
   if(entry.resource==='nativeroster'&&h.nativerosterHook){const override=await h.nativerosterHook(entry,options);if(override)return override;}
   throw Error('Consulta sintética inesperada: '+entry.resource);
  };
- const context=vm.createContext({...model,...bulk,...groups,...concepts,...centers,...junin,...spreadsheet,...roster,countWords,Set,document,window:{addEventListener(){},removeEventListener(){},dispatchEvent(){}},location:{href:'https://example.invalid'},URL,URLSearchParams,AbortController,AbortSignal,DOMException,Event:class Event{constructor(t){this.type=t;}},crypto:webcrypto,structuredClone,fetch,console});
+ const context=vm.createContext({...model,...bulk,...groups,...concepts,...centers,...junin,...spreadsheet,...roster,countWords,Set,document,window:{addEventListener(){},removeEventListener(){},dispatchEvent(){}},location:{href},URL,URLSearchParams,AbortController,AbortSignal,DOMException,Event:class Event{constructor(t){this.type=t;}},crypto:webcrypto,structuredClone,fetch,console});
  const source=fs.readFileSync('assets/payroll-fixed-novelties.js','utf8').replace(/^import[\s\S]*?;\r?\n/gm,'').replace('export function mountFixedNovelties','function mountFixedNovelties');
- vm.runInContext(source,context);h.panel=context.mountFixedNovelties(shell);h.panel.setAccess({capabilities:fixture.cap(),principalKey:'synthetic'});await settle(h);
+ vm.runInContext(source,context);h.panel=context.mountFixedNovelties(shell);beforeAccess?.(h);h.panel.setAccess({capabilities:fixture.cap(),principalKey:'synthetic'});await settle(h);
  h.q=name=>host.querySelector('[data-fn-'+name+']');h.field=name=>host.querySelector('[data-fn-field="'+name+'"]');h.response=response;
  h.open=()=>h.q('bulk-new').emit('click');
  h.fill=(sheet)=>{h.field('sheet').value=sheet;h.field('legalInstrument').value='Acto sintético común';h.field('reason').value='Carga sintética de prueba';h.field('sheet').emit('input');};
@@ -249,4 +249,13 @@ test('alta individual resuelve padrón nativo/adoptado, selector multi-contrato,
  inlineInputs[2].value='1'; // unidades=1
  await h.q('bulk-apply-row').emit('click');await settle(h);
  assert.equal(h.q('save').textContent,'Guardar 2 propuestas para revisión');
+});
+test('el enlace ?fixedContractId= no se pierde si la pantalla de novedades sigue ocupada al llegar el permiso',async()=>{
+ const native=fixedNativeSubject();
+ const h=await setup({href:'https://example.invalid/novedades-nomina.html?fixedContractId='+native.contractId+'#fixedNovelties',beforeAccess:h=>{h.employeeHook=entry=>entry.contractId===native.contractId?h.response({version:'payroll-fixed-employee.v1',subject:native}):null;h.panel.setExternalBusy(true);}});
+ assert.equal(h.requests.length,0);assert.match(h.q('status').textContent,/Consultá el registro para continuar/);
+ h.panel.setExternalBusy(false);await settle(h);
+ assert.deepEqual(h.requests.filter(r=>r.resource==='employee').map(r=>[r.contractId,r.legajo]),[[native.contractId,null]]);
+ assert.match(h.q('subject').textContent,/Registro propio de MuniControl/);assert.equal(h.field('legajo').readOnly,true);assert.equal(h.posts().length,0);
+ h.panel.setExternalBusy(true);h.panel.setExternalBusy(false);await settle(h);assert.equal(h.requests.filter(r=>r.resource==='employee').length,1);
 });

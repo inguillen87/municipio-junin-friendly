@@ -1089,8 +1089,8 @@ export function mountFixedNovelties(shell,onLock=()=>{}){
   }
   // Opened before the access is known (the tab or a #fixedNovelties link can open it first): nothing may be read yet;
   // setAccess consults when the permission arrives, so the section never stays open and empty.
-  let openedWithoutAccess=false;
-  shell.addEventListener('toggle',()=>{if(shell.open){mount();if(!hasRead(access))openedWithoutAccess=true;else if(!data&&!editor&&!busy)refresh();else if(editor?.kind==='bulkPropose'&&!busy)refresh();}else if(editor?.kind==='bulkPropose'){deny();}else if(groupIds.size||reviewGroupIds.size||isGroupKind(editor?.kind)||isGroupKind(attempt?.command)){deny();}else if(busy&&!attempt){seq++;controller?.abort();busy=false;controls();}});
+  let openedWithoutAccess=false,consultWhenFree=false;
+  shell.addEventListener('toggle',()=>{if(shell.open){mount();if(!hasRead(access))openedWithoutAccess=true;else if(!data&&!editor&&!busy)consultOnOpen();else if(editor?.kind==='bulkPropose'&&!busy)refresh();}else if(editor?.kind==='bulkPropose'){deny();}else if(groupIds.size||reviewGroupIds.size||isGroupKind(editor?.kind)||isGroupKind(attempt?.command)){deny();}else if(busy&&!attempt){seq++;controller?.abort();busy=false;controls();}});
   const groupVisibility=()=>{if(!document.hidden&&editor?.kind==='bulkPropose'){restoreAfterAccess();return;}if(document.hidden&&(editor?.kind==='bulkPropose'||groupIds.size||reviewGroupIds.size||isGroupKind(editor?.kind)||isGroupKind(attempt?.command)))deny();};
   document.addEventListener('visibilitychange',groupVisibility);
   function acceptDirectoryGate(detail){const current=new Set(detail?.tenantCapabilities||[]);directoryAllowed=current.has('workforce.employee.read');if(!directoryAllowed)picker?.close();groupGateAllowed=current.has('payroll.fixed.prepare');reviewGroupGateAllowed=current.has('payroll.fixed.approve');
@@ -1106,14 +1106,18 @@ export function mountFixedNovelties(shell,onLock=()=>{}){
   window.addEventListener('pagehide',()=>{stopped=true;clearAll();document.removeEventListener('visibilitychange',groupVisibility);document.removeEventListener('municontrol:capabilities-ready',capabilityChange);window.removeEventListener('beforeunload',warnPending);});
   // Volvió el acceso después de haber retirado lo consultado: se recupera el registro (y se revisa el borrador o el
   // envío pendiente, como hace «Actualizar registro»). Si la pantalla todavía está ocupada, se hace apenas se libera.
-  function restoreAfterAccess(){if(restoreOnAccess&&mounted&&shell.open&&!data&&!busy&&!externalBusy&&hasRead(access)&&available())refresh();}
+  function restoreAfterAccess(){if((restoreOnAccess||consultWhenFree)&&mounted&&shell.open&&!data&&!busy&&!externalBusy&&hasRead(access)&&available()){consultWhenFree=false;refresh();}}
+  // Al abrirse (pestaña, enlace #fixedNovelties o ?fixedContractId=) la primera consulta no se pierde si la pantalla de
+  // novedades todavía está ocupada (por ejemplo, terminando su propia consulta inicial): queda anotada y se hace apenas
+  // se libera. Antes se descartaba en silencio y el panel quedaba en «Consultá el registro para continuar».
+  function consultOnOpen(){if(externalBusy){consultWhenFree=true;return;}refresh();}
   return {setExternalBusy(value){externalBusy=Boolean(value);controls();restoreAfterAccess();},deny,setAccess({capabilities,principalKey}){
     if(outerKey&&principalKey!==outerKey){if(attempt)deny();else clearAll();}outerKey=principalKey;access=new Set(capabilities);
     if(!hasRead(access)){deny();shell.hidden=!editor;return;}shell.hidden=false;if(mounted)controls();
     if(requestedContract&&!shell.open)shell.open=true;
     // Already opened before this module listened (a #fixedNovelties link, or its tab: the toggle event is gone), or opened
     // before the access was known (the toggle could not read): mount if needed and consult now.
-    else if(shell.open&&(!mounted||openedWithoutAccess)){openedWithoutAccess=false;mount();if(!data&&!editor&&!busy)refresh();}
+    else if(shell.open&&(!mounted||openedWithoutAccess)){openedWithoutAccess=false;mount();if(!data&&!editor&&!busy)consultOnOpen();}
     else restoreAfterAccess();
   }};
 }

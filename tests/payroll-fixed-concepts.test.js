@@ -77,7 +77,7 @@ test('si la pantalla retiró lo consultado, el registro vuelve solo cuando vuelv
   // Se anota sólo si había algo a la vista, y se retira igual que antes.
   assert.match(panel,/function deny\(\)\{if\(mounted&&shell\.open&&\(data\|\|editor\)\)restoreOnAccess=true;seq\+\+;controller\?\.abort\(\);picker\?\.close\(\);busy=false;clearConsulted\(\);/);
   // Se recupera con la misma consulta que «Actualizar registro», nunca con la pestaña oculta ni mientras hay otra operación.
-  assert.match(panel,/function restoreAfterAccess\(\)\{if\(restoreOnAccess&&mounted&&shell\.open&&!data&&!busy&&!externalBusy&&hasRead\(access\)&&available\(\)\)refresh\(\);\}/);
+  assert.match(panel,/function restoreAfterAccess\(\)\{if\(\(restoreOnAccess\|\|consultWhenFree\)&&mounted&&shell\.open&&!data&&!busy&&!externalBusy&&hasRead\(access\)&&available\(\)\)\{consultWhenFree=false;refresh\(\);\}\}/);
   assert.match(panel,/setExternalBusy\(value\)\{externalBusy=Boolean\(value\);controls\(\);restoreAfterAccess\(\);\}/);
   assert.match(panel,/const \$=s=>host\.querySelector\(s\),available=\(\)=>!stopped&&shell\.isConnected&&shell\.open&&!document\.hidden;/);
 });
