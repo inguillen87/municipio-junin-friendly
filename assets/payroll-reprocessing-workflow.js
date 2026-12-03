@@ -333,13 +333,13 @@ export function createPayrollReprocessingWorkflow(root, options = {}) {
         PAYROLL_REPROCESSING_DUPLICATE_CASE: 'Ya existe un expediente activo para esa corrida y acción.',
         PAYROLL_REPROCESSING_VERSION_CONFLICT: 'Otra persona actualizó el expediente. Actualizá antes de decidir.',
         PAYROLL_REPROCESSING_MAKER_CHECKER_REQUIRED: 'Quien preparó el expediente no puede decidirlo.',
-        PAYROLL_REPROCESSING_RUN_NOT_ELIGIBLE: 'La corrida no está cerrada o no pertenece al origen GRH certificado.',
+        PAYROLL_REPROCESSING_RUN_NOT_ELIGIBLE: 'Esa liquidación no está cerrada o no corresponde a las liquidaciones incorporadas del sistema anterior (GRH) de este municipio. Elegí otra o avisá al administrador de MuniControl.',
         PAYROLL_REPROCESSING_PREPARER_REQUIRED: 'Sólo quien preparó el expediente puede enviarlo o cancelarlo.',
         PAYROLL_REPROCESSING_CAPABILITY_REQUIRED: 'Tu sesión no tiene permiso para esta operación.',
         PAYROLL_REPROCESSING_EMPLOYMENT_REQUIRED: 'La decisión exige un vínculo laboral vigente.',
         PAYROLL_REPROCESSING_NOT_FOUND: 'El expediente ya no está disponible en este contexto.',
         PAYROLL_REPROCESSING_RELEASE_NOT_CERTIFIED: 'La versión desplegada debe certificarse antes de operar.',
-        PAYROLL_REPROCESSING_BINDING_REQUIRED: 'No hay un vínculo GRH certificado disponible.',
+        PAYROLL_REPROCESSING_BINDING_REQUIRED: 'MuniControl no pudo verificar la configuración de datos del municipio. Probá de nuevo en unos minutos; si sigue igual, avisá al administrador de MuniControl.',
       };
       throw new Error(messages[code] || payload?.error || 'No se pudo completar la operación.');
     }
