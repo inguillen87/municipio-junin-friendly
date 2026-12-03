@@ -4,6 +4,7 @@
 // La imagen se convierte en la computadora a JPEG sobre fondo blanco (sin metadatos) antes de enviarse.
 import {OWN_RECEIPT_SIGNATURE_ENDPOINT as endpoint,OWN_RECEIPT_SIGNATURE_ANY,OWN_RECEIPT_SIGNATURE_CAPS,OWN_RECEIPT_SIGNATURE_KINDS,ownSignatureBootstrap,ownSignatureDetail,ownSignatureProposal,ownSignatureDecision,ownSignatureRevocation,ownSignatureReceipt,ownSignatureAttempt,ownFromBase64} from './own-receipt-signature-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const statuses={pending:'Pendiente de revisión',approved:'Aprobada',rejected:'Rechazada'};
 const when=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('es-AR');};
@@ -70,6 +71,6 @@ export function mountOwnReceiptSignature(container){
  $('send').addEventListener('click',()=>perform(async()=>{if(!attempt){if(!prepared||!$('confirm').checked)throw Error('Confirmá la revisión.');access=await session();attempt=ownSignatureAttempt(crypto.randomUUID(),prepared,access.key);}
   try{done(await send());}catch(e){if(!e.status||e.status>=500)$('recover').hidden=false;throw e;}await load();}));
  $('recover').addEventListener('click',()=>perform(async()=>{if(!attempt)return;try{done(await ownSignatureReceipt(await request(endpoint+'?resource=attempt&key='+encodeURIComponent(attempt.key)),attempt));await load();}catch(e){if(e.status===404){status('No se registró ese intento. Podés reintentar el mismo envío.');return;}throw e;}}));
- document.addEventListener('visibilitychange',()=>{if(document.hidden){clearReview();prepared=null;$('confirmation').hidden=true;}});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn()){clearReview();prepared=null;$('confirmation').hidden=true;}});
  return {reload:()=>perform(load)};
 }
