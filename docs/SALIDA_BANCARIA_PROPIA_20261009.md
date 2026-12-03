@@ -33,3 +33,16 @@ La pantalla **Salida bancaria** arma ahora, desde la misma emisión aprobada y l
 Las constantes observadas cuyo significado no está confirmado son valores nombrados (`BNA_GT_LAYOUTS`, `CREDICOOP_OFFICE`, `HTC_OFFICE`, `SANTANDER_TEMPLATE`) y la hoja «Control y procedencia» del Excel de Banco Nación dice cuáles son. Transferencias varias dejó de salir rotulado «revisión»: lleva la leyenda «Mismo diseño que usa hoy la oficina; la primera vez comparalo con el del mes anterior». Nada de esto acredita aceptación bancaria.
 
 Verificación en navegador con datos inventados: `node scripts/verify-own-bank-office-outputs-ui.mjs --assets=source --output=verification/<carpeta-nueva>`.
+
+### Comparación con las entregas de agosto de 2026
+
+Se cargaron en memoria los datos de las entregas reales (mensual y bono) dentro de una emisión propia de ensayo y se corrieron los armadores del panel, sin copiar ningún dato al repositorio:
+
+- **Banco Nación (diseño de la oficina)**: los tres GT_PAGOS salen byte a byte iguales (cabecera, 760 pagos y totales).
+- **Transferencias varias**: los dos archivos salen byte a byte iguales. Incluyen algunas cuentas de Credicoop que la oficina paga por transferencia: en MuniControl esas cuentas necesitan el canal «Transferencias varias» declarado y aprobado; sin él van al archivo de Credicoop.
+- **Credicoop 30 y 66**: los mismos renglones, byte a byte. El orden coincide en el archivo de J55 y difiere en los otros dos: GRH no ordena esa consulta y MuniControl ordena por legajo.
+- **Tribunal de Cuentas**: 203 de 213 renglones iguales; los otros 10 difieren sólo en ceros a la izquierda del número de cuenta Credicoop, que GRH guarda a veces con ceros y a veces sin ellos. El orden tampoco está definido en GRH.
+- **Santander**: mismas filas, valores y tipos de celda. Dos nombres de GRH empiezan con un espacio que MuniControl no admite, y una fila de la planilla del bono no está en orden alfabético.
+- **Planilla de control general**: cantidad y total de cada archivo iguales a los de las entregas.
+
+Con el mes emitido en partes («Mes entero»), las mismas salidas se arman con todas las emisiones vigentes del período; la prueba `tests/own-bank-output-office-period.test.js` (en la rama que une las dos funciones) verifica que dan los mismos bytes que una emisión única.
