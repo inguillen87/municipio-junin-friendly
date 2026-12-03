@@ -406,7 +406,7 @@
   <section class="auth-gate" id="authGate" aria-live="polite">
     <div class="gate-card">
       <strong>Verificando acceso interno</strong>
-      <p>Conectando con la fuente GRH municipal.</p>
+      <p>Cargando la estructura incorporada del sistema anterior (GRH).</p>
       <div class="loader" aria-hidden="true"></div>
     </div>
   </section>
@@ -470,7 +470,7 @@
           </div>
           <div class="method-summary">
             <strong>Para tener en cuenta</strong>
-            <span>Las áreas y los sectores se muestran como están cargados en GRH: no son un organigrama oficial ni certifican cargos o autoridades vigentes. La planta anual la revisa otra persona antes de quedar aprobada.</span>
+            <span>Las áreas y los sectores se muestran como estaban cargados en el sistema anterior (GRH) a su fecha de corte: no son un organigrama oficial ni certifican cargos o autoridades vigentes. La planta anual la revisa otra persona antes de quedar aprobada.</span>
           </div>
         </section>
 
@@ -501,7 +501,7 @@
 
         <section class="workspace" aria-labelledby="workspaceTitle">
           <header class="workspace-head">
-            <div><h2 id="workspaceTitle">Áreas y sectores</h2><p id="workspaceSubtitle">Cantidad de legajos de cada área o sector, según lo cargado en GRH.</p></div>
+            <div><h2 id="workspaceTitle">Áreas y sectores</h2><p id="workspaceSubtitle">Cantidad de legajos de cada área o sector, según los datos incorporados del sistema anterior (GRH).</p></div>
             <div class="tools">
               <div class="field"><label for="searchInput">Buscar</label><input id="searchInput" type="search" placeholder="Organización, sector o código" autocomplete="off"></div>
               <div class="field" id="statusField"><label for="statusFilter">Situación</label><select id="statusFilter"><option value="all">Todos los grupos</option><option value="active">Con legajos activos</option><option value="inactive">Con legajos inactivos</option></select></div>
@@ -729,8 +729,8 @@
         });
         byId('statusField').hidden = view === 'catalogs';
         byId('workspaceSubtitle').textContent = view === 'catalogs'
-          ? 'Listas de cargos, áreas y sectores tal como vienen de GRH, con sus códigos.'
-          : 'Cantidad de legajos de cada área o sector, según lo cargado en GRH.';
+          ? 'Listas de cargos, áreas y sectores tal como vinieron del sistema anterior (GRH), con sus códigos.'
+          : 'Cantidad de legajos de cada área o sector, según los datos incorporados del sistema anterior (GRH).';
         renderCurrentView();
       }
 

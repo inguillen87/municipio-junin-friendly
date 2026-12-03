@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light">
   <title>Control de ausentismo | MuniControl</title>
   <script src="assets/internal-capability-gate.js"></script>
-  <meta name="description" content="Control interno de eventos de ausencia informados por GRH, con período, fuente y limitaciones verificables.">
+  <meta name="description" content="Control interno de eventos de ausencia incorporados del sistema anterior (GRH), con período, fuente y limitaciones verificables.">
   <style>
     :root {
       --navy: #123247;
@@ -447,7 +447,7 @@
       <main id="mainContent" hidden>
         <header class="page-head">
           <div>
-            <p class="eyebrow">Tiempo y asistencia · licencias registradas en GRH</p>
+            <p class="eyebrow">Tiempo y asistencia · licencias registradas en el sistema anterior (GRH)</p>
             <h1>Ausentismo y licencias</h1>
             <p class="lead">Mirá cuántas licencias hubo, por qué motivo, en qué sector y quiénes las tomaron. Elegí el período y, si querés, filtrá por sector o motivo.</p>
           </div>
@@ -460,7 +460,7 @@
 
         <div class="notice" role="note">
           <span class="notice-mark" aria-hidden="true">GRH</span>
-          <div><strong>Días declarados no equivale a jornadas perdidas</strong><p>El valor se suma únicamente cuando GRH informa una cantidad. No calcula presentismo, productividad, duración efectiva ni tasa de ausentismo.</p></div>
+          <div><strong>Días declarados no equivale a jornadas perdidas</strong><p>El valor se suma únicamente cuando el registro histórico trae una cantidad. No calcula presentismo, productividad, duración efectiva ni tasa de ausentismo.</p></div>
         </div>
 
         <section class="section" aria-labelledby="filtersTitle">
@@ -549,7 +549,7 @@
           <div class="section-head"><div><span class="section-index">05 · Listados</span><h2 id="rankingsTitle">Todos los motivos y sectores</h2><p>Las mismas cantidades de los gráficos, en forma de lista. No miden desempeño individual ni sectorial.</p></div></div>
           <details class="ab-more" open><summary>Ver la lista de motivos y sectores</summary>
           <div class="ranking-grid">
-            <article class="panel"><h3>Motivos informados</h3><p class="panel-note">Se preservan las etiquetas recibidas desde GRH.</p><ol class="ranking" id="reasonRanking"></ol></article>
+            <article class="panel"><h3>Motivos informados</h3><p class="panel-note">Se preservan las etiquetas tal como vinieron del sistema anterior (GRH).</p><ol class="ranking" id="reasonRanking"></ol></article>
             <article class="panel"><h3>Sectores observados</h3><p class="panel-note">Se usa el sector actual del legajo al corte; no reconstruye la asignación histórica del evento.</p><ol class="ranking rank-sector" id="sectorRanking"></ol></article>
           </div>
           </details>
@@ -962,7 +962,7 @@
         if (state.applied.to) filterLabels.push('hasta ' + safeDate(state.applied.to));
         if (state.applied.sector) filterLabels.push('sector ' + state.applied.sector);
         if (state.applied.reason) { var chosen = analytics.facets.reasons.find(function(r){return r.value === state.applied.reason;}); filterLabels.push('motivo ' + (chosen ? chosen.label : state.applied.reason)); }
-        if (rangeWasClamped) filterLabels.push('rango ajustado a la disponibilidad de GRH');
+        if (rangeWasClamped) filterLabels.push('rango ajustado a las fechas disponibles en los datos históricos');
         setText('filterSummary', filterLabels.length ? filterLabels.join(' · ') : 'Sin filtros adicionales; se usa el período informado por la API.');
       }
 

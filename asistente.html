@@ -600,7 +600,7 @@
         <a href="modulos.html"><span class="nav-code" aria-hidden="true">MP</span><span>Mapa de producto</span></a>
       </nav>
 
-      <div class="side-note"><strong>Asistencia con evidencia</strong>GRH gobierna los datos laborales. PERSONAS sólo enriquece identidades cuando existe una vinculación validada.</div>
+      <div class="side-note"><strong>Asistencia con evidencia</strong>Cada respuesta indica de dónde sale el dato y su fecha. Los datos históricos vienen del sistema anterior (GRH); PERSONAS sólo enriquece identidades cuando existe una vinculación validada.</div>
     </aside>
 
     <div class="workspace">
@@ -645,7 +645,7 @@
             <button class="quick-button" type="button" data-prompt="Compará la gestión actual con la anterior usando exactamente el mismo tiempo transcurrido. Mostrá altas, bajas, balance y eventos por 100 contrato-mes cerrados."><span class="quick-code" aria-hidden="true">CG</span><span>Comparar gestiones</span></button>
             <button class="quick-button" type="button" data-prompt="¿Cuál es el presupuesto municipal aprobado para 2026? Separá gasto, recursos y financiamiento, y aclarame qué falta para medir ejecución."><span class="quick-code" aria-hidden="true">PR</span><span>Presupuesto 2026</span></button>
             <button class="quick-button" type="button" data-prompt="¿Cómo está la integración entre GRH y PERSONAS? Informá vinculados, ambiguos y no vinculados."><span class="quick-code" aria-hidden="true">IC</span><span>Integración de identidad</span></button>
-            <button class="quick-button" type="button" data-prompt="Mostrame un resumen operativo de GRH y aclarame el grano de cada conteo."><span class="quick-code" aria-hidden="true">RS</span><span>Resumen GRH</span></button>
+            <button class="quick-button" type="button" data-prompt="Mostrame un resumen operativo de GRH y aclarame el grano de cada conteo."><span class="quick-code" aria-hidden="true">RS</span><span>Resumen de datos históricos</span></button>
             <button class="quick-button" type="button" data-prompt="Analizá la estructura, organizaciones, sectores y cargos observados en GRH sin inferir un organigrama."><span class="quick-code" aria-hidden="true">ES</span><span>Estructura observada</span></button>
             <button class="quick-button" type="button" data-prompt="Analizá el ausentismo agregado del último período disponible, sus motivos principales y límites metodológicos."><span class="quick-code" aria-hidden="true">AU</span><span>Ausentismo agregado</span></button>
             <button class="quick-button" type="button" data-prompt="¿Cuál es el estado y la cobertura reportada de los relojes y marcaciones? Separá inventario, gateway y conectividad física."><span class="quick-code" aria-hidden="true">RM</span><span>Relojes y marcaciones</span></button>
@@ -738,15 +738,15 @@
                 </div>
                 <div class="filter-field" data-filter-for="structure">
                   <label for="contextOrganization">Organización literal</label>
-                  <input id="contextOrganization" name="organization" type="text" maxlength="160" autocomplete="off" placeholder="Nombre observado en GRH">
+                  <input id="contextOrganization" name="organization" type="text" maxlength="160" autocomplete="off" placeholder="Nombre de la organización">
                 </div>
                 <div class="filter-field" data-filter-for="structure">
                   <label for="contextRole">Cargo literal</label>
-                  <input id="contextRole" name="role" type="text" maxlength="160" autocomplete="off" placeholder="Cargo observado en GRH">
+                  <input id="contextRole" name="role" type="text" maxlength="160" autocomplete="off" placeholder="Nombre del cargo">
                 </div>
                 <div class="filter-field" data-filter-for="absence">
                   <label for="contextReason">Código de motivo</label>
-                  <input id="contextReason" name="reasonCode" type="text" maxlength="64" autocomplete="off" placeholder="Código GRH">
+                  <input id="contextReason" name="reasonCode" type="text" maxlength="64" autocomplete="off" placeholder="Código del motivo">
                 </div>
                 <div class="filter-field" data-filter-for="quality lineage">
                   <label for="contextSource">Fuente</label>
@@ -799,10 +799,10 @@
               <p class="filter-help">Los filtros viajan como contexto estructurado. La pregunta actual siempre queda visible para que puedas revisarla.</p>
             </details>
             <section class="context-card">
-              <h2>Fuentes y autoridad</h2>
+              <h2>De dónde salen los datos</h2>
               <p>La respuesta distingue el origen y la fecha de cada evidencia.</p>
               <ul>
-                <li><strong>GRH</strong>Base central para personas laborales, legajos, estructura y liquidación.</li>
+                <li><strong>Sistema anterior (GRH)</strong>Datos históricos de legajos, estructura, ausencias y liquidaciones, incorporados hasta su fecha de corte para consulta y comparación.</li>
                 <li><strong>PERSONAS</strong>Padrón auxiliar para identidad, domicilio y territorio, sólo con cruce validado.</li>
                 <li><strong>Control canónico</strong>Conciliaciones y reglas publicadas por MuniControl.</li>
               </ul>
@@ -865,7 +865,7 @@
         nomina: 'payroll_control', integracion: 'integration_quality', gestiones: 'management_comparison', presupuesto: 'budget_approved', marcaciones: 'attendance_status'
       };
       var DOMAIN_LABELS = { summary: 'resumen', workforce: 'dotación', management: 'comparación de gestiones', budget: 'presupuesto aprobado', attendance: 'relojes y marcaciones', structure: 'estructura', absence: 'ausentismo', leave_policy: 'licencias normativas', quality: 'calidad', lineage: 'linaje', employee: 'empleado', payroll: 'nómina', integration: 'integración', executive: 'ejecutiva', guidance: 'ayuda' };
-      var RESOURCE_LABELS = { summary: 'resumen GRH', managementanalytics: 'comparativa homogénea de gestiones', budgetapproved: 'presupuesto aprobado 2026', attendancereportedinventory: 'inventario municipal reportado', attendancebootstrap: 'estado del gateway de marcaciones', structure: 'estructura GRH', absenceanalytics: 'ausentismo agregado', absenceevents: 'eventos de ausencia', leavenormative: 'catálogo normativo versionado', qualityoverview: 'calidad agregada', qualityissues: 'hallazgos registrados', importlineage: 'linaje de snapshots', employees: 'directorio laboral', employee: 'ficha laboral', productguidance: 'guía de producto' };
+      var RESOURCE_LABELS = { summary: 'resumen del sistema anterior (GRH)', managementanalytics: 'comparativa homogénea de gestiones', budgetapproved: 'presupuesto aprobado 2026', attendancereportedinventory: 'inventario municipal reportado', attendancebootstrap: 'estado del gateway de marcaciones', structure: 'estructura del sistema anterior (GRH)', absenceanalytics: 'ausentismo agregado', absenceevents: 'eventos de ausencia', leavenormative: 'catálogo normativo versionado', qualityoverview: 'calidad agregada', qualityissues: 'hallazgos registrados', importlineage: 'linaje de snapshots', employees: 'directorio laboral', employee: 'ficha laboral', productguidance: 'guía de producto' };
       var ROLE_LABELS = {
         PLATFORM_OWNER_OPERATIVO_INTEGRAL: 'Propietario de plataforma · Operación integral',
         HUGO_APROBADOR_INTEGRAL: 'Aprobador municipal integral',
@@ -1357,7 +1357,7 @@
           add('Anterior · eventos por 100 contrato-mes', managementPreviousPayroll.eventsPer100ContractMonths);
           add('Actual · eventos por 100 contrato-mes', managementCurrentPayroll.eventsPer100ContractMonths);
           facts.push('La medida por 100 contrato-mes no es tasa de ausentismo, presentismo ni jornadas perdidas');
-          if (managementCurrent.partial === true) facts.push('Gestión actual: período parcial al corte de GRH');
+          if (managementCurrent.partial === true) facts.push('Gestión actual: período parcial a la fecha de corte de los datos');
         } else if (intent === 'budget_approved') {
           var approvedBudget = data.approved && typeof data.approved === 'object' ? data.approved : {};
           add('Ejercicio', data.fiscalYear);
@@ -1397,7 +1397,7 @@
           add('Verificada al', cleanText(data.verifiedAt).slice(0, 10));
           add('Escalas de licencia anual', Array.isArray(data.annualLeaveTiers) ? data.annualLeaveTiers.length : 0);
           add('Reglas de control publicadas', Array.isArray(data.keyRules) ? data.keyRules.length : 0);
-          add('Mapeos GRH que requieren revisión', Array.isArray(data.mappingConflicts) ? data.mappingConflicts.length : 0);
+          add('Motivos del sistema anterior (GRH) que requieren revisión', Array.isArray(data.mappingConflicts) ? data.mappingConflicts.length : 0);
           facts.push('Resultado: orientación técnica; no es saldo, aprobación, diagnóstico ni acto administrativo');
         } else if (intent === 'quality_analysis') {
           var issues = data.issues && typeof data.issues === 'object' ? data.issues : {};
@@ -1500,7 +1500,7 @@
           var workforce = data.workforce || {};
           var catalogs = data.catalogs || {};
           var quality = data.quality || {};
-          view.title = 'Resumen operativo del snapshot GRH';
+          view.title = 'Resumen de los datos incorporados del sistema anterior (GRH)';
           view.note = 'Grano: un legajo por empresa. Activo es el proxy de fecha de egreso vacía; no representa personas únicas.';
           metrics([
             visibleMetric('Legajos por empresa', workforce.historicalRecords),
@@ -1517,10 +1517,10 @@
           var coverage = data.coverage || {};
           var structureFilters = payload.conversationContext && payload.conversationContext.filters || payload.queryPlan && payload.queryPlan.filters || {};
           var structureMatches = data.matches || {};
-          view.title = 'Estructura observada en GRH';
+          view.title = 'Estructura incorporada del sistema anterior (GRH)';
           view.note = data.hierarchy && data.hierarchy.available === true
-            ? 'La cobertura es global para GRH. Las tablas sí respetan el filtro y muestran dimensiones literales; el catálogo permanece separado.'
-            : 'La cobertura es global para GRH. Las tablas sí respetan el filtro. La fuente no permite inferir un organigrama.';
+            ? 'La cobertura abarca todos los datos del sistema anterior (GRH), sin filtrar. Las tablas sí respetan el filtro y muestran dimensiones literales; el catálogo permanece separado.'
+            : 'La cobertura abarca todos los datos del sistema anterior (GRH), sin filtrar. Las tablas sí respetan el filtro. La fuente no permite inferir un organigrama.';
           var structureMetrics = [
             visibleMetric('Global · legajos por empresa', coverage.historicalRecords),
             visibleMetric('Global · activos por proxy', coverage.activeRecords),
@@ -1637,7 +1637,7 @@
             visibleMetric('Versión normativa', data.catalogVersion),
             visibleMetric('Verificada al', cleanText(data.verifiedAt).slice(0, 10)),
             visibleMetric('Reglas publicadas', Array.isArray(data.keyRules) ? data.keyRules.length : 0),
-            visibleMetric('Mapeos GRH a revisar', Array.isArray(data.mappingConflicts) ? data.mappingConflicts.length : 0)
+            visibleMetric('Motivos del sistema anterior a revisar', Array.isArray(data.mappingConflicts) ? data.mappingConflicts.length : 0)
           ]);
           section('Escala anual de referencia', ['Antigüedad', 'Días corridos', 'Artículo'], (Array.isArray(data.annualLeaveTiers) ? data.annualLeaveTiers : []).map(function (tier) {
             var upper = tier && tier.maxInclusiveYears === null ? 'más de 20 años' : 'más de ' + factValue(tier && tier.minExclusiveYears) + ' y hasta ' + factValue(tier && tier.maxInclusiveYears) + ' años';
@@ -1763,7 +1763,7 @@
         if (intent === 'structure_analysis') return [
           contextualSuggestion('Ver sectores observados', 'Mostrame los sectores observados con estos filtros.', 'structure_analysis', contextForIntent('structure_analysis', payload.conversationContext)),
           contextualSuggestion('Explicar cobertura global', 'Explicá la cobertura global de las asignaciones.', 'structure_analysis', contextForIntent('structure_analysis', payload.conversationContext)),
-          contextualSuggestion('Volver al resumen operativo de GRH', 'Mostrame el resumen operativo de GRH.', 'operational_summary', contextForIntent('operational_summary', payload.conversationContext, {}))
+          contextualSuggestion('Volver al resumen operativo', 'Mostrame el resumen operativo de GRH.', 'operational_summary', contextForIntent('operational_summary', payload.conversationContext, {}))
         ];
         if (intent === 'management_comparison') return [
           contextualSuggestion('Comparar año por año', 'Compará año por año la gestión actual con la anterior.', 'management_comparison', contextForIntent('management_comparison', payload.conversationContext, {})),
@@ -1781,7 +1781,7 @@
           return [
             contextualSuggestion('Listar eventos con estos filtros', 'Listá los eventos administrativos de ausencia con estos filtros.', 'absence_event_list', contextForIntent('absence_event_list', analysisContext)),
             contextualSuggestion('Ver el mismo período del año anterior', 'Analizá el ausentismo agregado del período anterior.', 'absence_analysis', previousYearContext('absence_analysis', analysisContext)),
-            contextualSuggestion('Volver al resumen operativo de GRH', 'Mostrame el resumen operativo de GRH.', 'operational_summary', contextForIntent('operational_summary', analysisContext, {}))
+            contextualSuggestion('Volver al resumen operativo', 'Mostrame el resumen operativo de GRH.', 'operational_summary', contextForIntent('operational_summary', analysisContext, {}))
           ];
         }
         if (intent === 'absence_event_list') {
@@ -1810,7 +1810,7 @@
         if (intent === 'import_lineage') return [
           contextualSuggestion('Ver hallazgos por fuente', 'Mostrame los hallazgos registrados por fuente.', 'quality_issue_list', contextForIntent('quality_issue_list', payload.conversationContext)),
           contextualSuggestion('Explicar corte y carga', 'Explicá la diferencia entre corte y carga.', 'import_lineage', contextForIntent('import_lineage', payload.conversationContext)),
-          contextualSuggestion('Volver al resumen operativo de GRH', 'Mostrame el resumen operativo de GRH.', 'operational_summary', contextForIntent('operational_summary', payload.conversationContext, {}))
+          contextualSuggestion('Volver al resumen operativo', 'Mostrame el resumen operativo de GRH.', 'operational_summary', contextForIntent('operational_summary', payload.conversationContext, {}))
         ];
         if (intent === 'employee_detail' && data.data && typeof data.data === 'object') {
           var employee = data.data;
@@ -1848,7 +1848,7 @@
         if (intent === 'employee_detail' && focus === 'licenses') return 'Ficha y licencias históricas';
         if (intent === 'employee_detail' && focus === 'absences') return 'Ficha y ausencias';
         return ({
-          operational_summary: 'Resumen operativo de GRH',
+          operational_summary: 'Resumen operativo (sistema anterior, GRH)',
           structure_analysis: 'Estructura observada',
           absence_event_list: 'Eventos administrativos de ausencia',
           quality_issue_list: 'Hallazgos registrados',
@@ -2217,7 +2217,7 @@
           resultView: null,
           queryPlan: plan,
           conversationContext: null,
-          sources: [{ label: 'GRH · catálogo de motivos', asOf: '' }],
+          sources: [{ label: 'Sistema anterior (GRH) · catálogo de motivos', asOf: '' }],
           suggestions: suggestions,
           links: [],
           createdAt: new Date()

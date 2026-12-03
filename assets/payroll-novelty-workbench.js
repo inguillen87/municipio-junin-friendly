@@ -50,7 +50,7 @@ const TYPE_LABELS = Object.freeze({
 });
 const ISSUE_LABELS = Object.freeze({
   duplicate_business_key: 'Duplicada en el lote',
-  concept_not_observed: 'Concepto aún no observado en GRH publicado',
+  concept_not_observed: 'Concepto que todavía no aparece en los datos del sistema anterior (GRH)',
   cost_center_not_observed: 'Centro de costo aún no observado',
   movement_type_not_observed: 'Tipo de movimiento aún no observado',
   already_observed: 'Novedad ya observada en el período',
@@ -640,7 +640,7 @@ function renderBatches() {
   byId('batchEmpty').hidden = batches.length > 0;
   byId('batchEmpty').textContent = bootstrapState?.batches?.length
     ? 'No hay lotes para este filtro. Cambiá la búsqueda o el estado; la selección completa se conserva.'
-    : 'Todavía no hay lotes visibles para esta sesión y binding certificado.';
+    : 'Todavía no hay lotes para mostrar con tu usuario en este municipio.';
   byId('batchTable').hidden = batches.length === 0;
   for (const batchValue of batches) {
     const batch = assertBatchContract(batchValue);
@@ -720,7 +720,7 @@ function renderBatchDetail(payload) {
   selectedBatchId = batch.id;
   const native = batch.contractVersion==='payroll-novelty-batch.v2';
   byId('detailExportNote').textContent = native
-    ? 'Excel y CSV de control: conservan la identidad del registro propio y los valores informados. No son una liquidación ni un formato homologado para importar en GRH.'
+    ? 'Excel y CSV de control: conservan la identidad del registro propio y los valores informados. No son una liquidación ni un archivo para cargar en otro sistema.'
     : 'Excel de revisión: conserva legajos, conceptos e importes como texto exacto para abrirlos sin pérdida de precisión. El CSV es la salida técnica de integración; no lo abras y vuelvas a guardar con Excel.';
   byId('detailTitle').textContent = `Lote ${String(batch.id).slice(0, 8).toUpperCase()}`;
   byId('detailState').textContent = batch.reasonCode === 'annulled_after_review' ? 'Anulado tras revisión' : batch.reasonCode === 'corrected_after_review' ? 'Corregido tras revisión' : STATE_LABELS[batch.status] || batch.status;

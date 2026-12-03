@@ -2275,15 +2275,15 @@
       function renderSummary(summary) {
         const metrics = summary.metrics;
         setMetricCard('kpiHistorical', metrics.historical, {
-          source: 'Total del respaldo GRH incorporado, a la fecha de corte.',
+          source: 'Total de legajos incorporados del sistema anterior (GRH), a la fecha de corte.',
           unavailable: 'El resumen no informó este total.'
         });
         setMetricCard('kpiActive', metrics.active, {
-          source: 'Activos en el respaldo GRH a la fecha de corte. El padrón propio vigente se consulta en Personas.',
+          source: 'Activos en los datos del sistema anterior (GRH) a la fecha de corte. El padrón propio vigente se consulta en Personas.',
           unavailable: 'El resumen no informó personas activas.'
         });
         setMetricCard('kpiInactive', metrics.inactive, {
-          source: 'Inactivos en el respaldo GRH a la fecha de corte.',
+          source: 'Inactivos en los datos del sistema anterior (GRH) a la fecha de corte.',
           derived: 'Calculado como históricos menos activos.',
           unavailable: 'No hay valores suficientes para obtenerlo.'
         });
@@ -2613,7 +2613,7 @@
           const row = create('tr');
           const cell = create('td', 'table-message', 'Consultando legajos…');
           cell.colSpan = 7;
-          const hint = create('small', 'employee-loading-hint', 'Se revisan los legajos de GRH y de MuniControl; puede tardar unos segundos.');
+          const hint = create('small', 'employee-loading-hint', 'Se revisan los legajos de MuniControl y los históricos del sistema anterior (GRH); puede tardar unos segundos.');
           cell.appendChild(hint);
           row.appendChild(cell);
           els.employeeRows.appendChild(row);
@@ -3285,7 +3285,7 @@
           ? 'La ficha no informó un contrato canónico.'
           : !canReadPayroll
             ? 'Tu perfil no tiene habilitada la consulta salarial nominal.'
-          : 'Abrir el historial mensual informado por GRH';
+          : 'Abrir el historial mensual del sistema anterior (GRH)';
         if (payroll.disabled) unavailable.push('Ver liquidaciones: ' + payroll.title);
         payroll.addEventListener('click', function () {
           const history = document.getElementById('employeePayrollHistory');
@@ -3918,7 +3918,7 @@
         section.appendChild(head);
         const explanation = create('div', personas.available ? 'notice' : 'notice warning');
         explanation.textContent = personas.available
-          ? 'Vínculo validado por evidencia. PERSONAS complementa identidad, domicilio y territorio; nunca modifica la situación laboral de GRH.'
+          ? 'Vínculo validado por evidencia. PERSONAS complementa identidad, domicilio y territorio; nunca modifica la situación laboral del legajo.'
           : (text(personas.reason) || 'No hay enriquecimiento PERSONAS utilizable para esta identidad.');
         section.appendChild(explanation);
         section.appendChild(detailSection('Evidencia del vínculo', '', [
@@ -4113,8 +4113,8 @@
         const integration = crosswalkDisplay(detail.personas.status);
         els.dialogTitle.textContent = name || 'Ficha de legajo';
         els.dialogSubtitle.textContent = legajo
-          ? 'Legajo ' + legajo + ' · ' + integration.label + ' · fuente laboral GRH'
-          : 'Legajo no disponible · fuente laboral GRH';
+          ? 'Legajo ' + legajo + ' · ' + integration.label + ' · legajo histórico del sistema anterior (GRH)'
+          : 'Legajo no disponible · registro histórico del sistema anterior (GRH)';
         els.dialogBody.replaceChildren();
         if(employee.recordOrigin === 'MUNICONTROL') {
           const adopted=detail.meta.history?.readOnly===true && employee.history?.readOnly===true;
@@ -4168,7 +4168,7 @@
           detailField('Estado de identidad', employee.identityState, function (value) { return readableKey(value, 'identity'); })
         ]));
 
-        els.dialogBody.appendChild(detailSection('Contacto y domicilio GRH', 'Datos del núcleo laboral. PERSONAS se presenta por separado y sólo si el crosswalk está validado.', [
+        els.dialogBody.appendChild(detailSection('Contacto y domicilio (sistema anterior, GRH)', 'Datos incorporados con el legajo histórico. PERSONAS se presenta por separado y sólo si el crosswalk está validado.', [
           detailField('Teléfono', employee.telefono),
           detailField('Email', employee.email),
           detailField('Domicilio', employee.domicilio),
@@ -4178,7 +4178,7 @@
         els.dialogBody.appendChild(renderPersonasSection(detail));
 
         const administrative = statusDisplay(employee.administrativeStatus, employee.activo);
-        els.dialogBody.appendChild(detailSection('Situación laboral y control', 'GRH define el vínculo laboral; liquidable describe inclusión en la corrida observada, no un estado civil del contrato.', [
+        els.dialogBody.appendChild(detailSection('Situación laboral y control', 'Datos del vínculo laboral incorporados del sistema anterior (GRH) a su fecha de corte; liquidable describe inclusión en la corrida observada, no un estado civil del contrato.', [
           detailField('Estado administrativo', administrative.label),
           detailField('Incluido en liquidación', employee.liquidable, function (value) { return value ? 'Sí' : 'No'; }),
           detailField('Estado de liquidación', employee.payrollStatus, payrollStatusLabel),

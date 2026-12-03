@@ -603,7 +603,7 @@
             </section>
 
             <section class="panel" id="sourceOnboardingPanel" aria-labelledby="sourceOnboardingTitle" hidden>
-              <header class="panel-head"><div><h2 id="sourceOnboardingTitle">Fuente laboral del gobierno</h2><p>Onboarding gobernado de una fuente GRH real. Vincular y certificar son decisiones separadas, versionadas y auditables.</p></div></header>
+              <header class="panel-head"><div><h2 id="sourceOnboardingTitle">Datos del sistema anterior (GRH)</h2><p>Vinculación de los datos históricos del sistema anterior (GRH) de este gobierno. Vincular y certificar son decisiones separadas, versionadas y auditables.</p></div></header>
               <div class="panel-body">
                 <div class="governance-strip is-blocked" id="sourceOnboardingGate" role="status" aria-live="polite">
                   <div><strong id="sourceOnboardingGateTitle">Onboarding bloqueado</strong><p id="sourceOnboardingGateMessage">Esperando contexto, MFA, capacidad y política versionada del backend.</p></div>
@@ -2824,7 +2824,7 @@
       if (normalizeUserStatus(user.status) !== 'active') return 'La membresía debe estar activa.';
       if (administrativeOnlyRole(user.roleKey)) return 'Los roles exclusivamente administrativos administran identidades, pero no operan casos laborales.';
       if (state.controls.tenantDataPlaneReady !== true) return 'El plano de datos del gobierno todavía no está certificado.';
-      if (!state.operationalCatalog.sourceBindings.length) return 'La API no informó un binding GRH verificado.';
+      if (!state.operationalCatalog.sourceBindings.length) return 'Este gobierno no tiene una vinculación verificada de los datos del sistema anterior (GRH). Completá ese paso antes de continuar.';
       return '';
     }
 
@@ -2943,7 +2943,7 @@
       var bindings = state.operationalCatalog.sourceBindings.map(function (binding) {
         return { id: binding.id, label: bindingLabel(binding.id) };
       });
-      populateSelect(el.scopeSourceBinding, bindings, 'Seleccionar binding GRH', 'id', 'label');
+      populateSelect(el.scopeSourceBinding, bindings, 'Seleccionar la vinculación de datos', 'id', 'label');
       if (!el.scopeSourceBinding.value && bindings.length === 1) el.scopeSourceBinding.value = bindings[0].id;
       var organizations = state.operationalCatalog.organizations.filter(function (item) { return item.sourceBindingId === el.scopeSourceBinding.value; });
       populateSelect(el.scopeOrganization, organizations, 'Seleccionar organización', 'sourceId', 'label');
@@ -3176,7 +3176,7 @@
       var conflicts = sodConflicts(new Set(capabilities));
       var eligibleTenantIds = new Set(list(state.membershipGovernance && state.membershipGovernance.eligibleTenantIds).map(function (value) { return text(value); }).filter(Boolean));
       var tenantReady = Boolean(tenant) && eligibleTenantIds.has(tenant.id);
-      if (tenant && !tenantReady) conflicts.push('Este gobierno todavía no tiene el plano GRH y su contrato de datos certificados para altas operativas.');
+      if (tenant && !tenantReady) conflicts.push('Este gobierno todavía no tiene confirmada su configuración de datos, así que aún no se pueden dar altas operativas. Completá la vinculación y la certificación de datos y volvé a intentar.');
       var actorEmail = text(first(state.platformGovernance.currentActorEmail, state.user && state.user.email)).toLowerCase();
       var eligibleCheckerCount = email ? state.platformGovernance.owners.filter(function (owner) {
         return owner.active && owner.mfaEnrolled && owner.email

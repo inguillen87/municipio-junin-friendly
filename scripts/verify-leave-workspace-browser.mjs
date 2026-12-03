@@ -62,7 +62,7 @@ try {
   assert.deepEqual(await page.getByRole('tab').evaluateAll(nodes => nodes.filter(node => !node.hidden).map(node => node.dataset.tab)), ['resumen', 'persona', 'reglas', 'motivos', 'normas', 'limites']);
   assert.deepEqual(await shown(), ['overallPanel', 'legalPanel']);
   assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight * 2.6), 'la primera pestaña entra en pocas pantallas');
-  await tab(/Motivos de GRH/); assert.deepEqual(await shown(), ['mappingPanel']);
+  await tab(/Motivos del sistema anterior/); assert.deepEqual(await shown(), ['mappingPanel']);
   await tab(/Datos y límites/); assert.deepEqual(await shown(), ['readinessPanel', 'limitationsPanel']);
   await page.emulateMedia({ media: 'print' });
   assert.equal((await shown()).length, 8, 'al imprimir salen todas las secciones');

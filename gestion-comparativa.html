@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light">
   <title>Comparación de gestiones | MuniControl Junín</title>
   <script src="assets/internal-capability-gate.js"></script>
-  <meta name="description" content="Comparación interna de gestiones municipales con períodos, métricas y fuentes verificables del sistema GRH.">
+  <meta name="description" content="Comparación interna de gestiones municipales con períodos, métricas y fuentes verificables, sobre los datos históricos del sistema anterior (GRH).">
   <style>
     :root {
       --navy: #123247;
@@ -578,7 +578,7 @@
         <button class="menu-button" id="menuButton" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="topbar-title"><small>MuniControl / Análisis</small><strong>Comparación de gestiones</strong></div>
         <div class="topbar-actions">
-          <span class="source-chip warning" id="sourceChip" role="status"><span>GRH · verificando corte</span></span>
+          <span class="source-chip warning" id="sourceChip" role="status"><span>Sistema anterior (GRH) · verificando corte</span></span>
           <button class="icon-button" id="refreshButton" type="button" aria-label="Actualizar datos" title="Actualizar datos">↻</button>
           <div class="user-block" aria-label="Sesión actual">
             <span class="user-avatar" id="userAvatar" aria-hidden="true">MJ</span>
@@ -594,7 +594,7 @@
             <div class="state-card">
               <div class="spinner" aria-hidden="true"></div>
               <h1>Preparando la comparación</h1>
-              <p id="loadingMessage">Verificamos la sesión y consultamos el corte agregado de GRH.</p>
+              <p id="loadingMessage">Verificamos la sesión y consultamos la fecha de corte de los datos del sistema anterior (GRH).</p>
             </div>
           </section>
 
@@ -674,7 +674,7 @@
 
             <section class="section" id="sectorsPanel" aria-labelledby="sectorsTitle">
               <div class="section-head">
-                <div><span class="section-index">05 · Composición</span><h2 id="sectorsTitle">Por sector</h2><p>Cómo se reparte el personal en cada gestión. Los nombres de sector son los de GRH; sólo se agrupan cuando existe una equivalencia aprobada.</p></div>
+                <div><span class="section-index">05 · Composición</span><h2 id="sectorsTitle">Por sector</h2><p>Cómo se reparte el personal en cada gestión. Los nombres de sector son los que venían del sistema anterior (GRH); sólo se agrupan cuando existe una equivalencia aprobada.</p></div>
                 <span class="status-pill context" id="sectorBadge">Verificando agrupación</span>
               </div>
               <article class="panel" id="breakdownPanel">
@@ -1423,7 +1423,7 @@
       function renderEvidence() {
         var meta = state.analytics.meta;
         var cutoff = metaValue(meta, ['sourceCutoff', 'cutoff', 'snapshotAt', 'asOf']);
-        var source = text(metaValue(meta, ['source', 'dataset', 'authority']), 'GRH municipal');
+        var source = text(metaValue(meta, ['source', 'dataset', 'authority']), 'Sistema anterior (GRH)');
         var generated = metaValue(meta, ['generatedAt', 'updatedAt', 'publishedAt', 'loadedAt']);
         var facts = [
           ['Fuente', source],
