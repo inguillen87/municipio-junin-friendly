@@ -43,7 +43,7 @@ export async function verifySalaryAuxiliaryNamespace({major,transport='local',so
  const captureDb=createOwnQaCaptureSql({read:options.read,schema:qa.schema,db,record:value=>fs.appendFileSync(path.join(destination,'capture-lock-observations.ndjson'),JSON.stringify(value)+'\n')});
  const adapter={query:async(query,values)=>{
   if(!/^SELECT public\.(?:native_salary|own_program)_/.test(query))try{return await captureDb.query(query,values);}catch(e){fs.appendFileSync(path.join(destination,'sql-failures.txt'),query+'\n'+e.stack+'\n');throw e;}
-  assert.match(query,/^SELECT public\.(?:native_salary|own_program)_(?:bootstrap|command|attempt|stream)_v1\([\s\S]+\) AS result$/);
+  assert.match(query,/^SELECT public\.(?:native_salary|own_program)_(?:bootstrap(?:_recent|_shared)?|command|attempt|stream)_v[12]\([\s\S]+\) AS result$/);
   return [{result:await db.run(query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,k)=>{assert.ok(Number(k)>0&&Number(k)<=values.length);return values[Number(k)-1]===null?'NULL':q(values[Number(k)-1]);}),true)}];
  }};
  const receiptRuntimeQa=createOwnReceiptSyntheticRuntimeQa({sql:adapter,major}),env={...receiptRuntimeQa.env,INTERNAL_APP_ORIGIN:'https://auxiliary-namespace-qa.example'},deps={env,requireAccess:()=>({mode:'managed',principal:{user:{email:current.actorEmail},tenant:{source:'membership',id:current.tenantId,membershipId:current.membershipId,effectiveCapabilities:caps}}}),sessionFor:()=>({email:current.actorEmail,id:current.actorSessionId,version:current.actorSessionVersion,releaseSha:current.releaseSha}),getSql:()=>adapter};
