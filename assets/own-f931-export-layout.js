@@ -1,11 +1,13 @@
-// Diseño de registro del archivo que GRH exporta para Casa de Gobierno / Tribunal de Cuentas
-// (463 posiciones + CRLF, Windows-1252, sin BOM). Coincide con los primeros 57 campos del diseño
-// posicional público V47.5 (own-f931-contract.js) y se decodificó campo por campo sobre los archivos
-// de agosto 2026 (General, Jurisdicción 42 y Jurisdicción 55). Acá sólo hay estructura y estadísticas
-// de forma: ningún dato de personas ni importes.
+// Diseños de registro de los archivos del F.931 que el municipio entrega a la Contaduría General de la
+// Provincia por su web SIPRESS (463 posiciones + CRLF, Windows-1252, sin BOM). Son el diseño estándar de
+// SICOSS hasta el campo 57 (own-f931-contract.js trae los 60 del manual V47.5) y se decodificaron campo por
+// campo sobre los archivos de agosto de 2026. Acá sólo hay estructura y estadísticas de forma: ningún dato
+// de personas ni importes.
 //
-// No es el diseño de una presentación ante ARCA: es el archivo que el municipio entrega para que el
-// Tribunal de Cuentas lo importe y presente.
+// Circuito real (carpeta de agosto de 2026, acuses de SIPRESS): GRH saca un TXT de 463 con punto decimal →
+// se importa en el aplicativo SICOSS de escritorio con un formato de 57 campos definido por el usuario → se
+// imprime el F.931 → el mismo aplicativo exporta el «Expo» (463 con coma, marcas T/F) → el «Expo» se sube a
+// SIPRESS, que devuelve un acuse por nómina. El municipio no presenta nada ante ARCA.
 import {F931_FIELDS} from './own-f931-contract.js';
 
 export const F931_GRH_RECORD_WIDTH=463;
@@ -17,7 +19,7 @@ export const F931_GRH_ZONE_TEXT='MENDOZA    , Resto de la Provincia';
 //  digits → dígitos, ancho fijo, ceros a la izquierda.
 //  text   → Windows-1252, alineado a la izquierda, espacios a la derecha.
 //  code   → un carácter literal.
-//  flag   → marca del aplicativo de ARCA: T (sí) o F (no).
+//  flag   → marca del aplicativo SICOSS: T (sí) o F (no).
 //  blank  → GRH siempre lo deja en espacios.
 //  money  → importe en centavos. Formas de escritura observadas:
 //           point: (ancho-3) dígitos + '.' + 2 decimales («000001234.56»)
@@ -94,7 +96,7 @@ const spec=[
 // constante o forma) y perfiles por actividad. Las posiciones y los nombres salen del diseño posicional
 // público (F931_FIELDS), así que una versión nueva se agrega con una definición más en este archivo y sus
 // pruebas: el generador, la planilla de control y la pantalla no cambian.
-function defineLayout({id,label,exportLabel,basis,status,spec,profiles,activityByAgreement,defaultFrom=null,amountForm='point',fileSuffix='',capsImponible1=false}){
+function defineLayout({id,label,exportLabel,basis,status,spec,profiles,activityByAgreement,amountForm='point',fileSuffix='',capsImponible1=false,zeroRule=false,presented=false}){
  const fields=spec.map(([number,kind,source,note,fixed])=>{
   const ref=F931_FIELDS[number-1];
   return Object.freeze({number,label:ref.label,from:ref.from,to:ref.to,width:ref.width,kind,source,note,
@@ -104,7 +106,7 @@ function defineLayout({id,label,exportLabel,basis,status,spec,profiles,activityB
  }).map(f=>{if(f.kind==='money'&&amountForm==='comma'&&(f.constant??f.form??'comma')!=='comma')throw Error('El diseño '+id+' escribe todos los importes con coma.');return f;
  });
  if(fields.some((f,i)=>f.number!==i+1||f.from!==(i?fields[i-1].to+1:1)))throw Error('El diseño '+id+' no es contiguo.');
- return Object.freeze({id,label,exportLabel,basis,status,defaultFrom,amountForm,fileSuffix,capsImponible1,recordWidth:fields.at(-1).to,fields:Object.freeze(fields),profiles,activityByAgreement,decisions:Object.freeze(fields.filter(f=>f.source==='decision').map(f=>f.number))});
+ return Object.freeze({id,label,exportLabel,basis,status,amountForm,fileSuffix,capsImponible1,zeroRule,presented,recordWidth:fields.at(-1).to,fields:Object.freeze(fields),profiles,activityByAgreement,decisions:Object.freeze(fields.filter(f=>f.source==='decision').map(f=>f.number))});
 }
 // Qué base imponible lleva la remuneración total según la actividad, tal como lo hace GRH:
 //  total   → igual a la remuneración total, con punto decimal.
@@ -129,11 +131,15 @@ const specOfficial=[...spec,
  [59,'money','decision','Incremento salarial / asignación no remunerativa Dec. 438/2023. No existe en el archivo de GRH. Se escribe en cero sólo con confirmación expresa.','point'],
  [60,'money','decision','Remuneración imponible 11. No existe en el archivo de GRH. Se escribe en cero sólo con confirmación expresa.','point'],
 ];
-// capsImponible1: en los «Expo» de agosto de 2026 la imponible 1 de los cuatro sueldos más altos venía con un mismo
-// tope (menor que su remuneración y mayor que todas las demás). El tope cambia con cada movilidad y MuniControl no lo
-// guarda: en estos diseños quien descarga puede informarlo; si no lo informa, la imponible 1 queda igual al total.
-// Diseño «Expo»: el que devuelve el aplicativo de ARCA al exportar la nómina después de importar el TXT de GRH.
-// Son los archivos que el municipio envió en agosto de 2026 (los que tienen acuse). Mismas 463 posiciones y
+// capsImponible1: la «Remuneración 1» la topea el aplicativo SICOSS (mínimo entre la base imponible máxima del mes y
+// el remunerativo); GRH no topea. En los «Expo» de agosto de 2026 la imponible 1 de los cuatro sueldos más altos venía
+// con un mismo tope. Es un parámetro oficial que cambia con cada movilidad y MuniControl no lo guarda: en estos diseños
+// quien descarga lo informa; si no lo informa, la imponible 1 queda igual al total y la planilla de control lo avisa.
+// zeroRule: regla observada en los «Expo» de agosto de 2026 para los registros sin remuneración (ver
+// F931_ZERO_RULE): sólo tiene sentido en los diseños «Expo»; el de GRH los escribe como activos, tal cual GRH.
+// presented: es el archivo que se sube a SIPRESS (el que tiene acuse).
+// Diseño «Expo»: el que exporta el aplicativo SICOSS después de importar el TXT de GRH.
+// Son los archivos que el municipio subió a SIPRESS en agosto de 2026 (los que tienen acuse). Mismas 463 posiciones y
 // mismos 57 campos; cambia la escritura: todos los importes con coma y dos decimales (nunca en blanco ni en ceros
 // sin decimales), marcas T/F en vez de 1/0, porcentaje «00,00», provincia «Mendoza» y las situaciones de revista
 // 2 y 3 completas («01» con día «00»). Observado en 853 registros (742 + 111), sin excepciones de forma.
@@ -147,38 +153,41 @@ const EXPO_OVERRIDES=Object.freeze({
  33:['digits','constant','Día de inicio de la situación de revista 2. El aplicativo escribe siempre 00.','00'],
  34:['digits','constant','Situación de revista 3. El aplicativo escribe siempre 01.','01'],
  35:['digits','constant','Día de inicio de la situación de revista 3. El aplicativo escribe siempre 00.','00'],
- 43:['flag','constant','Trabajador convencionado. El aplicativo escribe T (en agosto de 2026 se cambió a mano a F en los 11 registros sin remuneración).','T'],
+ 43:['flag','constant','Trabajador convencionado. El aplicativo escribe T; con la regla de registros sin remuneración, F en quien no cobró nada en el mes (11 de 11 en agosto de 2026).','T'],
  57:['flag','constant','Seguro colectivo de vida obligatorio. El aplicativo escribe siempre F.','F'],
 });
 const specExpo=spec.map(row=>{const [number,kind,source,note,fixed]=row,o=EXPO_OVERRIDES[number];if(o)return [number,...o];return kind==='money'?[number,kind,source,note.replace('GRH lo deja siempre en blanco','GRH lo deja en blanco y el aplicativo escribe cero con coma').replace('GRH escribe siempre ceros','El aplicativo escribe cero con coma'),source==='profile'?undefined:'comma']:row;});
 export const F931_EXPORT_LAYOUTS=Object.freeze({
- 'grh-463.2026-08':defineLayout({id:'grh-463.2026-08',label:'Diseño de 463 posiciones (el que GRH generaba en agosto de 2026)',
-  exportLabel:'Archivo de exportación para Casa de Gobierno / Tribunal de Cuentas (mismo diseño que GRH). No es una presentación ante ARCA.',
-  basis:'Decodificado campo por campo sobre los tres archivos reales de agosto de 2026 (1.644 registros). Son los primeros 57 campos del diseño oficial.',
+ 'grh-463.2026-08':defineLayout({id:'grh-463.2026-08',label:'463 posiciones con punto decimal, como lo sacaba GRH (insumo para importar en el aplicativo SICOSS; no es el que se sube a SIPRESS)',
+  exportLabel:'Archivo de 463 posiciones con el mismo diseño que GRH. Es el insumo que se importa en el aplicativo SICOSS; el que se sube a SIPRESS es el «Expo» con coma. No es una presentación ante ARCA.',
+  basis:'Decodificado campo por campo sobre los tres archivos reales de GRH de agosto de 2026 (1.644 registros). Son los primeros 57 campos del diseño estándar de SICOSS. Sirve para importarlo en el aplicativo SICOSS con el formato de 57 campos que la oficina tiene guardado, o para comparar con GRH.',
   status:'observed',spec,profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT}),
- 'aplicativo-463.2026-08':defineLayout({id:'aplicativo-463.2026-08',label:'Diseño de 463 posiciones con coma decimal (el que se envió en agosto de 2026, como lo exporta el aplicativo de ARCA)',
-  exportLabel:'Archivo de exportación para Casa de Gobierno / Tribunal de Cuentas (mismo diseño que los archivos «Expo» enviados en agosto de 2026). No es una presentación ante ARCA.',
-  basis:'Decodificado de los archivos «Expo» de agosto de 2026 (853 registros), que son los que tienen acuse. Lleva los mismos datos que el archivo de GRH con la escritura del aplicativo de ARCA: coma decimal y marcas T/F. No incluye los retoques que se hacían a mano en el aplicativo.',
-  status:'observed',spec:specExpo,profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT,amountForm:'comma',fileSuffix:' EXPO',capsImponible1:true}),
- 'sicoss-499.v47-5':defineLayout({id:'sicoss-499.v47-5',label:'Diseño de 499 posiciones (manual oficial de Declaración en Línea, versión 47.5)',
-  exportLabel:'Archivo de exportación para Casa de Gobierno / Tribunal de Cuentas (diseño del manual oficial V47.5: el de GRH más los campos 58, 59 y 60; todavía sin comparar con un archivo aceptado). No es una presentación ante ARCA.',
-  basis:'Los 60 campos del manual oficial V47.5. Los primeros 57 se escriben igual que en el archivo de GRH; los campos 58, 59 y 60 son nuevos. Todavía no se comparó con un archivo aceptado por Casa de Gobierno.',
-  status:'manual_only',spec:specOfficial,profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT,defaultFrom:'2026-12'}),
- 'aplicativo-499.v47-5':defineLayout({id:'aplicativo-499.v47-5',label:'Diseño de 499 posiciones con coma decimal (manual oficial versión 47.5, con la escritura del aplicativo de ARCA)',
-  exportLabel:'Archivo de exportación para Casa de Gobierno / Tribunal de Cuentas (diseño del manual oficial V47.5 con coma decimal: el de los «Expo» más los campos 58, 59 y 60; todavía sin comparar con un archivo aceptado). No es una presentación ante ARCA.',
-  basis:'Los 60 campos del manual oficial V47.5 escritos como los archivos «Expo» de agosto de 2026 (coma decimal, marcas T/F); los campos 58, 59 y 60 son nuevos. Todavía no se comparó con un archivo aceptado por Casa de Gobierno.',
-  status:'manual_only',spec:[...specExpo,...specOfficial.slice(57).map(([n,kind,source,note])=>[n,kind,source,note,'comma'])],profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT,amountForm:'comma',fileSuffix:' EXPO',capsImponible1:true}),
+ 'aplicativo-463.2026-08':defineLayout({id:'aplicativo-463.2026-08',label:'«Expo» de 463 posiciones con coma decimal (el que exporta el aplicativo SICOSS y se sube a SIPRESS)',
+  exportLabel:'Archivo «Expo» para la Contaduría General de la Provincia (se sube a SIPRESS): 463 posiciones, coma decimal, mismo diseño que los «Expo» con acuse de agosto de 2026. No es una presentación ante ARCA.',
+  basis:'Decodificado de los archivos «Expo» de agosto de 2026 (853 registros), que son los que SIPRESS recibió y acusó. Es el diseño estándar de SICOSS hasta el campo 57, con la escritura del aplicativo: coma decimal y marcas T/F. Nada en la evidencia indica que SIPRESS haya dejado de aceptarlo.',
+  status:'observed',spec:specExpo,profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT,amountForm:'comma',fileSuffix:' EXPO',capsImponible1:true,zeroRule:true,presented:true}),
+ 'sicoss-499.v47-5':defineLayout({id:'sicoss-499.v47-5',label:'499 posiciones con punto decimal (60 campos del manual V47.5; ningún archivo así fue aceptado: sólo si la Contaduría General lo pide)',
+  exportLabel:'Archivo de 499 posiciones (manual oficial V47.5: el de GRH más los campos 58, 59 y 60). No hay ningún archivo de 499 aceptado por SIPRESS para comparar: usalo sólo si la Contaduría General de la Provincia lo pide. No es una presentación ante ARCA.',
+  basis:'Los 60 campos del manual oficial V47.5. Los primeros 57 se escriben igual que en el archivo de GRH; los campos 58, 59 y 60 son nuevos. No hay evidencia de que SIPRESS lo pida: en agosto de 2026 aceptó el de 463 y GRH seguía sacando sólo ese a fines de noviembre.',
+  status:'manual_only',spec:specOfficial,profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT}),
+ 'aplicativo-499.v47-5':defineLayout({id:'aplicativo-499.v47-5',label:'«Expo» de 499 posiciones con coma decimal (60 campos del manual V47.5; ningún archivo así fue aceptado: sólo si la Contaduría General lo pide)',
+  exportLabel:'Archivo «Expo» de 499 posiciones (manual oficial V47.5 con coma decimal: el «Expo» más los campos 58, 59 y 60). No hay ningún archivo de 499 aceptado por SIPRESS para comparar: usalo sólo si la Contaduría General de la Provincia lo pide. No es una presentación ante ARCA.',
+  basis:'Los 60 campos del manual oficial V47.5 escritos como los «Expo» de agosto de 2026 (coma decimal, marcas T/F); los campos 58, 59 y 60 son nuevos. No hay evidencia de que SIPRESS lo pida: en agosto de 2026 aceptó el de 463.',
+  status:'manual_only',spec:[...specExpo,...specOfficial.slice(57).map(([n,kind,source,note])=>[n,kind,source,note,'comma'])],profiles:F931_GRH_ACTIVITY_PROFILES,activityByAgreement:F931_GRH_ACTIVITY_BY_AGREEMENT,amountForm:'comma',fileSuffix:' EXPO',capsImponible1:true,zeroRule:true}),
 });
 export const F931_GRH_LAYOUT_ID='grh-463.2026-08';
 export const F931_GRH_FIELDS=F931_EXPORT_LAYOUTS[F931_GRH_LAYOUT_ID].fields;
 export function f931ExportLayout(id){const layout=Object.hasOwn(F931_EXPORT_LAYOUTS,id)?F931_EXPORT_LAYOUTS[id]:null;if(!layout)throw Error('Elegí un diseño de archivo disponible.');return layout;}
-// Diseño sugerido para un período: el más nuevo cuyo `defaultFrom` ya rige (por período devengado o por
-// fecha de presentación, la misma regla doble de F931_VERSION_RULE); si ninguno rige, el observado.
-export function f931DefaultLayoutId({period,presentationDate}){
- let chosen=F931_GRH_LAYOUT_ID,from='';
- for(const layout of Object.values(F931_EXPORT_LAYOUTS))if(layout.defaultFrom&&layout.defaultFrom>from&&(period>=layout.defaultFrom||String(presentationDate??'').slice(0,7)>=layout.defaultFrom)){chosen=layout.id;from=layout.defaultFrom;}
- return chosen;
-}
+// Diseño que se presenta: el «Expo» de 463 con coma, para todos los períodos. Hasta el 3/12/2026 la pantalla
+// sugería el de 499 desde 2026-12; esa regla no tenía respaldo (el respaldo de GRH del 29/11/2026 seguía con un
+// solo reporte de 463 y los acuses de SIPRESS son de archivos de 463). Si SIPRESS cambia, se elige otro a mano.
+export const F931_PRESENTED_LAYOUT_ID='aplicativo-463.2026-08';
+export function f931DefaultLayoutId(){return F931_PRESENTED_LAYOUT_ID;}
+// Regla observada para los registros sin remuneración (cruce de los «Expo» de agosto de 2026 con los TXT de GRH):
+//  · sin ningún haber en todo el mes → se informa con situación 13 y situación de revista 1 = 13 (licencia sin goce
+//    en la tabla de SICOSS) y trabajador convencionado = no (11 de 11 casos; el aplicativo no admite un activo en cero);
+//  · con cero en esta nómina pero con haber en la otra → se quita de la nómina donde tiene cero (1 de 1 caso).
+export const F931_ZERO_RULE=Object.freeze({situation:'13',revista1:'13',conventioned:'F',fields:Object.freeze({situation:5,revista1:30,conventioned:43})});
 // Diferencias entre dos diseños, campo por campo: agregados, quitados y cambiados (posición, ancho, tipo, origen o constante).
 export function f931LayoutDiff(fromId,toId){
  const a=f931ExportLayout(fromId),b=f931ExportLayout(toId),byNumber=new Map(a.fields.map(f=>[f.number,f])),seen=new Set(),added=[],changed=[];

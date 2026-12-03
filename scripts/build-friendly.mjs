@@ -29,6 +29,8 @@ const shellFiles = [
   'assets/own-f931-preparation-client.js',
   'assets/own-f931-export-layout.js',
   'assets/own-f931-export-model.js',
+  'assets/own-f931-sipress.js',
+  'assets/own-f931-contratos.js',
   'assets/own-f931-preparation-panel.js',
   'assets/own-f931-preparation-panel.css',
   'assets/own-period-participation-model.js',

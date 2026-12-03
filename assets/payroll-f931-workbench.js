@@ -16,16 +16,16 @@ export const PAYROLL_F931_SCOPE_LABELS = Object.freeze({
 // Estado real de cada requisito al 03/12/2026. Las claves son las del contrato de prevalidación (no cambian);
 // los textos dicen qué quedó resuelto en Liquidaciones → Preparación F.931 y qué sigue pendiente de la oficina.
 export const PAYROLL_F931_REQUIREMENT_LABELS = Object.freeze({
-  current_official_layout_and_effective_date: 'Pendiente: qué versión pide hoy Casa de Gobierno (463 o 499 posiciones, punto o coma) y desde qué período.',
+  current_official_layout_and_effective_date: 'Parcial: SIPRESS (Contaduría General de la Provincia) recibió y acusó en agosto de 2026 el «Expo» de 463 posiciones con coma, y nada indica que haya cambiado. Falta ver un «Expo» y su acuse más recientes para cerrarlo.',
   field_boundaries_meanings_padding_and_alignment: 'Resuelto en Preparación F.931: los 57 campos de 463 posiciones están decodificados (los archivos de agosto de 2026 se leen y se reescriben idénticos). Los de 499 siguen sólo el manual.',
   person_and_liquidation_business_keys: 'Resuelto en Preparación F.931: un registro por CUIL en cada archivo; un CUIL repetido entre personas bloquea.',
   monthly_and_supplementary_inclusion_rules: 'Resuelto en Preparación F.931: se suman las liquidaciones cerradas del mes de los tipos que se eligen, como hacía GRH.',
   three_output_population_semantics: 'Resuelto en Preparación F.931: General es la unión de 42 y 55, con los importes sumados de quien está en las dos.',
   jurisdiction_42_and_55_filter_contract: 'Resuelto en Preparación F.931: cada archivo lleva a quienes tienen liquidación cerrada en esa jurisdicción.',
   amount_fields_rounding_and_control_totals: 'Resuelto en Preparación F.931: importes al centavo, sin redondeos, con planilla de control de totales por campo.',
-  approved_file_naming_and_transport: 'Pendiente: nombres de archivo que espera Casa de Gobierno y canal por el que se envían.',
+  approved_file_naming_and_transport: 'Parcial: el canal es SIPRESS, la web de la Contaduría General de la Provincia; la oficina guarda cada archivo como «Expo <nómina> MM.AAAA». No consta que SIPRESS exija un nombre.',
   accounting_owner_and_maker_checker_roles: 'Pendiente: quién prepara los archivos y quién los revisa antes de enviarlos.',
-  human_submission_and_acknowledgement_procedure: 'Parcial: el municipio envía los archivos a Casa de Gobierno y la Provincia presenta; falta definir dónde se guarda cada acuse.',
+  human_submission_and_acknowledgement_procedure: 'Parcial: el municipio sube tres nóminas a SIPRESS (Agentes J42, Jardines J55 y Contratos de Locación) y cada una devuelve un acuse de recepción; falta guardar el acuse en MuniControl y saber por dónde viaja la documentación firmada.',
   retention_privacy_and_access_policy: 'Pendiente: cuánto tiempo se guardan los archivos y quién puede abrirlos.',
 });
 
@@ -349,7 +349,7 @@ export function createPayrollF931Workbench(root, options = {}) {
   if (nodes.generate) nodes.generate.disabled = true;
   if (nodes.submit) nodes.submit.disabled = true;
   if (nodes.gate) {
-    nodes.gate.textContent = 'Este precontrol sólo mira la forma física del archivo y no genera nada. Los archivos para Casa de Gobierno se preparan en Liquidaciones → Preparación F.931. El municipio no presenta ante ARCA: presenta la Provincia.';
+    nodes.gate.textContent = 'Este precontrol sólo mira la forma física del archivo y no genera nada. Los archivos que se suben a SIPRESS (Contaduría General de la Provincia) se preparan en Liquidaciones → Preparación F.931. El municipio no presenta nada ante ARCA.';
   }
   nodes.form.addEventListener('submit', submit);
   nodes.mode.addEventListener('change', updateScopeMode);

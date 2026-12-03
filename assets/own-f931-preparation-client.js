@@ -60,11 +60,11 @@ export async function loadOwnF931HistoricalPreparation(value,{read,readCapture,r
  await session();current();return result;
 }
 
-// Archivos de exportación para Casa de Gobierno / Tribunal de Cuentas. Dos lecturas más, de a una y en
+// Archivos del F.931 para la Contaduría General de la Provincia (SIPRESS). Dos lecturas más, de a una y en
 // este orden (el servidor rechaza lecturas pesadas simultáneas): la identidad propia de los cierres
 // (la misma fuente verificada que usa ART: CUIL y nombre) y el censo fiscal del período. El adaptador
 // comprueba que sean exactamente los cierres y los datos fiscales de la revisión que está en pantalla.
-export async function loadOwnF931Export(preparation,{readIdentity,readFiscal,session,valid=()=>true,progress=()=>{},layoutId,confirmedDecisions=[],imponible1Cap=null}){
+export async function loadOwnF931Export(preparation,{readIdentity,readFiscal,session,valid=()=>true,progress=()=>{},layoutId,confirmedDecisions=[],imponible1Cap=null,zeroRule=null,sacConceptCodes=null}){
  const prep=trustedOwnF931(preparation),current=()=>{if(!valid())throw Object.assign(Error('La consulta fue retirada.'),{name:'AbortError'});};
  if(prep.fiscalProof===null)throw Error('La revisión en pantalla no consultó los datos fiscales. Consultá de nuevo el período.');
  await session();current();
@@ -73,7 +73,7 @@ export async function loadOwnF931Export(preparation,{readIdentity,readFiscal,ses
  progress('Leyendo los datos fiscales del período…');
  const census=await readFiscal({resource:'census',period:prep.params.period});current();
  progress('Armando los archivos…');
- const input=await ownF931ExportInput(prep,identity,census);current();
- const result=buildOwnF931Export({...input,layoutId,confirmedDecisions,imponible1Cap});
+ const input=await ownF931ExportInput(prep,identity,census,{sacConceptCodes});current();
+ const result=buildOwnF931Export({...input,layoutId,confirmedDecisions,imponible1Cap,zeroRule});
  await session();current();return result;
 }

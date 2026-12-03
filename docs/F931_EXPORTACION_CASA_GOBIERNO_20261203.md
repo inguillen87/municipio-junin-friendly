@@ -1,72 +1,163 @@
-# F.931 · archivos de exportación para Casa de Gobierno / Tribunal de Cuentas (03/12/2026)
+# F.931 · archivos para la Contaduría General de la Provincia (SIPRESS) (03/12/2026)
 
 Qué hace MuniControl, de dónde sale cada campo y qué se verificó. Sin datos de personas: sólo estructura,
 códigos de concepto, convenios y estadísticas de forma.
 
-## Paso a paso: qué archivo, con qué versión, a quién se manda
+Actualizado el 3/12/2026 con lo que respondió la evidencia (carpeta real de agosto de 2026 de la oficina, respaldo de
+GRH del 29/11/2026 y normas públicas). El nombre del archivo conserva «Casa de Gobierno» porque así llama la oficina
+a esta entrega; el destinatario real es la Contaduría General de la Provincia.
+
+## A quién va y cómo
+
+- **Destinatario:** Contaduría General de la Provincia (Gobierno de Mendoza), por su sistema web **SIPRESS**
+  (los acuses citan la Disposición N.º 2/2026 de la Contaduría General). El municipio **no presenta nada ante ARCA**:
+  el formulario sale a nombre y CUIT del Gobierno de Mendoza.
+- **Tres nóminas, tres acuses:** Agentes Municipales (Jurisdicción 42), Jardines Maternales (Jurisdicción 55) y
+  Contratos de Locación.
+- **Qué es el «Expo»:** lo que exporta el **aplicativo SICOSS de escritorio** con un formato de 57 campos definido
+  por el usuario (463 posiciones, coma decimal, marcas T/F). Circuito de agosto de 2026: TXT de GRH (463 con punto)
+  → importar en el aplicativo → retocar → imprimir el F.931 → exportar el «Expo» → subirlo a SIPRESS → acuse.
+- **Qué controla SIPRESS:** compara lo que la oficina tipea de su planilla informativa («Anexo / Declarado») con lo
+  que calcula del «Expo» («Determinados») y muestra la diferencia. En agosto las diferencias fueron de centavos.
+
+## Paso a paso
 
 1. **Cerrar el mes** en Liquidaciones → Cierres (mensual y suplementarias). Con algo sin cerrar no se genera nada.
 2. **Liquidaciones → Preparación F.931**: elegir período, fecha prevista y los tipos de liquidación que entran (los
    mismos que se elegían en GRH) y tocar «Revisar cierres y pendientes». En el buscador del menú se llega con
-   «casa de gobierno», «tribunal», «sicoss», «exportar 931» o «931».
+   «sipress», «contaduría general», «casa de gobierno», «sicoss», «contratos de locación», «exportar 931» o «931».
 3. **Completar lo que falte**: cónyuge (1/0) e hijos de cada legajo en Personas → Datos fiscales. La actividad sale
    del convenio. La pantalla lista legajo por legajo qué falta y se puede bajar esa lista en CSV.
-4. **Elegir el diseño** y tocar «Preparar archivos de exportación»:
-   - *463 posiciones con coma decimal*: **es el que se envió en agosto de 2026** (archivos «Expo», con acuse).
-   - *463 posiciones como GRH (punto)*: el que generaba GRH; sirve para comparar con GRH o para importarlo en el
-     aplicativo de ARCA como se hacía.
-   - *499 posiciones (manual oficial V47.5), con punto o con coma*: sólo si Casa de Gobierno confirma que pide la
-     versión nueva. Pide confirmar que los campos 58, 59 y 60 van en cero.
-   Por defecto la pantalla sugiere el de GRH hasta noviembre de 2026 y el de 499 desde el período 2026-12 o
-   presentaciones desde el 01/12/2026 (la regla de versión que ya tenía el sistema).
-5. **Descargar** los TXT de Jurisdicción 42 y Jurisdicción 55 (y el General, que no se manda: es el control) y la
-   **planilla de control** (CSV con cantidad de registros, totales por campo, huella de cada archivo y avisos).
-6. **Controlar**: los totales de la planilla de control tienen que coincidir con la planilla informativa de
-   liquidación del mes (remunerativos no docentes = campo 13 de actividad 019; docentes = actividad 076; cantidad de
-   agentes = registros).
-7. **Retoques que se hacían a mano en el aplicativo de ARCA** (decidir con Casa de Gobierno si siguen): registros sin
-   remuneración (en agosto: situación 13, sin convenio, o quitados) y tope de la imponible 1 de los sueldos más altos
-   (la pantalla permite informar el tope en los diseños con coma).
-8. **Enviar a Casa de Gobierno** los archivos de la 42 y de la 55, más el de **Contratos de Locación, que MuniControl
-   no genera** (se sigue armando aparte desde la planilla de contratos). Guardar el acuse de cada uno. El municipio
-   no presenta nada ante ARCA: presenta la Provincia.
+4. **Dejar el diseño que viene elegido** («Expo» de 463 posiciones con coma: el que SIPRESS recibió y acusó), cargar
+   el **tope de la imponible 1** del mes, dejar tildada la **regla de registros sin remuneración**, revisar la lista
+   de **conceptos de aguinaldo** y tocar «Preparar archivos de exportación».
+5. **Descargar** los TXT de Jurisdicción 42 y Jurisdicción 55 (y el General, que no se sube: es el control) y la
+   **planilla de control**.
+6. **Controlar antes de subir**: la planilla de control y la pantalla muestran lo que SIPRESS va a determinar con
+   cada archivo (remunerativo, aportes y contribuciones) y qué legajos tocó cada regla. Tiene que coincidir, salvo
+   centavos, con la planilla informativa del mes (Entregas de la oficina → Planilla informativa, hoja «CONTROL
+   SIPRESS»). Cantidad de agentes de la planilla = registros de cada archivo.
+7. **Imprimir el F.931 de cada nómina** desde el aplicativo SICOSS, como siempre: para eso se prepara también el
+   diseño «463 con punto, como lo sacaba GRH» y se importa en el aplicativo con el formato de 57 campos.
+8. **Contratos de Locación**: pegar la ficha de imputación del sistema contable (C.U.I.T, DETALLE, PAGOS) en
+   «Contratos de Locación: la tercera nómina», revisar, confirmar el cotejo y bajar su «Expo».
+9. **Subir las tres nóminas a SIPRESS**, una por vez, tipeando los totales de la planilla informativa. Guardar el
+   **acuse** de cada una.
+10. **Documentación firmada**: planillas informativas y F.931 impresos, firmados y sellados, en un solo PDF para la
+    Contaduría General. No consta por dónde viaja ese PDF (se deduce que por el mismo SIPRESS).
 
-El mismo paso a paso está en la pantalla («Cómo se hace el envío, paso a paso»). **No se sabe por qué canal se envía**
-(web, correo, soporte): no figura en el material recibido.
+La primera vez conviene exportar también el «Expo» desde el aplicativo y compararlo con el de MuniControl: tienen el
+mismo diseño, pero todavía no se subió a SIPRESS ningún archivo generado acá.
+
+El mismo paso a paso está en la pantalla («Cómo se hace la presentación, paso a paso»).
 
 ## Qué es cada archivo
 
 | Archivo (agosto 2026) | Qué es | Lo genera MuniControl |
 |---|---|---|
-| `F.931 GENERAL / JUR.42 / JUR.55 MM.AAAA.TXT` | Salida de GRH (acción programada `Reporte931V41`): 463 posiciones + CRLF, Windows-1252, sin BOM, importes con **punto**. Es el archivo que se importaba en el aplicativo de ARCA. | Sí: diseño `grh-463.2026-08` |
-| `Expo Agentes Municipales … JUR.42` y `Expo Jardines Maternales … JUR.55` | Lo que devuelve el aplicativo de ARCA al exportar la nómina después de importar el TXT de GRH y retocarlo. Mismas 463 posiciones y campos; importes con **coma**, marcas T/F. **Son los que se envían y tienen acuse.** | Sí: diseño `aplicativo-463.2026-08` (sin los retoques manuales) |
-| `Expo Contratos de Locación` | Mismo diseño «Expo», pero otra población (actividad 913, tipo de empresa 3, sin cónyuge ni hijos). No sale de GRH ni de la nómina: se arma desde la planilla de contratos. | **No**: MuniControl no tiene esos contratos |
-| `TOTAL GENERAL CASA DE GOBIERNO.xlsx` | Planilla informativa de liquidación (General, 42 y 55): cantidad de agentes, remunerativos de docentes y no docentes, aportes y contribuciones. | No (la planilla de control de MuniControl da los totales para cotejarla) |
-
-El municipio **no presenta** el F.931: entrega estos archivos a Casa de Gobierno y la Provincia presenta el global.
+| `F.931 GENERAL / JUR.42 / JUR.55 MM.AAAA.TXT` | Salida de GRH (acción programada `Reporte931V41`): 463 posiciones + CRLF, Windows-1252, sin BOM, importes con **punto**. Es el insumo que se importa en el aplicativo SICOSS. | Sí: diseño `grh-463.2026-08` |
+| `Expo Agentes Municipales … JUR.42` y `Expo Jardines Maternales … JUR.55` | Lo que exporta el aplicativo SICOSS después de importar el TXT de GRH y retocarlo. Mismas 463 posiciones y campos; importes con **coma**, marcas T/F. **Son los que se suben a SIPRESS y tienen acuse.** | Sí: diseño `aplicativo-463.2026-08`, con la regla de registros sin remuneración y el tope |
+| `Expo Contratos de Locación` | Mismo diseño «Expo», otra población: los contratados de la ficha de imputación del sistema contable municipal. Códigos fijos: actividad 913, tipo de empresa 3, modalidad 008, sin cónyuge ni hijos, convencionado «no». | **Sí, desde la planilla pegada** (`assets/own-f931-contratos.js`): MuniControl no guarda a los contratados |
+| `TOTAL GENERAL CASA DE GOBIERNO.xlsx` | Planilla informativa de liquidación (General, 42 y 55). Sus totales se tipean en SIPRESS como «Anexo». | Sí, en Entregas de la oficina (`assets/own-manual-casa-gobierno.js`) |
 
 ## Diseños disponibles (registro versionado en `assets/own-f931-export-layout.js`)
 
 | Identificador | Ancho | Importes | Base | Estado |
 |---|---|---|---|---|
-| `grh-463.2026-08` | 463 | punto; ceros sin punto; blancos | Tres archivos reales de GRH (1.644 registros) | Observado; ida y vuelta byte a byte |
-| `aplicativo-463.2026-08` | 463 | coma siempre; marcas T/F | Tres «Expo» reales (853 + 147 registros se leen con el diseño) | Observado |
-| `sicoss-499.v47-5` | 499 | como GRH | Manual oficial V47.5 (60 campos) | Sólo manual: sin archivo aceptado para comparar |
-| `aplicativo-499.v47-5` | 499 | como «Expo» | Manual oficial V47.5 con escritura «Expo» | Sólo manual: sin archivo aceptado para comparar |
+| `aplicativo-463.2026-08` | 463 | coma siempre; marcas T/F | Tres «Expo» reales con acuse (853 + 147 registros se leen con el diseño) | **El que se presenta, para cualquier período** |
+| `grh-463.2026-08` | 463 | punto; ceros sin punto; blancos | Tres archivos reales de GRH (1.644 registros) | Observado; ida y vuelta byte a byte. Insumo para el aplicativo SICOSS |
+| `sicoss-499.v47-5` | 499 | como GRH | Manual oficial V47.5 (60 campos) | Opción explícita, sin respaldo: ningún archivo de 499 fue aceptado por SIPRESS |
+| `aplicativo-499.v47-5` | 499 | como «Expo» | Manual oficial V47.5 con escritura «Expo» | Ídem |
+
+**Por qué 463 y no 499.** El de 463 es el diseño estándar de importación de SICOSS **hasta el campo 57** (seguro
+colectivo de vida obligatorio). Los campos 58, 59 y 60 se agregaron después, al final, y llevan el registro a 499.
+El aplicativo con el que se presentó agosto (imprime «V 4700») aceptó el de 463 porque sus formatos de importación y
+exportación los define el usuario. El respaldo de GRH del 29/11/2026 seguía con un solo reporte de 463. Hasta el
+3/12/2026 la pantalla sugería 499 desde el período 2026-12: **esa regla se quitó porque no tenía respaldo**. Lo que
+cerraría el punto: un «Expo» y su acuse de noviembre de 2026 (los tiene la Subdirección de Liquidación).
 
 Diferencia 463 → 499: los campos 1 a 57 no cambian de posición ni de largo; se agregan **58 Importe detracción
 Ley 27.430 (464–475)**, **59 Incremento salarial / asignación no remunerativa Dec. 438/2023 (476–487)** y
 **60 Remuneración imponible 11 (488–499)**. GRH nunca los escribió: MuniControl los pone en cero sólo si quien
 descarga lo confirma en pantalla, y lo deja escrito en la planilla de control.
 
-El manual oficial publicado (https://serviciossegsoc.afip.gob.ar/djproforma/app/ayuda/Manual.pdf) sigue siendo el de
-la versión 47.5; no se encontró un diseño público de la versión 48. El manual no dice separador decimal ni relleno.
-El manual del aplicativo SICOSS 37 no trae la tabla de importación (remite a la ventana «Formatos de importación y
-exportación» del propio aplicativo) y sólo indica que los importes vacíos van como `0,00`. No se pudo fijar a qué
-número de versión corresponde exactamente el diseño de 463: es el diseño oficial anterior al campo de la detracción.
+El manual oficial publicado (https://serviciossegsoc.afip.gob.ar/djproforma/app/ayuda/Manual.pdf) es el de la
+versión 47.5. El manual no dice separador decimal ni relleno. El manual del aplicativo SICOSS remite a la ventana
+«Formatos de importación y exportación» del propio aplicativo.
 
-Para agregar una versión: una definición más en `F931_EXPORT_LAYOUTS` (campos, forma de los importes, perfiles,
-`defaultFrom`) y sus pruebas. El generador, la planilla de control y la pantalla no se tocan.
+Para agregar una versión: una definición más en `F931_EXPORT_LAYOUTS` (campos, forma de los importes, perfiles) y
+sus pruebas. El generador, la planilla de control y la pantalla no se tocan. El diseño que viene elegido lo fija
+`F931_PRESENTED_LAYOUT_ID`.
+
+## Reglas que salieron de la evidencia
+
+### Registros sin remuneración (opción visible, activada por defecto en los diseños «Expo»)
+
+Regla observada cruzando los «Expo» de agosto de 2026 con los TXT de GRH:
+
+| Caso | Qué se hace | Evidencia |
+|---|---|---|
+| Sin ningún haber en todo el mes | Se informa con **situación 13**, **situación de revista 1 = 13** y **convencionado «no»**. El resto del registro no cambia | 11 de 11 en la J42 (los 11 con 13 / 13 / F; ninguno cobra por la J55) |
+| Cero en esta nómina, con haber en la otra | **Se quita** de la nómina donde tiene cero | 1 de 1 en la J55 (cobra por la J42) |
+
+El aplicativo SICOSS no admite un activo (situación 01) con remuneración cero. La planilla de control lista los
+legajos de cada rama. La regla se puede destildar; el diseño de GRH no la tiene (escribe activos en cero, como GRH).
+Sin caso observado: un docente sin haberes en todo el mes (se informa con 13 y conserva el 0,01 fijo de las imponibles
+5 y 9, como lo escribe GRH). En la muestra los 11 quedaron al final del archivo; acá siguen el orden por nombre.
+
+### Tope de la imponible 1 (parámetro oficial del mes, sin importe cargado)
+
+Lo aplica el **aplicativo SICOSS**, no la oficina ni GRH: la Remuneración 1 es el mínimo entre la base imponible
+máxima vigente y el remunerativo. Es un dato oficial que cambia con cada movilidad. MuniControl no trae ningún
+importe: quien descarga lo copia de la tabla de topes del aplicativo o de la resolución de movilidad vigente. Se
+aplica sólo a la imponible 1 de los no docentes (actividad 019) en los diseños «Expo». Sin tope cargado la imponible 1
+queda igual al total y la planilla de control y la pantalla lo avisan. No se pudo cotejar el importe usado en agosto
+contra la resolución de ese mes.
+
+### Conceptos de aguinaldo (lista configurable)
+
+| Concepto | Nombre en GRH | Uso | En MuniControl |
+|---|---|---|---|
+| 3 | Sueldo anual complementario | Todas las liquidaciones de aguinaldo, 2011 a 2026 | Activo |
+| 203 | SAC retro | Todos los años hasta 2026 | Activo |
+| 2 | 1.º SAC 2.º pago 2020 | Sólo 2020 (el código se reutilizó en 2011-2012) | Disponible, apagado |
+| 292 | Retro may – 1.º SAC | Sólo 2019 | Disponible, apagado |
+| 295 | Retro 1.º SAC 2023 | 2018 y 2023 | Disponible, apagado |
+| 403 | SAC proporcional | Sólo 2014 | Disponible, apagado |
+
+La lista elegida queda escrita en la planilla de control. No se pudo comprobar si el programa de GRH sumaba los
+cuatro históricos al campo SAC (lo cerraría el F.931 de GRH de un mes con el 295).
+
+### Lo que SIPRESS recalcula (control antes de subir)
+
+Fórmulas deducidas de los acuses de agosto de 2026 (`assets/own-f931-sipress.js`):
+
+| Renglón del acuse | Cómo lo determina SIPRESS | Contra qué renglón de la planilla informativa |
+|---|---|---|
+| Rem | Suma del campo 13 de todos los registros | Subtotal de remunerativos |
+| Ap S.S. | **11 %** de la imponible 1 (campo 14) de los no docentes (019) **+ 13 %** de la remuneración total de los docentes (076) | Subtotal de aportes jubilatorios (no docentes + docentes + 2 % docentes) |
+| Cont S.S. | **10,753 %** de la remuneración total | Contribuciones jubilatorias |
+| No rem | No sale del «Expo»: es el declarado | No remunerativos |
+| Ap Osep s/NR · Cont Osep s/NR | **6 %** y **7 %** del no remunerativo declarado | «O.S.E.P. no remunerativo» (aporte y contribución) |
+
+- **SIPRESS corta en el centavo** sobre el total de la nómina: así coinciden aportes y contribuciones de la J42 y la
+  J55 (4 de 4); redondeando al centavo más cercano coincide 1 de 4. (RESPUESTAS.md dice «al centavo» sin indicar el
+  redondeo: se verificó en esta tarea contra los acuses.) En OSEP sobre no remunerativo la muestra no distingue.
+- En Contratos de Locación sólo controla el remunerativo.
+- Los porcentajes salen de un acuse, no de una norma publicada: están como parámetros en el módulo.
+
+### Contratos de Locación
+
+La nómina sale de la **ficha de imputación** de la partida de locaciones del sistema contable municipal (hoja
+`fichaImputacion`: N.º, C.U.I.T, DETALLE, PAGOS y fila «Total»). En agosto se tipeó a mano en el aplicativo: 147
+contratados, con un CUIT, un importe y una condición/modalidad mal tipeados. MuniControl arma el «Expo» desde la
+planilla pegada: valida el dígito verificador del CUIT, repetidos, importes y que la suma cierre con la fila «Total»,
+y exige confirmar el cotejo antes de descargar. Códigos, del «Expo» con acuse (147 registros): actividad 913, tipo
+de empresa 3, situación 01, condición 01, modalidad 008, sin cónyuge ni hijos, convencionado «no»; remuneración total
+= imponibles 1, 2 y 3 = sueldo; **imponibles 5 y 9 con 0,01 fijo** (147 de 147; HALLAZGOS decía «con importe»: se
+sigue el archivo); el resto de los importes en cero. Validación privada: desde la planilla real salen los 147
+registros; 91 idénticos byte a byte al «Expo» real y el resto difiere sólo por el tipeo manual (53 nombres, 1 importe,
+1 CUIT, 1 condición/modalidad). No se sabe qué significa 913 ni «3» en las tablas del aplicativo: se escribe lo aceptado.
 
 ## Campo por campo
 
@@ -140,7 +231,8 @@ Reglas por actividad (`F931_GRH_ACTIVITY_PROFILES`), sin excepciones en 1.644 re
 - **076 · docentes**: imponibles 2, 3, 6 y 7 = remuneración total; imponibles 1, 4 y 8 en cero; imponibles 5 y 9 con
   `0,01` fijo, también cuando la remuneración es cero.
 - GRH no aplica topes. En los «Expo» de agosto la imponible 1 de los cuatro sueldos más altos venía con un mismo tope
-  (puesto en el aplicativo): en los diseños «Expo» quien descarga puede informar el tope; si no, queda igual al total.
+  (lo aplica el aplicativo SICOSS): en los diseños «Expo» quien descarga informa el tope oficial del mes; si no, queda
+  igual al total y se avisa.
 
 ## Reglas de GRH comprobadas con su respaldo (29/11/2026)
 
@@ -158,8 +250,8 @@ Las reglas se dedujeron regenerando agosto de 2026 desde las tablas de liquidaci
 | Jurisdicción | Repartición del legajo (sin mezclas) | 854 de 854 | Jurisdicción 42/55 conservada en el cierre |
 | Nombre (2) | Nombre de la persona tal como está cargado, 30 posiciones | 854 de 854 | Nombre de la identidad propia, en mayúsculas, 30 posiciones |
 
-Conceptos con «SAC» en el nombre que **no** se pudieron comprobar (sin importes en agosto): 2, 292, 295 y 403. Hoy no
-se cuentan como SAC.
+Conceptos 2, 292, 295 y 403: son aguinaldo por nombre y por uso histórico; están disponibles en la lista de la
+pantalla, apagados (ver «Conceptos de aguinaldo»).
 
 ## Población y orden
 
@@ -191,16 +283,15 @@ Cuáles son y qué campos cambian:
 
 | Grupo | Cuántos | Campos que difieren | Qué pasó | Qué hace MuniControl |
 |---|---|---|---|---|
-| Tope de la imponible 1 (42) | 4 | Sólo el 14 (remuneración imponible 1). Las demás imponibles siguen iguales al total | Son exactamente los 4 registros de actividad 019 cuyo total supera un mismo importe; los 4 llevan ese importe en la imponible 1. Es el tope de la base imponible, aplicado en el aplicativo; GRH no topea | **Lo ofrece, optativo**: campo «Tope de la remuneración imponible 1» en los diseños con coma. Informándolo, los 4 salen idénticos (731 de 742). Sin informarlo, la imponible 1 = total, como GRH. Queda escrito en la planilla de control (importe del tope y registros alcanzados por archivo) |
-| Registros sin remuneración (42) | 11 | 5 (situación: 01 → 13), 30 (situación de revista 1: 01 → 13) y 43 (convencionado: sí → no) en los 11; además 2 (nombre) en 6, 3 (cónyuge) en 9 y 4 (hijos) en 5. Quedaron al final del archivo, fuera del orden alfabético | Se volvieron a cargar a mano en el aplicativo como situación 13; por eso cambian también nombre, cónyuge o hijos, sin regla | **No lo hace**: avisa en pantalla y en la planilla de control cuántos registros en cero lleva cada archivo. No se ofrece como opción porque la 42 y la 55 se trataron distinto (ver abajo) y los cambios de nombre, cónyuge e hijos no siguen una regla |
-| Registro sin remuneración (55) | 1 | No está en el «Expo» | Se quitó a mano (por eso 111 y no 112) | **No lo hace**: mismo aviso |
+| Tope de la imponible 1 (42) | 4 | Sólo el 14 (remuneración imponible 1). Las demás imponibles siguen iguales al total | Son exactamente los 4 registros de actividad 019 cuyo total supera un mismo importe; los 4 llevan ese importe en la imponible 1. Es el tope de la base imponible, aplicado en el aplicativo; GRH no topea | **Lo ofrece como parámetro oficial del mes**: campo «Tope de la remuneración imponible 1» en los diseños con coma. Informándolo, los 4 salen idénticos (731 de 742). Sin informarlo, la imponible 1 = total, como GRH. Queda escrito en la planilla de control (importe del tope y registros alcanzados por archivo) |
+| Registros sin remuneración (42) | 11 | 5 (situación: 01 → 13), 30 (situación de revista 1: 01 → 13) y 43 (convencionado: sí → no) en los 11; además 2 (nombre) en 6, 3 (cónyuge) en 9 y 4 (hijos) en 5. Quedaron al final del archivo, fuera del orden alfabético | Se volvieron a cargar a mano en el aplicativo como situación 13; por eso cambian también nombre, cónyuge o hijos, sin regla | **Lo hace con la regla de registros sin remuneración** (activada por defecto): situación 13, revista 1 = 13 y convencionado «no». No reproduce los cambios de nombre, cónyuge o hijos (tipeo) ni los manda al final |
+| Registro sin remuneración (55) | 1 | No está en el «Expo» | Se quitó a mano (por eso 111 y no 112) | **Lo hace con la misma regla**: se quita de la nómina donde tiene cero porque cobra por la otra |
 | Importes corregidos (55) | 1 | 13, 21, 22, 36, 44 y 49 (total, imponibles 2, 3, 6 y 7 y sueldo; es docente). El SAC no cambia | Se cargó a mano un total menor que el de GRH. La planilla «Total General» de la 55 coincide con el valor corregido | **No lo hace ni lo ofrece**: es una corrección de liquidación. En MuniControl corresponde corregir la liquidación y volver a cerrar, no el archivo |
 
-Conclusión: de los 16 registros no idénticos (15 de la 42 y 1 de la 55), 4 se reproducen con el tope optativo; 11
-(los registros en cero de la 42, más el que se quitó de la 55) dependen de una decisión que el municipio tiene que
-confirmar con Casa de Gobierno (¿situación 13, se quitan, o van como salen?), y 1 es una corrección manual de
-importes que no debe automatizarse. Cuando esa decisión esté tomada, el tratamiento de los registros en cero se
-puede agregar como una opción más, visible en la planilla de control igual que el tope.
+Conclusión (actualizada): de los 16 registros no idénticos (15 de la 42 y 1 de la 55), 4 se reproducen con el tope;
+los 11 registros en cero de la 42 y el que se quitó de la 55 se reproducen con la regla de registros sin remuneración
+(en situación, revista y convencionado; los cambios de nombre, cónyuge o hijos de esos 11 son de tipeo y no se
+reproducen); y 1 es una corrección manual de importes que no debe automatizarse.
 
 ## Lo que bloquea un archivo (nunca se completa con ceros)
 
@@ -212,36 +303,27 @@ lista por legajo con el lugar donde se corrige, y frena sólo los archivos donde
 
 ## Qué no se sabe todavía
 
-- **Número de versión de SICOSS del diseño de 463 posiciones.** GRH lo llama «V41» (acción `Reporte931V41`); el
-  diseño coincide con los primeros 57 campos del manual V47.5, es decir, es el diseño oficial anterior al campo 58
-  (detracción Ley 27.430). Los manuales del aplicativo consultados no publican la tabla de importación, así que el
-  número exacto no se pudo fijar. No cambia el archivo: el identificador interno `grh-463.2026-08` nombra lo observado.
-- **Si Casa de Gobierno espera hoy el diseño nuevo.** Se informó que «cambió el formato y la versión» después de
-  agosto de 2026, pero no hay un archivo del formato nuevo. Los diseños de 499 siguen el manual oficial V47.5 y no
-  se compararon con ningún archivo aceptado; tampoco se sabe si se pide punto o coma ni qué va en los campos 58 a 60.
-- **Un mes cerrado en MuniControl contra el mismo mes de GRH.** La validación de agosto usó datos de liquidación de
-  GRH, no cierres propios.
+- **Qué pide hoy SIPRESS.** No hay evidencia de que haya cambiado después de agosto de 2026; lo cierra un «Expo» y su
+  acuse de noviembre (Subdirección de Liquidación) o la Disposición 2/2026 completa (Contaduría General).
+- **Un «Expo» generado por MuniControl subido a SIPRESS**, y un mes cerrado en MuniControl contra el mismo mes de GRH.
+  La validación de agosto usó datos de liquidación de GRH, no cierres propios.
+- **Importe del tope de cada mes**: lo carga quien descarga; MuniControl no lo guarda por período.
 - **Regla exacta de hijos** de GRH (la aproximada explica 95 %) y la del General cuando dos legajos difieren (30 de 31).
-- **Canal de envío**, nombres de archivo esperados y dónde se guarda el acuse.
+- **Reparto del aporte jubilatorio entre docentes y no docentes** en la planilla informativa: SIPRESS sólo controla el total.
+- **Por dónde viaja la documentación firmada** y qué significan «G» (tipo de empresa), 008 y 913 en las tablas del aplicativo.
+- **Segunda rama de la regla de ceros** (se quita quien cobra por la otra nómina): un solo caso observado.
 
-## Qué tiene que confirmar la oficina
+## Lo que NO se hizo de los hallazgos de esta área
 
-1. Qué versión pide hoy Casa de Gobierno: ¿463 o 499 posiciones?, ¿importes con punto o con coma?, ¿qué va en los
-   campos 58, 59 y 60? Lo ideal es un archivo ya aceptado con el formato nuevo.
-2. Archivos F.931 de un mes ya cerrado en MuniControl (los TXT de GRH y los «Expo» enviados) para la comparación final.
-3. Registros sin remuneración: ¿situación 13 y sin convenio, se quitan, o van como salen?
-4. Tope de la imponible 1: ¿lo aplica el municipio o Casa de Gobierno? Si es el municipio, el importe vigente de cada mes.
-5. Cónyuge e hijos: si se cargan legajo por legajo en Datos fiscales o hace falta una carga masiva; y si «cónyuge»
-   sigue la regla de GRH (1 para quien no es soltero).
-6. Hijos en el General cuando los dos legajos de una persona difieren: ¿el mayor?
-7. Conceptos 2, 292, 295 y 403: ¿cuentan como SAC?
-8. Contratos de Locación: ¿se quiere que MuniControl arme ese archivo?
-9. Por qué canal se envía, con qué nombres de archivo y dónde se guarda el acuse.
+- **Guardar en MuniControl el acuse, el número de acuse y si fue original o rectificativa** (hallazgos F10 y T3):
+  necesita almacenamiento en el servidor; la pantalla sólo descarga.
+- **Tope cargado por período con su fuente en el servidor** (F5): hoy es un campo de la pantalla.
 
 ## Pruebas
 
 - `tests/own-f931-export.test.js`: diseño, ida y vuelta, propiedades de importes y Windows-1252, población, bloqueos,
-  planilla de control, lectura de a una.
+  planilla de control, lectura de a una; diseño por defecto sin regla de fecha; regla de registros sin remuneración;
+  tope con aviso; lista de aguinaldo; recálculo de SIPRESS con ejemplos hechos a mano; «Expo» de Contratos.
 - `scripts/verify-own-f931-export-browser.mjs`: descarga real en Chromium con datos sintéticos, sin build
   (`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node scripts/verify-own-f931-export-browser.mjs`).
 - El precontrol físico del laboratorio (`assets/payroll-f931-prevalidator.js`, `assets/payroll-f931-workbench.js`,

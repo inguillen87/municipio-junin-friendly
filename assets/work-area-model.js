@@ -31,7 +31,7 @@ export function matchesMenuQuery(text,query){const value=normalizeMenuText(text)
 // Atajos del buscador: palabras que usa la gente (931, banco, aguinaldo, recibo…) → la pantalla exacta.
 // Sólo navegan: cada pantalla sigue pidiendo sus propios permisos.
 export const MENU_SHORTCUTS = Object.freeze([
-  ['F.931 del mes (MuniControl)', '/nomina#f931', 'f931 931 afip arca sicoss declaracion jurada aportes contribuciones seguridad social casa de gobierno tribunal de cuentas exportar expo'],
+  ['F.931 del mes (MuniControl)', '/nomina#f931', 'f931 931 afip arca sicoss declaracion jurada aportes contribuciones seguridad social casa de gobierno tribunal de cuentas exportar expo sipress contaduria general de la provincia contratos de locacion'],
   ['Archivo del banco (MuniControl)', '/nomina#banco', 'banco bna nacion credicoop acreditacion transferencia txt cbu pagar pago sueldos deposito salida bancaria'],
   ['Archivos para entidades: mutuales, sindicatos y seguros', '/nomina#archivos-entidades', 'entidad entidades mutual mutuales sindicato sindicatos gremio gremios seguro seguros descuento descuentos cuota txt 76 posiciones ipv club osep exportar exportacion cierre propio'],
   ['Recibos de sueldo (MuniControl)', '/nomina#recibos', 'recibo recibos boleta comprobante sueldo haberes emitir'],
@@ -57,7 +57,7 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Ausentismo', '/ausentismo', 'ausentismo ausencias inasistencias faltas'],
   ['Usuarios, roles y permisos', '/administracion', 'usuario usuarios rol roles permiso permisos invitar cuenta cuentas acceso administrador'],
   ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
-  ['Entregas de la oficina: embargos, tope 45 %, cajas, ART, Casa de Gobierno y SEOS', '/nomina#entregas-oficina', 'entregas oficina planilla planillas nota notas embargo embargos alimentario alimentarios comercial judicial juzgado cuota alimentaria cbu 609 670 tope 45 excedido excedidos cajas asistenciales canon ordenanza tarifaria galeno resumen art masa salarial alicuota casa de gobierno planilla informativa total general tesoreria contaduria seos preliquidacion rendicion jardines maternales ddjj declaracion jurada cargos aporte estatal dge educacion privada'],
+  ['Entregas de la oficina: embargos, tope 45 %, cajas, ART, Casa de Gobierno y SEOS', '/nomina#entregas-oficina', 'entregas oficina planilla planillas nota notas embargo embargos alimentario alimentarios comercial judicial juzgado cuota alimentaria cbu 609 670 tope 45 excedido excedidos cajas asistenciales canon ordenanza tarifaria galeno resumen art masa salarial alicuota casa de gobierno planilla informativa total general tesoreria contaduria seos preliquidacion rendicion jardines maternales ddjj declaracion jurada cargos aporte estatal dge educacion privada agenda del mes calendario presentismo arraigo garantia destinatarios'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {
   const q = normalizeMenuText(query); if (!q) return [];
