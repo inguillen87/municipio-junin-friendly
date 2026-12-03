@@ -6,7 +6,7 @@ import {ATTENDANCE_DAILY_BLOCKER_LABELS, ATTENDANCE_DAILY_CONVERSION_BLOCKER_COD
 const node = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
 const BELL = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0-6 6v3.2c0 .9-.3 1.7-.9 2.4L4 16v1h16v-1l-1.1-1.4a3.8 3.8 0 0 1-.9-2.4V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z" fill="currentColor"/></svg>';
 
-export function mountPendingBell({host, read, accountKey, everyMs = 60000, now = () => Date.now(), storage = globalThis.localStorage, inboxHref = ''}) {
+export function mountPendingBell({host, read, accountKey, everyMs = 60000, now = () => Date.now(), storage = globalThis.localStorage, inboxHref = '', alertsHref = ''}) {
   if (!host || host.dataset.pendingBellMounted || typeof read !== 'function' || typeof accountKey !== 'string' || !accountKey) return null;
   host.dataset.pendingBellMounted = 'true';
   if (!document.querySelector('link[data-pending-bell-style]')) { const link = node('link'); link.rel = 'stylesheet'; link.href = new URL('./pending-bell.css', import.meta.url).href; link.dataset.pendingBellStyle = ''; document.head.append(link); }
@@ -53,15 +53,21 @@ export function mountPendingBell({host, read, accountKey, everyMs = 60000, now =
     li.append(node('span', 'Observación técnica sin aprobación salarial.', 'mc-bell-why'));
     li.append(link); return li;
   };
+  // Una alerta calculada: cuántos casos, por qué importa y el enlace a la pantalla donde se resuelve. Sin nombres.
+  const alertItem = a => {
+    const li = node('li', undefined, 'mc-bell-item is-alert is-' + a.severity), link = node('a', 'Resolver', 'mc-bell-go'); link.href = a.href; link.setAttribute('aria-label', 'Resolver: ' + a.title);
+    li.append(node('strong', a.title), node('span', a.detail, 'mc-bell-why'), link); return li;
+  };
   function render() {
     panel.replaceChildren(node('h2', 'Tus pendientes'));
     if (failed && !state) { panel.append(node('p', 'No se pudo consultar. Se vuelve a intentar solo en un minuto.', 'mc-bell-empty')); return; }
     if (!state) { panel.append(node('p', 'Consultando…', 'mc-bell-empty')); return; }
     // Sin ninguna lectura no se puede decir «no hay nada»: se dice que no se pudo consultar.
-    if (!state.toReview.length && !state.decided.length && !state.circuits.length && !state.daily.length) panel.append(node('p', !state.covered.length ? 'No se pudo consultar ningún circuito. Se vuelve a intentar solo en un minuto.'
+    if (!state.toReview.length && !state.decided.length && !state.circuits.length && !state.daily.length && !state.alerts?.length) panel.append(node('p', !state.covered.length ? 'No se pudo consultar ningún circuito. Se vuelve a intentar solo en un minuto.'
       : state.failed.length ? 'No hay nada esperándote en los circuitos que respondieron.' : 'No hay nada esperándote. Cuando alguien necesite tu aprobación, aparece acá.', 'mc-bell-empty'));
     if (state.toReview.length || state.circuits.length) { const list = node('ul'); for (const c of state.circuits) list.append(circuit(c)); for (const r of state.toReview) list.append(item(r, 'review')); panel.append(node('h3', 'Esperan tu decisión'), list); }
     if (state.decided.length) { const list = node('ul'); for (const r of state.decided) list.append(item(r, 'decided')); panel.append(node('h3', 'Lo que decidieron sobre lo tuyo'), list); }
+    if (state.alerts?.length) { const list = node('ul'); for (const a of state.alerts) list.append(alertItem(a)); panel.append(node('h3', 'Alertas'), list); if (alertsHref) { const all = node('a', 'Ver todas las alertas y sus umbrales', 'mc-bell-all'); all.href = alertsHref; panel.append(all); } }
     if (state.daily.length) { const list = node('ul'); for (const value of state.daily) list.append(dailyObservation(value)); panel.append(node('h3', 'Asistencia diaria'), list); }
     if (state.elsewhere) panel.append(node('p', state.elsewhere === 1 ? 'Hay 1 pendiente más que decide otra persona.' : 'Hay ' + state.elsewhere + ' pendientes más que deciden otras personas.', 'mc-bell-empty'));
     // Un circuito sin lectura no es un circuito sin pendientes: se nombra.
@@ -79,7 +85,7 @@ export function mountPendingBell({host, read, accountKey, everyMs = 60000, now =
   async function load() {
     if (loading || document.hidden) return; loading = true;
     // El lector opcional aporta observaciones ya minimizadas; aquí no se inicia otro circuito.
-    try { const r = await read(); state = Array.isArray(r) ? bellState(r, seen()) : bellState(r.sources, seen(), r.circuits, r.dailySources); failed = false; loadedAt = now(); } catch { failed = true; }
+    try { const r = await read(); state = Array.isArray(r) ? bellState(r, seen()) : bellState(r.sources, seen(), r.circuits, r.dailySources, r.alerts ?? []); failed = false; loadedAt = now(); } catch { failed = true; }
     finally { loading = false; paint(); }
   }
   function close(focus = false) { if (panel.hidden) return; panel.hidden = true; button.setAttribute('aria-expanded', 'false'); if (focus) button.focus(); }
