@@ -12,7 +12,13 @@
       return url.origin === global.location.origin && url.pathname.indexOf('/api/') === 0;
     } catch (_) { return false; }
   }
+  // Avisa la cantidad de pedidos en curso (assets/work-progress.js marca el botón y la barra del trabajo).
+  function announce() {
+    global.__mcApiPending = pending;
+    try { global.document.dispatchEvent(new global.CustomEvent('mc:api-activity', { detail: { pending: pending } })); } catch (_) { /* sólo presentación */ }
+  }
   function update() {
+    announce();
     if (pending > 0 && !timer && !root.classList.contains('mc-loading')) timer = global.setTimeout(function () { timer = null; if (pending > 0) root.classList.add('mc-loading'); }, 250);
     if (pending === 0) { if (timer) { global.clearTimeout(timer); timer = null; } root.classList.remove('mc-loading'); }
   }

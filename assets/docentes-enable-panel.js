@@ -216,9 +216,9 @@ export async function proposeMutualMarks(period = '2026-12') {
 
 export function mountDocentesEnable(host) {
   if (!host || host.dataset.docMounted) return null; host.dataset.docMounted = '';
-  host.className = 'mc-quick-approvals';
-  host.innerHTML = '<header><h3>Habilitar docentes y aguinaldo</h3><p>Prepara lo que falta para liquidar los convenios 5, 12, 13 y 14 y el aguinaldo de todos los convenios en MuniControl. Cada paso queda pendiente hasta que otra persona lo apruebe en «Aprobar todo».</p></header>'
-    + '<div class="mc-quick-row"><button type="button" class="button" data-doc-go>Revisar y preparar el paso que falta</button> <button type="button" class="button secondary" data-doc-facts>Preparar antigüedad, jornada y marca docente de noviembre</button></div><p role="status" aria-live="polite" data-doc-status></p>';
+  host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Habilitar docentes y aguinaldo</h3><p>Prepara lo que falta para liquidar los convenios 5, 12, 13 y 14 y el aguinaldo de todos los convenios en MuniControl. Cada paso queda pendiente hasta que otra persona lo apruebe en «Aprobar todo».</p></header>'
+    + '<div class="mc-quick-row"><button type="button" class="button" data-doc-go>Preparar docentes y aguinaldo</button> <button type="button" class="button secondary" data-doc-facts>Preparar antigüedad, jornada y marca docente de noviembre</button></div><p role="status" aria-live="polite" data-doc-status></p>';
   const $ = s => host.querySelector('[data-doc-' + s + ']');
   const status = t => { $('status').textContent = t; };
   let busy = false;

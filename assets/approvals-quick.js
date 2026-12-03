@@ -160,8 +160,8 @@ export async function approveOne(item){const period=item.period;
 export function mountQuickApprovals(host,{onDone}={}){
  if(!host||host.dataset.quickMounted)return null;host.dataset.quickMounted='';
  const href=new URL('approvals-inbox.css',import.meta.url).href;if(![...document.querySelectorAll('link[rel=stylesheet]')].some(l=>l.href===href)){const link=document.createElement('link');link.rel='stylesheet';link.href=href;document.head.append(link);}
-host.className='mc-quick-approvals';
- host.innerHTML='<header><h3>Aprobar todo lo del mes</h3><p>Revisá la lista y aprobá todo junto. Lo que preparaste vos lo aprueba otra persona.</p></header>'
+host.className='mc-quick-approvals';host.dataset.cardRole='aprobar';
+ host.innerHTML='<header><span class="mc-card-role">Para quien aprueba</span><h3>Aprobar todo lo del mes</h3><p>Revisá la lista y aprobá todo junto. Lo que preparaste vos lo aprueba otra persona.</p></header>'
   +'<div class="mc-quick-row"><label>Mes <input type="month" data-quick-period></label><button type="button" class="button secondary" data-quick-load>Ver pendientes</button></div>'
   +'<p role="status" aria-live="polite" data-quick-status></p><ul class="mc-quick-list" data-quick-list></ul>'
   +'<button type="button" class="button" data-quick-approve hidden></button> <button type="button" class="button secondary" data-quick-discard hidden></button>';

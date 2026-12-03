@@ -1,0 +1,25 @@
+/* Novedades: quién hace qué. Arriba, el bloque «Tenés N cosas para aprobar» (tinta institucional con acento lima, como
+   la línea de marca). Las tarjetas «para quien aprueba» llevan el verde institucional; las de «para quien prepara»,
+   un gris neutro: se distinguen de un vistazo sin leer los botones. */
+.mc-approve-callout{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;
+  margin:0 0 18px;padding:18px 20px;border-radius:12px;background:#153a4b;color:#fff;box-shadow:0 8px 24px rgba(8,40,58,.12)}
+.mc-approve-callout[hidden]{display:none}
+.mc-approve-callout-text{flex:1 1 320px;min-width:0}
+.mc-approve-callout h2{margin:0 0 4px;font-size:20px;line-height:1.25;color:#fff}
+.mc-approve-callout p{margin:0 0 10px;color:#d3e4e8;max-width:62ch}
+.mc-approve-callout-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.mc-approve-callout-list li{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;background:rgba(255,255,255,.08);overflow-wrap:anywhere}
+.mc-approve-callout-list a{color:#fff;text-decoration:underline;text-decoration-color:#69d3c5;text-underline-offset:3px}
+.mc-approve-callout-list a:focus-visible{outline:2px solid #c4e963;outline-offset:2px}
+.mc-approve-callout-list b{min-width:24px;padding:1px 7px;border-radius:999px;background:#c4e963;color:#153a4b;text-align:center;font-variant-numeric:tabular-nums}
+.mc-approve-callout-list small{color:#b9cfd5}
+.mc-approve-callout .button{background:#c4e963;border-color:#c4e963;color:#153a4b;font-weight:700;white-space:normal}
+.mc-approve-callout .button:hover{background:#d4f07f}
+.mc-approve-callout .button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+.mc-card-role{display:inline-block;margin:0 0 6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.5}
+.mc-quick-approvals[data-card-role=aprobar]{border-left:5px solid #167468;background:linear-gradient(180deg,#eef7f5 0,#fff 140px)}
+.mc-quick-approvals[data-card-role=aprobar] .mc-card-role{background:#d9efea;color:#0f5e55}
+.mc-quick-approvals[data-card-role=preparar]{border-left:5px solid #b7c3cc}
+.mc-quick-approvals[data-card-role=preparar] .mc-card-role{background:#eceff2;color:#33424f}
+@media (max-width:520px){.mc-approve-callout{padding:16px}.mc-approve-callout .button{width:100%}}

@@ -8,6 +8,7 @@ import { ownLiquidationCommand, ownLiquidationStates } from './own-payroll-liqui
 import { fetchOwnLiquidationDetail, OWN_LIQ_DETAIL_ENDPOINT } from './own-payroll-liquidation-read.js';
 import { fetchOwnClose, sendOwnCloseCommand } from './own-payroll-close-read.js';
 import { ownCloseCommand } from './own-payroll-close-model.js';
+import { workDurationText, workElapsedText } from './work-progress-model.js';
 
 const RUN = '/api/internal-own-payroll-run', ROSTER = '/api/internal-data?resource=nativeroster&schema=2&status=all';
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -127,7 +128,7 @@ async function closeRun(run, period, liquidationType, reason, onWait = null) {
 }
 
 export function mountBatchCalc(host) {
-  if (!host || host.dataset.batchCalcMounted) return null; host.dataset.batchCalcMounted = '';
+  if (!host || host.dataset.batchCalcMounted) return null; host.dataset.batchCalcMounted = ''; host.dataset.workOwnProgress = '';
   const href = new URL('payroll-batch-calc.css', import.meta.url).href;
   if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
   host.className = 'mc-batch-calc';
@@ -170,7 +171,7 @@ export function mountBatchCalc(host) {
     + '</ol>';
   const $ = name => host.querySelector('[data-bc-' + name + ']');
   const now = new Date(); $('period').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-  let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null;
+  let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null;
   const status = text => { $('status').textContent = text; };
   const controls = () => {
     $('load').disabled = busy; $('load').hidden = !rows; $('agreement').disabled = busy; $('period').disabled = busy; $('type').disabled = busy; $('excluded').disabled = busy; $('only').disabled = busy;
@@ -267,16 +268,34 @@ export function mountBatchCalc(host) {
     $('excluded').value = saved.legajos.join(', '); controls();
     excludedPicker.note('Son los que no se liquidaron en ' + monthName(saved.period) + '. Quitá a quien este mes sí se liquida.');
   }
+  // Ritmo: cuánto tardaron las tandas ya hechas (segundos por persona). Con eso, cuánto lleva y cuánto falta.
+  function rate() { const done = state.filter(s => s.state === 'done' && s.seconds > 0); const people = done.reduce((n, s) => n + s.batch.people, 0); return people ? done.reduce((n, s) => n + s.seconds, 0) / people : null; }
+  function runningText(s) { return 'Calculando · lleva ' + workElapsedText(Date.now() - (s.started || Date.now())).replace(/^hace /, ''); }
+  function runningPeople() { const r = rate(), s = state.find(x => x.state === 'running'); if (!r || !s?.started) return 0; return s.batch.people * Math.min(0.95, (Date.now() - s.started) / 1000 / (r * s.batch.people)); }
+  function pace() {
+    const s = state.find(x => x.state === 'running'); if (!s) return '';
+    const r = rate(), lasted = Date.now() - (s.started || Date.now()), left = state.filter(x => x.state !== 'done' && x.state !== 'failed').reduce((n, x) => n + x.batch.people, 0);
+    const rest = r ? Math.max(0, r * left * 1000 - lasted) : null;
+    return ' · esta tanda lleva ' + workElapsedText(lasted).replace(/^hace /, '') + (rest !== null ? ' · faltan unos ' + workDurationText(rest) : ' · cada tanda suele tardar de 1 a 5 min');
+  }
+  // Mientras calcula, el tiempo se actualiza cada segundo sin rearmar la lista (no se pierde el foco).
+  function clock() {
+    const s = state.find(x => x.state === 'running'); if (!s || !plan) return;
+    const done = state.filter(x => x.state === 'done'), people = done.reduce((n, x) => n + x.batch.people, 0), share = plan.people ? Math.min(1, (people + runningPeople()) / plan.people) : 0;
+    $('bar').style.setProperty('--mc-batch-progress', String(share)); $('bar').setAttribute('aria-valuenow', String(Math.round(share * 100)));
+    $('count').textContent = 'Tanda ' + Math.min(done.length + 1, plan.batches.length) + ' de ' + plan.batches.length + ' · ' + people + ' de ' + plan.people + ' personas' + pace();
+    const small = $('list').querySelector('[data-state=running] small'); if (small) small.textContent = runningText(s);
+  }
   function paint() {
     const done = state.filter(s => s.state === 'done'), people = done.reduce((n, s) => n + s.batch.people, 0), failed = state.some(s => s.state === 'failed');
-    const share = plan?.people ? people / plan.people : 0;
+    const share = plan?.people ? Math.min(1, (people + runningPeople()) / plan.people) : 0;
     $('progress').hidden = !plan || !plan.batches.length;
     $('bar').style.setProperty('--mc-batch-progress', String(share)); $('bar').dataset.state = failed ? 'failed' : 'ok'; $('bar').setAttribute('aria-valuenow', String(Math.round(share * 100)));
-    $('count').textContent = plan ? 'Tanda ' + Math.min(done.length + (busy ? 1 : 0), plan.batches.length) + ' de ' + plan.batches.length + ' · ' + people + ' de ' + plan.people + ' personas' : '';
+    $('count').textContent = plan ? 'Tanda ' + Math.min(done.length + (busy ? 1 : 0), plan.batches.length) + ' de ' + plan.batches.length + ' · ' + people + ' de ' + plan.people + ' personas' + pace() : '';
     $('list').replaceChildren(...state.map(s => {
       const li = node('li', null, 'mc-batch-item'), text = node('p'); li.dataset.state = s.state;
       text.append(node('span', 'Tanda ' + s.batch.index + ' · ' + s.batch.people + ' personas · legajos ' + s.batch.firstLegajo + ' a ' + s.batch.lastLegajo));
-      text.append(node('small', s.state === 'done' ? (s.confirmed ? 'Confirmada · neto ' : 'Lista en ' + s.seconds + ' s · neto ') + batchCalcMoney(s.totals.net) : s.state === 'running' ? 'Calculando…' : s.state === 'failed' ? s.error : 'En cola'));
+      text.append(node('small', s.state === 'done' ? (s.confirmed ? 'Confirmada · neto ' : 'Lista en ' + s.seconds + ' s · neto ') + batchCalcMoney(s.totals.net) : s.state === 'running' ? runningText(s) : s.state === 'failed' ? s.error : 'En cola'));
       li.append(node('b', String(s.batch.index)), text);
       if (s.state === 'failed') { const again = node('button', 'Repetir esta tanda', 'button secondary'); again.type = 'button'; again.disabled = busy; again.addEventListener('click', () => run(s)); li.append(again); }
       return li;
@@ -348,9 +367,10 @@ export function mountBatchCalc(host) {
     if (busy || !plan) return; busy = true;
     const queue = only ? [only] : state.filter(s => s.state !== 'done');
     try {
+      timer ??= setInterval(clock, 1000);
       boot ??= await getJson(RUN + '?resource=bootstrap');
       for (const item of queue) {
-        item.state = 'running'; item.error = ''; paint(); status('Calculando la tanda ' + item.batch.index + ' de ' + plan.batches.length + '. Podés seguir viendo esta pantalla; no la cierres.');
+        item.state = 'running'; item.error = ''; item.started = Date.now(); paint(); status('Calculando la tanda ' + item.batch.index + ' de ' + plan.batches.length + '. Podés seguir viendo esta pantalla; no la cierres.');
         const started = Date.now();
         try { item.totals = await calculate(item.batch, plan, boot, item.key); item.seconds = Math.round((Date.now() - started) / 1000); item.state = 'done'; }
         catch (e) { item.state = 'failed'; item.error = e.message; if (!e.uncertain) item.key = crypto.randomUUID(); if (e.status === 409 || e.status === 422) boot = null; paint(); status('La tanda ' + item.batch.index + ' no se calculó: ' + e.message); return; }
@@ -359,7 +379,7 @@ export function mountBatchCalc(host) {
       const left = state.filter(s => s.state !== 'done').length;
       status(left ? 'Quedan ' + left + (left === 1 ? ' tanda' : ' tandas') + ' por calcular.' : 'Convenio calculado. Revisá los totales y confirmalo acá abajo, o tanda por tanda en «Calcular».');
       if (!left) document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
-    } catch (e) { status(e.message); } finally { busy = false; paint(); }
+    } catch (e) { status(e.message); } finally { clearInterval(timer); timer = null; busy = false; paint(); }
   }
   // Busca, de la corrida más nueva a la más vieja, el estado vigente de cada persona pedida.
   async function findUndo() {

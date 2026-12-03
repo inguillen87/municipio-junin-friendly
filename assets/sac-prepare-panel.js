@@ -71,8 +71,8 @@ export async function readSemester(period) {
 
 export function mountSacPrepare(host) {
   if (!host || host.dataset.sacMounted) return null; host.dataset.sacMounted = '';
-  host.className = 'mc-quick-approvals';
-  host.innerHTML = '<header><h3>Preparar aguinaldo</h3><p>Toma la mejor remuneración del semestre (993 + 169 + 195 sin retroactivos, sumando todas las liquidaciones del mes salvo el bono) y los días liquidados menos suspensión, inasistencias y licencia sin goce, como GRH, y carga las novedades del aguinaldo para que otra persona las apruebe.</p></header>'
+  host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Preparar aguinaldo</h3><p>Toma la mejor remuneración del semestre (993 + 169 + 195 sin retroactivos, sumando todas las liquidaciones del mes salvo el bono) y los días liquidados menos suspensión, inasistencias y licencia sin goce, como GRH, y carga las novedades del aguinaldo para que otra persona las apruebe.</p></header>'
     + '<div class="mc-quick-row"><label>Aguinaldo de <select data-sac-period></select></label><button type="button" class="button secondary" data-sac-read>Ver bases</button> <button type="button" class="button" data-sac-load hidden>Cargar novedades del aguinaldo</button></div>'
     + '<p role="status" aria-live="polite" data-sac-status></p><div data-sac-table></div>';
   const $ = s => host.querySelector('[data-sac-' + s + ']');

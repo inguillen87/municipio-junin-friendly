@@ -150,7 +150,10 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
   for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, () => release(), {once: true});
   // Va antes que el aviso que escucha la campanita: cuando una pantalla registra algo, los circuitos se leen de nuevo.
   doc.addEventListener('mc:pending-refresh', () => reading.invalidate());
-  return mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: reading.read, inboxHref: sources.length ? '/nomina#resumen' : ''});
+  // Cada lectura avisa a la pantalla sólo cuántas propuestas puede decidir esta cuenta por circuito (Novedades muestra
+  // «Tenés N cosas para aprobar» arriba de todo). Sin nombres, legajos ni fundamentos.
+  const announced = async () => { const r = await reading.read(); try { doc.dispatchEvent(new CustomEvent('mc:pending-counts', {detail: {circuits: r.circuits.map(c => ({key: c.key, title: c.title, href: c.href, count: c.count ?? null, reviewable: c.reviewable ?? null, error: c.error === true}))}})); } catch { /* sólo aviso */ } return r; };
+  return mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: announced, inboxHref: sources.length ? '/nomina#resumen' : ''});
 }
 
 if (typeof document !== 'undefined') {
