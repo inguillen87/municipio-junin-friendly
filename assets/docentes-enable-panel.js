@@ -2,6 +2,7 @@
 // 1) Propone en el maestro los importes docentes y las definiciones de conceptos que faltan.
 // 2) Cuando el maestro está aprobado, propone el programa con las reglas docentes verificadas contra GRH.
 // Nada se aplica solo: cada propuesta la aprueba otra persona en «Aprobar todo». No liquida ni paga.
+import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
 import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand, salaryRowKey} from './native-salary-catalog-model.js';
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
@@ -93,7 +94,8 @@ export async function proposeProgram(state, delta) {
     reason: withTeachers && !sac.length
       ? 'Correcciones docentes desde diciembre 2026: C13 presentismo según inasistencias (como 12 y 14); C14 antigüedad con la tabla leída «hasta N años» como GRH (6 años = 45 %). Noviembre no cambia.'
       : 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11) y aguinaldo desde diciembre (GRH tipo S). Laboratorio: C5 163/164 idénticos, C12 idéntico; aguinaldo docente verificado contra junio.'}, programme.salaryCatalog.items);
-  return post('/api/internal-own-payroll-program', payload);
+  // Con todos los convenios el programa supera los 4 MiB de un único envío: va por partes (308) cuando hace falta.
+  return postOwnProgramCommand(payload, {send: ownProgramSender()});
 }
 
 const PERIOD = '2026-11', PREV = '2026-10', AS_OF = '2026-11-30';
