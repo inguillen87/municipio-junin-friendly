@@ -21,6 +21,9 @@
 // 5. Aguinaldo: se agregan las reglas de tipo «sac» a cada convenio con reglas mensuales que todavía no las tenga.
 import {ownProgramRuleKey} from './own-payroll-program-model.js';
 import {buildSac} from './sac-program-compose.js';
+import {officialTotalsPolicySha256} from './own-payroll-official-totals.js';
+import {sourceCoverageInventorySha256} from './own-payroll-source-coverage.js';
+import {policySha256} from './own-payroll-policy-validity.js';
 
 export const DEC_PERIOD = '2026-12';
 export const NOV_PERIOD = '2026-11';
@@ -151,9 +154,66 @@ const treat = (def, rule, reference, from = null) => {
   def.periodParticipation.treatments.push(base ? {...structuredClone(base), ruleKey: key} : {ruleKey: key, reference, treatment: 'declared_formula'});
 };
 
+
+// Políticas que la corrida exige para cada tipo de liquidación (totales oficiales y cobertura de fuentes): las de la 2.ª
+// liquidación y del aguinaldo se arman desde las mensuales de diciembre del mismo convenio. Sin ellas la captura de una
+// corrida «vacation» o «sac» se detiene (OWN_RUN_OFFICIAL_POLICY_REQUIRED / OWN_RUN_SOURCE_COVERAGE_POLICY_REQUIRED).
+// Totales: 993 = conceptos remunerativos del tipo, 994 = no remunerativos, 996 = descuentos, 990 = contribuciones.
+// Cobertura: cada fila de origen (codliq de GRH) conserva su huella; la que se paga en el tipo pasa a «rule»; la que se
+// paga sólo en la mensual queda excluida «fuera del tipo de liquidación» con la propia fila de origen como evidencia; las
+// exclusiones mensuales que siguen valiendo se conservan; los totales se conservan.
+const NATURE_TOTAL = {remuneration: '993', non_remuneration: '994', family_allowance: '995', deduction: '996', employer_contribution: '990'};
+const usedKeys = (node, found) => { if (!node || typeof node !== 'object') return found; if (node.op === 'input' || node.op === 'match') found.add(node.key); for (const v of Object.values(node)) if (v && typeof v === 'object') usedKeys(v, found); return found; };
+export function typePolicies(def, agreementCode, type, validUntil, report) {
+  const added = [];
+  const rules = def.rules.filter(r => r.agreementCode === agreementCode && r.liquidationTypes.includes(type) && live(r, DEC_PERIOD));
+  const payable = rules.filter(r => r.nature !== 'auxiliary');
+  // Totales oficiales.
+  // Con sucesión, la vigente es la de inicio más reciente (la anterior abierta queda reemplazada por su sucesora).
+  const latest = list => { const max = list.reduce((a, p) => p.validFrom > a ? p.validFrom : a, ''); return list.filter(p => p.validFrom === max); };
+  const official = latest((def.officialTotalsPolicies ?? []).filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && p.version === 'own-payroll-official-totals.v2' && live(p, DEC_PERIOD)));
+  if (def.officialTotalsPolicies && !def.officialTotalsPolicies.some(p => p.agreementCode === agreementCode && p.liquidationType === type && live(p, DEC_PERIOD))) {
+    if (official.length !== 1) fail('DEC_POLICY', 'El convenio ' + agreementCode + ' no tiene una única política mensual de totales oficiales para diciembre.');
+    const contributions = {'990': [], '993': [], '994': [], '995': [], '996': []};
+    for (const r of payable) { const t = NATURE_TOTAL[r.nature]; if (!t) fail('DEC_POLICY', 'Naturaleza sin total oficial: ' + r.nature); contributions[t].push(r.code); }
+    for (const k of Object.keys(contributions)) contributions[k] = [...new Set(contributions[k])].sort((a, b) => a.localeCompare(b, 'en', {numeric: false}));
+    const c = {...structuredClone(official[0]), liquidationType: type, validFrom: DEC_PERIOD, validUntil, supersedes: null, contributions,
+      sourceReference: (type === 'sac' ? 'Aguinaldo C' + agreementCode + ' dic-2026: 993 = 3; 996 = descuentos; como GRH tipo S' : 'Bono C' + agreementCode + ' dic-2026: 994 = 550; 996 = OSEP; 990 = 701; como GRH tipo V') + ' (Acta 007/2026).'};
+    for (const k of Object.keys(c.contributions)) c.contributions[k].sort();
+    c.policyId = ('officialTotalsPolicies.' + agreementCode + '.' + DEC_PERIOD + '.' + type + '.' + officialTotalsPolicySha256({...c, policyId: 'x'}).slice(0, 32)).slice(0, 128);
+    def.officialTotalsPolicies.push(c); added.push('totales oficiales');
+  }
+  // Cobertura de fuentes.
+  const coverage = latest((def.sourceCoveragePolicies ?? []).filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && live(p, DEC_PERIOD)));
+  if (def.sourceCoveragePolicies && !def.sourceCoveragePolicies.some(p => p.agreementCode === agreementCode && p.liquidationType === type && live(p, DEC_PERIOD))) {
+    if (coverage.length !== 1) fail('DEC_POLICY', 'El convenio ' + agreementCode + ' no tiene una única cobertura mensual de fuentes para diciembre.');
+    const m = coverage[0], codes = new Set(payable.map(r => r.code)), auxCodes = new Set(rules.filter(r => r.nature === 'auxiliary').map(r => r.code));
+    const used = new Set(); for (const r of rules) usedKeys(r.expression, used);
+    const inventory = m.inventory.map(row => {
+      if (codes.has(row.code)) return {code: row.code, sourceRowSha256: row.sourceRowSha256, kind: 'rule'};
+      if (row.kind === 'total') return auxCodes.has(row.targetCode) ? structuredClone(row) : {code: row.code, sourceRowSha256: row.sourceRowSha256, kind: 'excluded', basis: {kind: 'outside_liquidation_type', applicableLiquidationTypes: ['monthly'], dispatchScope: 'whole_definition', evidenceSha256: row.sourceRowSha256}};
+      if (row.kind === 'excluded' || row.kind === 'excluded_total') {
+        const b = row.basis;
+        if (b?.kind === 'outside_liquidation_type' && b.applicableLiquidationTypes.includes(type)) fail('DEC_POLICY', 'La fila ' + row.code + ' del convenio ' + agreementCode + ' corresponde a «' + type + '» pero no tiene regla en ese tipo.');
+        if (b?.kind === 'outside_february_school_condition') return {code: row.code, sourceRowSha256: row.sourceRowSha256, kind: 'excluded', basis: {kind: 'outside_liquidation_type', applicableLiquidationTypes: ['monthly'], dispatchScope: 'whole_definition', evidenceSha256: row.sourceRowSha256}};
+        return structuredClone(row);
+      }
+      // «rule» o «input» de la mensual que no se paga en este tipo.
+      return {code: row.code, sourceRowSha256: row.sourceRowSha256, kind: 'excluded', basis: {kind: 'outside_liquidation_type', applicableLiquidationTypes: ['monthly'], dispatchScope: 'whole_definition', evidenceSha256: row.sourceRowSha256}};
+    });
+    const missing = [...codes].filter(c => !inventory.some(r => r.code === c));
+    if (missing.length) fail('DEC_POLICY', 'Reglas sin fila de origen en la cobertura del convenio ' + agreementCode + ': ' + missing.join(', ') + '.');
+    const nativeInputs = m.nativeInputs.filter(n => n.bindingKeys.every(k => used.has(k))).map(n => structuredClone(n));
+    const c = {...structuredClone(m), liquidationType: type, validFrom: DEC_PERIOD, validUntil, supersedes: null, inventory, nativeInputs, expectedSourceRows: inventory.length, inventorySha256: sourceCoverageInventorySha256(inventory)};
+    c.policyId = ('sourceCoveragePolicies.' + agreementCode + '.' + DEC_PERIOD + '.' + type + '.' + policySha256({...c, policyId: 'x'}).slice(0, 32)).slice(0, 128);
+    def.sourceCoveragePolicies.push(c); added.push('cobertura de fuentes');
+  }
+  if (added.length && report) report.policies.push('C' + agreementCode + ' ' + type + ': ' + added.join(' y '));
+}
+
 /** Programa de diciembre: garantía como parámetro, bono en la 2.ª liquidación, premios sin norma y aguinaldo. */
 export function decemberProgram(definition) {
-  const def = structuredClone(definition), report = {guarantee: [], bonus: [], blocked: [], sac: [], notes: [], citationsFixed: 0};
+  const def = structuredClone(definition), report = {guarantee: [], bonus: [], blocked: [], sac: [], policies: [], notes: [], citationsFixed: 0};
   {const c = fixSeniorityCitation(def.rules); def.rules = c.list; report.citationsFixed = c.fixed;}
   const agreements = [...new Set(def.rules.filter(r => r.liquidationTypes.includes('monthly')).map(r => r.agreementCode))].sort((a, b) => Number(a) - Number(b));
   // 4. Premios sin norma: cerrar en noviembre cualquier regla vigente en diciembre.
@@ -214,6 +274,11 @@ export function decemberProgram(definition) {
   const sacMissing = agreements.filter(a => !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   let result = def;
   if (sacMissing.length) { const s = buildSac(def, sacMissing); result = s.d; report.sac.push(...s.report); }
+  // Políticas por tipo para que la corrida de la 2.ª liquidación y la del aguinaldo puedan capturarse.
+  for (const a of agreements) {
+    if (result.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('vacation') && live(r, DEC_PERIOD))) typePolicies(result, a, 'vacation', DEC_PERIOD, report);
+    if (result.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac') && live(r, DEC_PERIOD))) typePolicies(result, a, 'sac', DEC_PERIOD, report);
+  }
   return {definition: result, report};
 }
 

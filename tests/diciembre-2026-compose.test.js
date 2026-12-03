@@ -112,6 +112,9 @@ test('bono 550 de diciembre en la 2.ª liquidación: 240.000 a clases 3-A..13-I,
   assert.equal(a1['600'], undefined); assert.equal(a1['703'], undefined); assert.equal(a1['1'], undefined, 'no se liquida el básico en la 2.ª liquidación');
   assert.equal(amounts(r, 2)['550'], '240000.00');
   assert.equal(amounts(r, 3)['550'] ?? '0.00', '0.00', 'clase 18: fuera del acta');
+  // Un contrato sin 550 no produce pago en la 2.ª liquidación: neto 0 (la corrida oficial rechaza netos ≤ 0, así que ese
+  // contrato se deja fuera de la selección, como los 16 legajos de la V de noviembre que sólo tenían totalizadores).
+  for (const c of ['550', '601', '604', '682', '685', '701', '800000994', '800000998', '800000999']) assert.equal(amounts(r, 3)[c] ?? '0.00', '0.00', c);
   assert.equal(amounts(r, 4)['682'], '3600.00', 'OSEP indirectos 1,5 % del bono');
   const tot = r.rows.filter(x => x.contractId.endsWith('000000000001') && x.conceptCode === '800000998');
   assert.equal(tot[0]?.amount ?? null, String((240000 - 12000 - 600 - 1800).toFixed(2)));

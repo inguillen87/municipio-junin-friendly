@@ -99,7 +99,7 @@ test('the liquidation type travels with the plan and only known types are offere
   assert.equal(batchCalcPlan(roster(5), { agreement: 'PERSONAL INTERINO', period: '2026-11' }).liquidationType, 'monthly');
   assert.equal(batchCalcPlan(roster(5), { agreement: 'PERSONAL INTERINO', period: '2026-11', liquidationType: 'vacation' }).liquidationType, 'vacation');
   assert.throws(() => batchCalcPlan(roster(5), { agreement: 'PERSONAL INTERINO', period: '2026-11', liquidationType: 'bonus' }), /tipo de liquidación/);
-  assert.equal(batchCalcType('vacation').reason, 'Segunda liquidación'); assert.equal(batchCalcType('x').value, 'monthly');
+  assert.equal(batchCalcType('vacation').reason, 'Bono no remunerativo'); assert.equal(batchCalcType('x').value, 'monthly');
   const runs = [{ id: 'm', period: '2026-11', liquidationType: 'monthly', createdAt: '2026-11-27T10:00:00Z' }, { id: 'v', period: '2026-11', liquidationType: 'vacation', createdAt: '2026-11-27T11:00:00Z' }];
   assert.deepEqual(batchCalcUndoRuns(runs, '2026-11', 'vacation').map(r => r.id), ['v']); assert.deepEqual(batchCalcUndoRuns(runs, '2026-11').map(r => r.id), ['m']);
 });

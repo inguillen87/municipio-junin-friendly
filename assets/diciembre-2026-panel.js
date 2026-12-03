@@ -41,7 +41,7 @@ export async function decemberState() {
   const salaryNext = decemberSalaryItems(salary.catalog.items, needs);
   const salaryMissing = salaryNext.report.contribution703.length + salaryNext.report.citationsFixed + salaryNext.report.scalesAdded + salaryNext.report.parametersAdded + salaryNext.report.conceptsAdded.length;
   const programNext = decemberProgram(def);
-  const programMissing = programNext.report.citationsFixed + programNext.report.guarantee.length + programNext.report.bonus.length + programNext.report.blocked.length + programNext.report.sac.length;
+  const programMissing = programNext.report.policies.length + programNext.report.citationsFixed + programNext.report.guarantee.length + programNext.report.bonus.length + programNext.report.blocked.length + programNext.report.sac.length;
   return {salary, programme, needs, salaryNext, salaryMissing, programNext, programMissing,
     salaryPending: salary.proposals.some(p => p.status === 'pending'),
     programPending: programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)};
