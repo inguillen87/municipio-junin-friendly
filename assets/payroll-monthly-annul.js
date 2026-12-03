@@ -120,7 +120,9 @@ export function mountMonthlyAnnul(host,{request,onLockChange,onChanged,onAccessI
  });
  refresh.addEventListener('click',reload);period.addEventListener('change',()=>{epoch++;selected.clear();opened=null;invalidate();data=null;receiptNotice='';update();say('Cambió el período. Consultá para obtener una revisión completa vigente.');});
  for(const control of [mode,search])control.addEventListener(control===search?'input':'change',()=>{page=1;update();});
- for(const control of [reason,decision])control.addEventListener(control===reason?'input':'change',()=>{invalidate();receiptNotice='';update();});
+ // Los motivos predefinidos (reason-defaults.js) completan el motivo vacío por su cuenta, sin que la persona lo cambie:
+ // eso no retira la revisión abierta. Sí la retira un cambio de la persona o un motivo distinto del ya revisado.
+ for(const control of [reason,decision])control.addEventListener(control===reason?'input':'change',event=>{if(control===reason&&!event.isTrusted&&!plan){receiptNotice='';update();return;}invalidate();receiptNotice='';update();});
  confirm.addEventListener('change',update);previous.addEventListener('click',()=>{if(idle()){page--;update();}});next.addEventListener('click',()=>{if(idle()){page++;update();}});
  selectPage.addEventListener('click',()=>{if(!idle())return;const ids=filtered().slice((page-1)*20,page*20).filter(i=>i.canPropose).map(i=>i.batchId),combined=new Set([...selected,...ids]);if(combined.size>100){say('La selección supera 100 lotes. No se omitió ni dividió ninguno.');return;}ids.forEach(id=>selected.add(id));opened=null;invalidate();update();});
  reset.addEventListener('click',()=>{if(idle()){selected.clear();opened=null;invalidate();update();}});close.addEventListener('click',()=>{if(idle()){opened=null;invalidate();update();}});
