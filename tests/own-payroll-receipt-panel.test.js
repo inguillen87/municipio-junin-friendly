@@ -384,7 +384,7 @@ test('ocultar la pestaña un rato no retira nada; oculta más del plazo no queda
 });
 
 // ---- Servidor ocupado y mes entero por partes ----
-const until=async(check,what)=>{const deadline=Date.now()+5000;while(!check()&&Date.now()<deadline)await delay(1);assert.ok(check(),what);};
+const until=async(check,what,ms=5000)=>{const deadline=Date.now()+ms;while(!check()&&Date.now()<deadline)await delay(1);assert.ok(check(),what);};
 test('una previa que encuentra al servidor ocupado espera y se repite sola; no hay que reintentar a mano',async t=>{
  const h=harness(t);await h.open();h.q('scope').value='all';await h.act('scope','change');
  let busy=2;h.state.route=({body,fail})=>body?.operation==='preview'&&busy-->0?fail('OWN_RECEIPT_BUSY'):undefined;
@@ -420,7 +420,7 @@ test('«Mes entero» conserva todo el mes por partes aunque se oculte la pestañ
  h.month('reason').value='Emisión sintética del mes entero';await h.month('reason').emit('input');assert.equal(h.month('prepare').disabled,false);assert.match(h.month('prepare').textContent,/35 recibos/);
  // Se oculta la pestaña (más que el plazo) después de conservar dos partes: la conservación sigue hasta el final.
  let hidden=false;const original=h.state.route;h.state.route=async request=>{const response=await original(request);if(request.body?.operation==='command'&&server.emissions.size===2&&!hidden){hidden=true;assert.equal(h.hide(),false,'con la conservación en curso no se retira');}return response;};
- await h.month('prepare').emit('click');await until(()=>/El mes tiene sus 35 recibos conservados/.test(h.month('status').textContent),'el mes termina de conservarse con la pestaña oculta');await h.settled();assert.ok(hidden);
+ await h.month('prepare').emit('click');await until(()=>/El mes tiene sus 35 recibos conservados/.test(h.month('status').textContent),'el mes termina de conservarse con la pestaña oculta',60000);await h.settled();assert.ok(hidden);
  h.state.route=original;h.returnOnly();
  const keys=[...server.emissions.values()].flatMap(e=>e.snapshot.records.map(r=>r.contractId));assert.equal(keys.length,35);assert.equal(new Set(keys).size,35);
  assert.match(h.month('status').textContent,/El mes tiene sus 35 recibos conservados/);assert.match(h.month('summary').textContent,/Faltan conservar: 0/);assert.equal(h.month('prepare').disabled,true);

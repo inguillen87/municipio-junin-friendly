@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {requestedNoveltyBatch,verifyMonthlyBatch} from '../assets/payroll-native-monthly-model.js';
 import {fixture,id,principal,session} from './fixtures/grh-import-synthetic.js';
 import {reviewGrhImport,prepareGrhImport} from '../lib/internal-grh-import.js';
+import {privacyGlobals} from './helpers/page-privacy.js';
 
 test('a saved batch link selects only one exact opaque batch, independently of other view filters',()=>{
  assert.equal(requestedNoveltyBatch('?batchId='+id(900)+'&period=2026-08'),id(900));
@@ -25,7 +26,7 @@ async function reader({query='?batchId='+id(900),capabilities=['payroll.novelty.
  const source=fs.readFileSync('assets/payroll-novelty-workbench.js','utf8');
  const begin=source.indexOf('async function openBatch('),end=source.indexOf('\nfunction transitionInput(',begin);
  assert.ok(begin>0&&end>begin);
- const context={requestedNoveltyBatch,URL,encodeURIComponent,document:{hidden:false},detailReadVersion:0,clearBatchDetail(){context.detailReadVersion++;},location:{href:'https://municontrol.test/novedades-nomina.html'+query},API_URL:'/api/internal-payroll-novelties',readBlocked:blocked,hasCapability:cap=>capabilities.includes(cap),setBusy(){},showMessage:(...args)=>messages.push(args),errorMessage:error=>error.message,renderBatchDetail:payload=>{verifyMonthlyBatch(payload.data,{mode:'detail'});renders.push(payload.data);},api:async(...args)=>{requests.push(args);if(denied)throw Object.assign(Error('No autorizado'),{status:403});return{ok:true,data:detail};}};
+ const context={...privacyGlobals(()=>context.document),requestedNoveltyBatch,URL,encodeURIComponent,document:{hidden:false},detailReadVersion:0,clearBatchDetail(){context.detailReadVersion++;},location:{href:'https://municontrol.test/novedades-nomina.html'+query},API_URL:'/api/internal-payroll-novelties',readBlocked:blocked,hasCapability:cap=>capabilities.includes(cap),setBusy(){},showMessage:(...args)=>messages.push(args),errorMessage:error=>error.message,renderBatchDetail:payload=>{verifyMonthlyBatch(payload.data,{mode:'detail'});renders.push(payload.data);},api:async(...args)=>{requests.push(args);if(denied)throw Object.assign(Error('No autorizado'),{status:403});return{ok:true,data:detail};}};
  vm.runInNewContext(source.slice(begin,end)+'\nthis.openRequestedBatch=openRequestedBatch;',context);
  await context.openRequestedBatch();return{requests,renders,messages,f};
 }
