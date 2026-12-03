@@ -58,8 +58,11 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Usuarios, roles y permisos', '/administracion', 'usuario usuarios rol roles permiso permisos invitar cuenta cuentas acceso administrador'],
   ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
   ['Entregas de la oficina: embargos, tope 45 %, cajas, ART, Casa de Gobierno y SEOS', '/nomina#entregas-oficina', 'entregas oficina planilla planillas nota notas embargo embargos alimentario alimentarios comercial judicial juzgado cuota alimentaria cbu 609 670 tope 45 excedido excedidos cajas asistenciales canon ordenanza tarifaria galeno resumen art masa salarial alicuota casa de gobierno planilla informativa total general tesoreria contaduria seos preliquidacion rendicion jardines maternales ddjj declaracion jurada cargos aporte estatal dge educacion privada'],
+  ['OSEP y Seguro Mutual: archivos del mes (MuniControl)', '/nomina#osep-seguro', 'osep obra social seguro mutual caja de seguro arraigo garantia garantía mayores mayor dedicacion full full time 206 121 txt archivo mensual cierre propio'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {
   const q = normalizeMenuText(query); if (!q) return [];
-  return MENU_SHORTCUTS.filter(s => matchesMenuQuery(s.label + ' ' + s.keywords, q)).slice(0, limit);
+  // Primero los atajos cuyo título contiene lo que se escribió tal cual («osep», «seguro mutual»); después, el orden de la lista.
+  const found = MENU_SHORTCUTS.filter(s => matchesMenuQuery(s.label + ' ' + s.keywords, q)), titled = s => normalizeMenuText(s.label).includes(q);
+  return [...found.filter(titled), ...found.filter(s => !titled(s))].slice(0, limit);
 }

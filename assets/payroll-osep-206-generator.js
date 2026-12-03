@@ -1,7 +1,9 @@
 // OSEP 206: definición histórica de GRH, tabla reporte + columnas visibles,
-// contrastada con los dos TXT y la planilla de agosto de 2026. No homologa
-// la presentación institucional. Los importes llegan explícitos en centavos;
-// este módulo no calcula sueldos ni convierte datos faltantes en cero.
+// contrastada con los dos TXT y la planilla de agosto de 2026. El archivo tiene
+// el mismo diseño que la oficina manda hoy; lo manda la oficina: MuniControl lo
+// arma y lo descarga, no presenta nada ante OSEP. Que el diseño coincida no es
+// una aceptación de OSEP. Los importes llegan explícitos en centavos; este
+// módulo no calcula sueldos ni convierte datos faltantes en cero.
 import {
   PAYROLL_HEALTH_FIXED_WIDTH_PROFILES,
   PAYROLL_HEALTH_FIXED_WIDTH_MAX_BYTES,
@@ -51,7 +53,8 @@ export const PAYROLL_OSEP_206_FIELDS = deepFreeze([
 
 export const PAYROLL_OSEP_206_PROFILE = deepFreeze({
   contractVersion: PAYROLL_OSEP_206_CONTRACT_VERSION,
-  activation: 'PREPARATION_ONLY',
+  // El archivo es para que la oficina lo descargue y lo mande; MuniControl no presenta nada.
+  activation: 'OFFICE_DOWNLOAD', sameLayoutAsOfficeFile: true, submittedBy: 'office', municontrolSubmits: false,
   baseProfile: PAYROLL_OSEP_206_BASE_PROFILE,
   supportedProfiles: [PAYROLL_OSEP_206_BASE_PROFILE, PAYROLL_OSEP_206_TERMINAL_PROFILE],
   organization: 'OSEP', encoding: 'windows-1252', lineEnding: 'CRLF', bom: 'forbidden',
@@ -70,8 +73,8 @@ export const PAYROLL_OSEP_206_PROFILE = deepFreeze({
     { sourceRef: 'osep-206-august-2026-municipal-4663293e', sha256: '4663293ee89ee6ff745615c0936304a4d7773782f1cd1e0f9cf88150a7c9d5c8', rowsTotal: 731, amountComparisons: 7310, profileId: PAYROLL_OSEP_206_TERMINAL_PROFILE },
   ],
   terminalPolicy: 'Optional opaque record only in the explicitly chosen observed profile; its institutional meaning is not inferred.',
-  generationAllowed: true, officialSubmissionAllowed: false, homologated: false,
-  homologationRequirement: 'Conciliar el período completo generado desde el cierre de MuniControl contra la salida GRH y sus controles antes de presentación institucional.',
+  generationAllowed: true, homologated: false,
+  homologationRequirement: 'Antes del primer envío, la oficina compara el período completo generado desde el cierre de MuniControl con la salida de GRH y sus controles. OSEP todavía no recibió un archivo armado por MuniControl.',
 });
 
 export class PayrollOsep206Error extends Error {
@@ -184,7 +187,7 @@ export function renderPayrollOsep206(rows, options = {}) {
   return Object.freeze({ contractVersion: PAYROLL_OSEP_206_CONTRACT_VERSION, profileId, period: normalized[0].period,
     recordCount: normalized.length, terminalRecordCount: terminal ? 1 : 0, byteLength, bytes,
     totalsCents: Object.freeze(Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, v.toString()]))),
-    activation: 'PREPARATION_ONLY', officialSubmissionAllowed: false });
+    activation: 'OFFICE_DOWNLOAD', submittedBy: 'office', municontrolSubmits: false });
 }
 
 export function parsePayrollOsep206(bytes, options = {}) {
@@ -224,5 +227,5 @@ export function parsePayrollOsep206(bytes, options = {}) {
   validateRows(rows);
   return deepFreeze({ contractVersion: PAYROLL_OSEP_206_CONTRACT_VERSION, profileId, rows,
     recordCount: rows.length, terminalRecordCount: terminal ? 1 : 0, baseProfileKnown: true,
-    activation: 'PREPARATION_ONLY', officialSubmissionAllowed: false });
+    activation: 'OFFICE_DOWNLOAD', submittedBy: 'office', municontrolSubmits: false });
 }

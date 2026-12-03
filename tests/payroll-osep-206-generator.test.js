@@ -32,8 +32,9 @@ test('el manifiesto cubre exactamente los 206 bytes: siete ceros + TipoDoc, lega
   assert.deepEqual([byId.catastrophicVoluntaryCents.start, byId.catastrophicStudentCents.end], [165, 184]);
   assert.deepEqual(byId.subjectSalaryCents.sourceConceptCodes, ['993', '994']);
   assert.deepEqual(byId.voluntaryPureCents.sourceConceptCodes, ['602', '608']);
-  assert.equal(PAYROLL_OSEP_206_PROFILE.officialSubmissionAllowed, false);
-  assert.equal(PAYROLL_OSEP_206_PROFILE.activation, 'PREPARATION_ONLY');
+  // El archivo es el que la oficina descarga y manda: MuniControl no presenta nada ante OSEP.
+  assert.equal(PAYROLL_OSEP_206_PROFILE.municontrolSubmits, false); assert.equal(PAYROLL_OSEP_206_PROFILE.submittedBy, 'office');
+  assert.equal(PAYROLL_OSEP_206_PROFILE.activation, 'OFFICE_DOWNLOAD'); assert.equal(PAYROLL_OSEP_206_PROFILE.homologated, false);
   assert.ok(Object.isFrozen(PAYROLL_OSEP_206_FIELDS) && Object.isFrozen(PAYROLL_OSEP_206_FIELDS[0]));
 });
 
@@ -131,5 +132,5 @@ test('el lector aplica las mismas invariantes que el generador y el terminal só
   throwsCode(() => parsePayrollOsep206(new Uint8Array([...one.slice(0, 100), 0x41, ...one.slice(100)])), 'OSEP_206_RECORD_WIDTH');
   throwsCode(() => parsePayrollOsep206(new Uint8Array(0)), 'OSEP_206_SOURCE_INVALID');
   throwsCode(() => parsePayrollOsep206(new Uint8Array(8 * 1024 * 1024 + 1)), 'OSEP_206_SOURCE_TOO_LARGE');
-  assert.equal(parsePayrollOsep206(two).officialSubmissionAllowed, false);
+  assert.equal(parsePayrollOsep206(two).municontrolSubmits, false);
 });
