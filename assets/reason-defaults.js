@@ -11,6 +11,8 @@
 // Un campo con data-mc-reason-default="off" queda como está; con data-mc-reason="module" el texto lo pone la pantalla y
 // aquí sólo se completa, si sigue vacío, al enviar.
 
+import {pageWithdrawn} from './page-privacy.js';
+
 export const REASON_KINDS = Object.freeze({
   approve: {noun: 'Aprobación', reason: 'Revisado: coincide con la documentación del período.', frequent: ['Revisado contra la documentación respaldatoria: sin diferencias.', 'Revisado contra el período anterior: los cambios son los esperados.', 'Aprobado según lo dispuesto por la autoridad competente.']},
   reject: {noun: 'Rechazo', reason: 'No coincide con la documentación del período; se devuelve para corregir.', frequent: ['Faltan datos o documentación respaldatoria.', 'Los importes o cantidades no coinciden con la documentación.', 'Corresponde a otro período o a otro alcance.', 'Se volverá a preparar con los datos corregidos.']},
@@ -123,7 +125,11 @@ function contextOf(field) {
 function decisionKind(field) {
   for (const el of levels(field)) {
     const radio = el.querySelector('input[type=radio]:checked'); if (radio) { const k = reasonKind(radio.value + ' ' + ownText(radio.closest('label') || radio.parentElement)); if (k) return k; }
-    for (const s of el.querySelectorAll('select:not([data-mc-reason-pick])')) { if (/motivo/i.test(labelText(s)) || !(/decisi|acci[oó]n|resoluci|resultado/i.test(labelText(s)) || [...s.options].some(o => /^(approve|reject|annul|void|cancel|return|revoke)$/i.test(o.value)))) continue; const opt = s.selectedOptions?.[0]; const k = reasonKind((s.value || '') + ' ' + (opt?.textContent || '')); if (k && ['approve', 'reject', 'return', 'annul', 'cancel', 'revoke', 'correct', 'confirm', 'close'].includes(k) && [...s.options].some(o => reasonKind(o.value + ' ' + o.textContent) !== k)) return k; }
+    for (const s of el.querySelectorAll('select:not([data-mc-reason-pick])')) {
+      // Una decisión que pertenece a la sección de otro motivo (por ejemplo, la decisión de quien aprueba junto al motivo de
+      // la propuesta) no cambia el tipo de este campo: si no, al elegir «Aprobar» se reescribe el motivo de la propuesta.
+      const home = s.closest(SCOPE); if (home && !home.contains(field) && [...managed.keys()].some(f => f !== field && home.contains(f))) continue;
+      if (/motivo/i.test(labelText(s)) || !(/decisi|acci[oó]n|resoluci|resultado/i.test(labelText(s)) || [...s.options].some(o => /^(approve|reject|annul|void|cancel|return|revoke)$/i.test(o.value)))) continue; const opt = s.selectedOptions?.[0]; const k = reasonKind((s.value || '') + ' ' + (opt?.textContent || '')); if (k && ['approve', 'reject', 'return', 'annul', 'cancel', 'revoke', 'correct', 'confirm', 'close'].includes(k) && [...s.options].some(o => reasonKind(o.value + ' ' + o.textContent) !== k)) return k; }
   }
   return null;
 }
@@ -163,7 +169,11 @@ function compose(field, st) {
 }
 function write(field, st, value) {
   st.written = value; if (field.value === value) return;
-  field.value = value; field.dispatchEvent(new Event('input', {bubbles: true})); field.dispatchEvent(new Event('change', {bubbles: true}));
+  field.value = value;
+  // Un motivo de una sección que no está a la vista se completa en silencio: avisar el cambio haría que esa pantalla
+  // retirara lo que la persona está revisando en la sección visible (por ejemplo, la decisión de quien aprueba).
+  if (st.widget && !shown(st)) return;
+  field.dispatchEvent(new Event('input', {bubbles: true})); field.dispatchEvent(new Event('change', {bubbles: true}));
 }
 function paintWidget(field, st) {
   const w = st.widget, k = REASON_KINDS[st.kind];
@@ -179,13 +189,15 @@ function paintWidget(field, st) {
   const label = labelOf(field), hidden = !!(field.hidden || label?.hidden); if (w.hidden !== hidden) w.hidden = hidden;
 }
 function refresh(field, st, {force = false} = {}) {
+  // Con los datos retirados por la pestaña oculta (page-privacy.js) no se vuelve a escribir nada en el campo: lo vaciado queda vacío.
+  if (pageWithdrawn()) { paintWidget(field, st); return; }
   const asked = force, kind = fieldKind(field, st); if (kind !== st.kind) { st.kind = kind; force = true; }
   if (st.mode === 'module' && !field.value.trim() && !asked) { paintWidget(field, st); return; }
   const value = compose(field, st);
   if (force || field.value === st.written || !field.value.trim()) write(field, st, value);
   paintWidget(field, st);
 }
-const STYLE = '.mc-reason-sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}.mc-reason{display:grid;gap:4px;margin:4px 0 8px;min-width:0;max-width:100%}.mc-reason>label{display:grid;gap:2px;min-width:0}.mc-reason select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}.mc-reason-preview{margin:0;font-size:.88em;opacity:.8;overflow-wrap:anywhere}.mc-reason-preview::before{content:"Se registra: ";font-weight:600}.mc-reason-note>summary{cursor:pointer;font-size:.9em;opacity:.8}.mc-reason-note textarea{width:100%;box-sizing:border-box}';
+const STYLE = '.mc-reason-sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}.mc-reason{display:grid;gap:4px;margin:4px 0 8px;min-width:0;max-width:100%}.mc-reason>label{display:grid;gap:2px;min-width:0}.mc-reason select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}.mc-reason-preview{margin:0;font-size:.88em;opacity:.8;overflow-wrap:anywhere}.mc-reason-preview::before{content:"Se registra: ";font-weight:600}.mc-reason-note>button{justify-self:start;padding:0;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-size:.9em;opacity:.8}.mc-reason-note textarea{width:100%;box-sizing:border-box}';
 // El campo original sale de la vista pero no del documento: sigue accesible por su nombre (lectores de pantalla y
 // pruebas automáticas lo encuentran) y fuera del orden de tabulación; lo que se ve es el selector y la nota.
 function tuck(el) { if (!el || el.classList.contains('mc-reason-sr')) return; el.classList.add('mc-reason-sr'); }
@@ -199,9 +211,12 @@ function manage(field) {
   const pick = document.createElement('label'); pick.textContent = 'Motivo';
   st.select = document.createElement('select'); st.select.dataset.mcReasonPick = '1'; pick.append(st.select);
   st.preview = document.createElement('p'); st.preview.className = 'mc-reason-preview'; st.preview.setAttribute('aria-live', 'polite'); st.preview.dataset.mcReasonPreview = '1';
-  const details = document.createElement('details'); details.className = 'mc-reason-note';
-  const summary = document.createElement('summary'); summary.textContent = 'Agregar una nota (opcional)';
+  // La nota se abre con un botón y no con <details>/<summary>: el selector queda dentro de fichas que ya son <details> y
+  // un segundo <summary> adentro confundiría el resumen de la ficha (lectores de pantalla y pruebas).
+  const details = document.createElement('div'); details.className = 'mc-reason-note';
+  const summary = document.createElement('button'); summary.type = 'button'; summary.textContent = 'Agregar una nota (opcional)'; summary.setAttribute('aria-expanded', 'false');
   st.noteBox = document.createElement('textarea'); st.noteBox.rows = 2; st.noteBox.maxLength = 300; st.noteBox.dataset.mcReasonNote = '1'; st.noteBox.setAttribute('aria-label', 'Nota opcional');
+  st.noteBox.hidden = true; summary.addEventListener('click', () => { const open = st.noteBox.hidden; st.noteBox.hidden = !open; summary.setAttribute('aria-expanded', String(open)); if (open) st.noteBox.focus(); });
   details.append(summary, st.noteBox); w.append(pick, st.preview, details); st.widget = w;
   const anchor = label && label.contains(field) ? label : field;
   anchor.after(w);
@@ -246,14 +261,20 @@ function nearFields(el) {
 function beforeAction(event) {
   const button = event.target?.closest?.('button,input[type=submit]'); if (!button || button.closest('[data-mc-reason-widget]')) return;
   const k = buttonKindOf(button);
-  for (const f of nearFields(button)) {
-    const st = managed.get(f); sync(f, st);
+  // Si la sección del botón tiene su propio motivo, el botón sólo toca ese: «Revisar decisión» no reescribe el motivo de
+  // la propuesta que está al lado (y así no retira la revisión de quien aprueba).
+  const home = button.closest(SCOPE), own = home ? nearFields(button).filter(f => home.contains(f)) : [];
+  for (const f of own.length ? own : nearFields(button)) {
+    const st = managed.get(f); if (!shown(st)) continue; sync(f, st);
     if (k && k !== st.kind && !st.adopted && !decisionKind(f)) { st.buttonKind = k; st.choice = 'auto'; refresh(f, st, {force: true}); }
     ensure(f, st);
   }
 }
+// Sólo el motivo que está a la vista acompaña al botón: un campo de otra sección oculta (por ejemplo, el motivo de la
+// propuesta mientras se revisa una decisión) no se completa, porque escribirlo avisaría a esa pantalla de un cambio.
+function shown(st) { return !!st.widget?.isConnected && st.widget.getClientRects().length > 0; }
 function ensure(f, st) { if (!f.value.trim()) { st.adopted = ''; write(f, st, compose(f, st)); paintWidget(f, st); } }
-function onSubmit(event) { for (const f of [...managed.keys()].filter(x => event.target.contains?.(x))) { const st = managed.get(f); sync(f, st); ensure(f, st); } }
+function onSubmit(event) { for (const f of [...managed.keys()].filter(x => event.target.contains?.(x))) { const st = managed.get(f); if (!shown(st)) continue; sync(f, st); ensure(f, st); } }
 function onDecision(event) {
   const t = event.target; if (!(t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === 'radio')) || t.closest('[data-mc-reason-widget]')) return;
   for (const f of nearFields(t)) { const st = managed.get(f); st.buttonKind = null; sync(f, st); }

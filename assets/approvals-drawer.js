@@ -4,12 +4,11 @@
 // Debajo, «Esperando a otra persona (N)»: lo que preparaste vos (o que decide alguien con otro permiso), para saber que la
 // pelota la tiene otro. Reutiliza los mismos circuitos de «Aprobar todo lo del mes» (approvals-quick.js) y las tarjetas de
 // convenios calculados (run-confirm-*). El servidor vuelve a validar cada decisión y la separación de funciones.
-import {approveOne,loadQuickApprovals} from './approvals-quick.js';
+import {approveOne,loadQuickApprovals,quickApprovalsVisible} from './approvals-quick.js';
 import {approverSummary} from './novelty-approver-model.js';
 import {RUN_CONFIRM_CAPS,groupNet,runConfirmGroups,runConfirmMeta,runConfirmTitle,runsToInspect} from './run-confirm-model.js';
 import {ownLiquidationCommand,ownLiquidationStates} from './own-payroll-liquidation-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
-import {visibleApprovalSources} from './approvals-inbox-model.js';
 import {OWN_RUN_FULL_JSON} from './own-payroll-response.js';
 import {batchCalcMoney} from './payroll-batch-calc-model.js';
 
@@ -118,7 +117,7 @@ export function mountApprovalsDock({doc=document}={}){
   if(busy)return;busy=true;status.textContent='Buscando todo lo pendiente…';mineList.replaceChildren();othersList.replaceChildren();
   try{
    const p=periodNow(),tasks=[];
-   tasks.push(visibleApprovalSources(caps).length?loadQuickApprovals([shift(p,-1),p,shift(p,1)]).then(r=>{items=r.items;}).catch(()=>{items=[];}):Promise.resolve());
+   tasks.push(quickApprovalsVisible(caps)?loadQuickApprovals([shift(p,-1),p,shift(p,1)]).then(r=>{items=r.items;}).catch(()=>{items=[];}):Promise.resolve());
    tasks.push(RUN_CONFIRM_CAPS.every(c=>caps.has(c))?loadRunGroups().then(g=>{groups=g;}).catch(()=>{groups=[];}):Promise.resolve());
    await Promise.all(tasks);loadedAt=Date.now();
    const mine=[...groups.filter(g=>g.confirmable).map(g=>row(g,{run:true})),...items.filter(x=>x.canApprove).map(x=>row(x))];
@@ -140,7 +139,7 @@ export function mountApprovalsDock({doc=document}={}){
   try{const gate=globalThis.MuniControlCapabilityGate;const access=gate?await gate.ready:null;
    if(access?.tenantCapabilities)caps=new Set(access.tenantCapabilities);
    else{const r=await fetch('/api/internal-auth',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)return;caps=ownRunWorkspaceAccess(await r.json()).caps;}}catch{return;}
-  if(!visibleApprovalSources(caps).length&&!RUN_CONFIRM_CAPS.every(c=>caps.has(c)))return;dock.hidden=false;
+  if(!quickApprovalsVisible(caps)&&!RUN_CONFIRM_CAPS.every(c=>caps.has(c)))return;dock.hidden=false;
   // El número se recuerda unos minutos en esta pestaña; si no hay, se consulta cuando la pantalla terminó de cargar lo suyo.
   try{const c=JSON.parse(sessionStorage.getItem(CACHE)??'null');if(c&&Date.now()-c.at<180000&&Number.isInteger(c.mine)){bellMine=c.mine;}}catch{/* sin memoria */}
   paintCounts();

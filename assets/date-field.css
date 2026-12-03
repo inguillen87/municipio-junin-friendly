@@ -8,7 +8,9 @@
 .mc-date-pick:hover:not(:disabled){background:#e3f1ee}
 .mc-date-pick:focus-visible{outline:2px solid #167468;outline-offset:2px}
 .mc-date-pick:disabled{color:#9aa7b0;cursor:not-allowed}
-.mc-date-native{position:absolute!important;left:0;bottom:0;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+/* El original queda invisible y sin eventos, pero ocupa la misma caja que el campo visible: quien mida su posición o su
+   alto (pruebas, lectores de pantalla que resaltan la caja) obtiene la del campo que se ve. */
+.mc-date-native{position:absolute!important;left:0;top:0;bottom:0;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;box-sizing:border-box!important;opacity:0;pointer-events:none}
 .mc-date.is-invalid .mc-date-text{border-color:#b4581a!important;box-shadow:0 0 0 2px rgba(180,88,26,.18)}
 .mc-date-msg{position:static;flex:1 0 100%;order:3;margin-top:4px;color:#8a3f0d;font-size:12.5px;line-height:1.35;white-space:normal}
 .mc-date-msg[hidden]{display:none}
