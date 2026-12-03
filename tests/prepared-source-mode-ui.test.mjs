@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
+import {privacyGlobals} from './helpers/page-privacy.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const sourcePath=process.env.MC_OWNER_WORKSPACE_SOURCE??fileURLToPath(new URL('../assets/municipal-owner-adoption-workspace.js',import.meta.url));
@@ -49,6 +50,7 @@ async function harness(){
   './municipal-owner-adoption-workspace-model.js':{OWNER_SOURCE_MODES:modes,createOwnerAdoptionWorkspace:options=>{notify=options.onChange;return machine;}},
   './employment-adoption-changes-ui.js':{appendAdoptionChanges:()=>{}},
   './employment-adoption-mixed-cohort.js':{MIXED_ADOPTION_COHORT:'active-known-with-entry.v1'},
+  './page-privacy.js':privacyGlobals(()=>document),
  };
  const module=new vm.SourceTextModule(await fs.readFile(sourcePath,'utf8'),{context,identifier:sourcePath});
  await module.link(async specifier=>{const exports=dependencyMap[specifier];assert.ok(exports,'known dependency only');return new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context,identifier:specifier});});
