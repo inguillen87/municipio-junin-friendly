@@ -31,7 +31,7 @@ export function matchesMenuQuery(text,query){const value=normalizeMenuText(text)
 // Atajos del buscador: palabras que usa la gente (931, banco, aguinaldo, recibo…) → la pantalla exacta.
 // Sólo navegan: cada pantalla sigue pidiendo sus propios permisos.
 export const MENU_SHORTCUTS = Object.freeze([
-  ['F.931 del mes (MuniControl)', '/nomina#f931', 'f931 931 afip arca sicoss declaracion jurada aportes contribuciones seguridad social casa de gobierno tribunal de cuentas exportar expo'],
+  ['F.931 del mes: archivo SICOSS para Casa de Gobierno (MuniControl)', '/nomina#f931', 'f931 931 afip arca sicoss declaracion jurada aportes contribuciones seguridad social casa de gobierno tribunal de cuentas exportar expo'],
   ['Archivo del banco (MuniControl)', '/nomina#banco', 'banco bna nacion credicoop acreditacion transferencia txt cbu pagar pago sueldos deposito salida bancaria'],
   ['Archivos para entidades: mutuales, sindicatos y seguros', '/nomina#archivos-entidades', 'entidad entidades mutual mutuales sindicato sindicatos gremio gremios seguro seguros descuento descuentos cuota txt 76 posiciones ipv club osep exportar exportacion cierre propio'],
   ['Recibos de sueldo (MuniControl)', '/nomina#recibos', 'recibo recibos boleta comprobante sueldo haberes emitir'],
