@@ -1,5 +1,33 @@
 # OSEP 206 desde cierres propios: contrato de preparación
 
+## Actualización de diciembre de 2026: descarga para la oficina
+
+Desde Liquidaciones → **OSEP y Seguro Mutual** la oficina descarga el archivo de OSEP (206 posiciones) de un mes cerrado en MuniControl, junto con el de Seguro Mutual (121) y los archivos chicos de arraigo, garantía, mayor dedicación y full time. Qué es ese archivo, dicho sin vueltas:
+
+- Tiene **el mismo diseño** que la oficina manda hoy con GRH (20 columnas, 206 posiciones, Windows-1252, CRLF).
+- **Lo manda la oficina.** MuniControl lo arma y lo descarga; no presenta nada ante OSEP ni ante la Caja.
+- Que el diseño coincida **no es una aceptación de OSEP**: ningún archivo armado por MuniControl fue presentado todavía.
+
+Por eso el escritor (`assets/payroll-osep-206-generator.js`) ya no dice `PREPARATION_ONLY` ni `officialSubmissionAllowed`: dice `activation: 'OFFICE_DOWNLOAD'`, `submittedBy: 'office'`, `municontrolSubmits: false` y `homologated: false`.
+
+La descarga **no usa el adaptador de este documento** (`assets/own-osep-report-model.js`, que sigue sin pantalla y conserva sus rótulos de revisión). Usa `assets/own-agency-files-model.js`, que lee los cierres como «Archivos para entidades» (censo, cada cierre de a uno, padrón propio) y aplica estas reglas, distintas de las de abajo:
+
+| Tema | Adaptador de revisión (resto de este documento) | Descarga de la oficina (`own-agency-files-model.js`) |
+|---|---|---|
+| Concepto que la persona no tiene liquidado | Bloquea («no se supone cero») | Vale cero, como en GRH (`COALESCE`). Un **dato** que falta (DNI, nombre, total 993, jurisdicción) sí bloquea, por legajo |
+| Varias liquidaciones del mismo mes | Bloquea | La oficina marca qué tipos entran y **se suman por legajo**. GRH suma en este archivo todas las liquidaciones de la misma fecha (la consulta no filtra por tipo) |
+| Quién entra | Todo el cierre de la jurisdicción | Sólo quien tiene algún concepto de OSEP (701, 601, 602, 608, 603, 604, 682, 683, 684, 605, 685) distinto de cero; los demás se cuentan aparte |
+| Tipo de documento | Declaración por persona | Un código para todo el archivo, a la vista y configurable (por omisión `3`, el de la muestra); el padrón propio sólo guarda DNI |
+| Concursado | Declaración por persona | Lista de legajos que escribe la oficina en la pantalla (MuniControl no guarda ese dato); queda anotada en la planilla de control |
+| Nombre de más de 40 posiciones | Bloquea | Se corta a 40, como hace GRH (`RPAD`), y se cuenta |
+| Haberes sujetos a descuento | Auxiliares 993 + 994 obligatorios | Total 993 obligatorio; 994 sin renglón vale cero salvo que el cierre lo declare como total propio |
+| Neto | Auxiliar 998 conciliado con el neto | El neto guardado del cierre |
+| Registro final de 25 bytes | Perfil opcional | No se escribe (no sale de la definición de GRH) |
+
+Verificación de estas reglas con datos reales (hecha fuera del repositorio; acá sólo constan cantidades): con la liquidación de agosto de 2026 de GRH como entrada, las reglas de la descarga reproducen los dos archivos de OSEP enviados ese mes renglón por renglón (731 de 731 y 111 de 111) cuando se suman las liquidaciones de la misma fecha; con la mensual sola, 206 de 731 en la jurisdicción 42. El dato de concursado se tomó de la muestra.
+
+Lo que sigue describe el adaptador de revisión anterior y se conserva como referencia de sus decisiones.
+
 ## Resultado y alcance
 
 Este incremento implementa un adaptador puro de una fuente propia cerrada y verificada al generador OSEP 206 revisado. Incluye contrato de mapeo, declaraciones de identidad vinculadas a la fuente, observaciones por fila, controles monetarios y pruebas sintéticas. No agrega API, tabla, migración, botón, descarga automática ni escritura municipal.
@@ -10,7 +38,7 @@ El resultado conserva `activation: PREPARATION_ONLY`, `institutionalValidation: 
 
 - Repositorio: `inguillen87/municipio-junin-friendly`.
 - PR 262 inspeccionada en `b870f406fdc0d7a6a82112633a374b122ec1984b`. El modelo ART y sus verificadores se reutilizan sin modificar su contrato.
-- Generador corregido de OSEP: `assets/payroll-osep-206-generator.js`, SHA-256 `cbe8eae10706f3fadf396b41aae43304bb0d6cbb1ca1af2821ae67361cd7559c`. Es el candidato privado revisado de raíz, no la versión original incompleta de PR 258.
+- Generador corregido de OSEP: `assets/payroll-osep-206-generator.js` (la huella `cbe8eae1…7559c` corresponde a la versión de aquel incremento; en diciembre de 2026 cambiaron sólo sus rótulos de presentación, no el diseño). Es el candidato privado revisado de raíz, no la versión original incompleta de PR 258.
 - El procedimiento de lectura `own_art_report_source_v1` conserva todos los conceptos y el padrón de los cierres elegidos. Que su nombre diga ART no limita el contenido al cálculo 993+995.
 - Las fuentes históricas de GRH sólo justifican los códigos y el formato. Este adaptador no consulta GRH ni lo necesita durante la operación.
 

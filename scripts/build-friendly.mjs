@@ -281,6 +281,7 @@ const shellFiles = [
   'assets/own-agency-files-model.js',
   'assets/own-agency-files-export.js',
   'assets/own-agency-files-panel.js',
+  'assets/own-agency-files-panel.css',
   'assets/payroll-navigation.js',
   'assets/own-payroll-summary-model.js',
   'assets/own-payroll-summary-panel.js',

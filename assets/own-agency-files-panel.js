@@ -10,7 +10,7 @@ import { SEGURO_MUTUAL_121_DEFAULTS, SEGURO_MUTUAL_DNI_CODE } from './payroll-se
 import {
   OWN_AGENCY_READ, OWN_AGENCY_STANCE, OWN_AGENCY_JURISDICTIONS, OWN_AGENCY_OSEP_COLUMNS, OWN_AGENCY_SEGURO_COLUMNS, OWN_AGENCY_OSEP_DNI_CODE,
   OWN_AGENCY_AMOUNT_FILES, OWN_AGENCY_DEDICATION_FILES, ownAgencyParams, ownAgencyMonthEnd, verifiedOwnAgencySource, ownAgencySourceUnchanged,
-  ownOsepFile, ownSeguroMutualFile, ownLegajoImporteFile, ownDedicationFile,
+  ownAgencySet, ownOsepFile, ownSeguroMutualFile, ownLegajoImporteFile, ownDedicationFile,
 } from './own-agency-files-model.js';
 import { ownAgencyControlXlsx, ownAgencyControlFileName } from './own-agency-files-export.js';
 
@@ -19,6 +19,10 @@ export const OWN_AGENCY_ROSTER_URL = '/api/internal-data?resource=nativeroster&s
 // Plazo de CADA lectura (no del total): una foto de cierre grande tarda unos 10 s; 120 s sin respuesta es una espera trabada.
 const READ_WAIT_MS = 120000, SESSION_WAIT_MS = 20000;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Los tipos con guion bajo no sirven como nombre de atributo data-*: se usa la clave tal cual sólo en el valor.
+const TYPES = Object.entries(OWN_RUN_TYPES);
+const typeKey = value => value.replaceAll('_', '-');
+const typesLabel = types => types.map(type => OWN_RUN_TYPES[type]).join(' + ');
 const monthLabel = period => MONTHS[Number(period.slice(5)) - 1] + ' de ' + period.slice(0, 4);
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const money = cents => { const n = BigInt(cents), abs = n < 0n ? -n : n; return '$ ' + (n < 0n ? '-' : '') + (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + (abs % 100n).toString().padStart(2, '0'); };
@@ -38,16 +42,17 @@ export function ownAgencyLegajoList(text) {
 export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.fetch(...args) } = {}) {
   if (!host || host.dataset?.ownAgencyMounted) return null;
   if (host.dataset) host.dataset.ownAgencyMounted = 'true';
-  host.classList.add('rc-entity-export');
+  host.classList.add('rc-entity-export'); host.classList.add('own-agency');
+  if (document.head && !document.querySelector('link[data-own-agency-css]')) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./own-agency-files-panel.css', import.meta.url).href; link.dataset.ownAgencyCss = 'true'; document.head.append(link); }
   const d = SEGURO_MUTUAL_121_DEFAULTS;
   host.innerHTML = `<header class="rc-panel-head"><p class="rc-eyebrow">Descargar · mes cerrado en MuniControl</p><h2>OSEP y Seguro Mutual</h2>
   <p>Archivos que la oficina manda todos los meses a OSEP y a la Caja de Seguro Mutual, armados desde un mes cerrado en MuniControl, sin pasar por GRH. También los archivos chicos de arraigo, garantía, mayor dedicación y full time.</p>
   <p class="rc-explanation">${OWN_AGENCY_STANCE.text} Antes de mandarlo por primera vez, comparalo con el último que salió de GRH.</p></header>
   <div class="rc-filter"><label>Mes cerrado<input type="month" min="1900-01" max="2099-12" data-ag-period></label>
-  <label>Tipo de liquidación<select data-ag-type>${Object.entries(OWN_RUN_TYPES).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
   <button type="button" class="rc-button" data-ag-load>Buscar cierres propios</button>
   <button type="button" class="rc-button secondary" data-ag-login hidden>Ingresar de nuevo</button></div>
-  <p class="rc-explanation">Lee los cierres de ese mes de a uno y el padrón propio. En un mes grande puede tardar un par de minutos.</p>
+  <fieldset><legend>Liquidaciones de ese mes que entran en el archivo</legend>${TYPES.map(([value, label]) => `<label class="own-agency-check"><input type="checkbox" value="${value}" data-ag-type-${typeKey(value)}${value === 'monthly' ? ' checked' : ''}> ${label}</label>`).join('')}</fieldset>
+  <p class="rc-explanation">Lo habitual es sólo la mensual. Si ese mes hubo otra liquidación con la misma fecha (un bono, por ejemplo), marcala también: los importes se suman por legajo, que es lo que hacía GRH en el archivo de OSEP. Lee los cierres de a uno y el padrón propio; en un mes grande puede tardar un par de minutos.</p>
   <p class="rc-source" data-ag-summary hidden></p>
   <div class="rc-filter"><label>Archivo<select data-ag-file disabled><option value="">Buscá los cierres del mes</option></select></label>
   <label>Jurisdicción<select data-ag-jurisdiction disabled><option value="">Elegí el archivo</option></select></label></div>
@@ -55,7 +60,7 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
   <p class="rc-explanation">MuniControl no guarda quién está concursado: escribí los legajos separados por coma. Si no hay ninguno, dejalo vacío y todos van con «NO».</p>
   <details><summary>Códigos del archivo (cambialos sólo si OSEP lo indica)</summary><div class="rc-filter"><label>Tipo de documento (en agosto de 2026 todos llevan 3 = DNI)<input type="text" maxlength="1" value="${OWN_AGENCY_OSEP_DNI_CODE}" data-ag-osep-doc></label></div></details></div>
   <div data-ag-seguro-options hidden><div class="rc-filter"><label>Fecha de la liquidación<input type="date" data-ag-date></label>
-  <label><input type="checkbox" data-ag-blank-birth> Si a alguien le falta la fecha de nacimiento, mandarla en blanco (así salía de GRH)</label></div>
+  <label class="own-agency-check"><input type="checkbox" data-ag-blank-birth> Si a alguien le falta la fecha de nacimiento, mandarla en blanco (así salía de GRH)</label></div>
   <p class="rc-explanation">Los retroactivos de seguro (conceptos 666, 667 y 668) no tienen lugar en este archivo: no viajan, igual que hoy. El control te muestra cuánto se liquidó para que le avises a la Caja si corresponde.</p>
   <details><summary>Códigos del archivo (cambialos sólo si la Caja lo indica)</summary><div class="rc-filter">
   <label>Código de la jurisdicción, posiciones 1 a 8<input type="text" maxlength="8" data-ag-policy></label>
@@ -88,7 +93,7 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
   };
   const kind = () => $('file').value;
   const controls = () => {
-    for (const key of ['load', 'period', 'type']) $(key).disabled = busy;
+    for (const key of ['load', 'period', ...TYPES.map(([value]) => 'type-' + typeKey(value))]) $(key).disabled = busy;
     $('file').disabled = busy || !source; $('jurisdiction').disabled = busy || !source || !kind();
     $('osep-options').hidden = kind() !== 'osep'; $('seguro-options').hidden = kind() !== 'seguro';
     $('build').disabled = busy || !source || !kind() || !$('jurisdiction').value;
@@ -142,7 +147,7 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
     } finally { if (mine === epoch) { busy = false; controller = null; controls(); } }
   }
   function describe() {
-    const p = source.people, notes = [`Cierre propio de MuniControl · ${monthLabel(source.period)} · ${OWN_RUN_TYPES[source.type]} · ${plural(source.groupCount, 'cierre vigente', 'cierres vigentes')} · ${plural(source.participantCount, 'legajo cerrado', 'legajos cerrados')} (jurisdicción 42: ${source.byJurisdiction['42']}; jurisdicción 55: ${source.byJurisdiction['55']}).`,
+    const p = source.people, notes = [`Cierre propio de MuniControl · ${monthLabel(source.period)} · ${typesLabel(source.types)} · ${plural(source.groupCount, 'cierre vigente', 'cierres vigentes')} · ${plural(source.participantCount, 'legajo cerrado', 'legajos cerrados')} (jurisdicción 42: ${source.byJurisdiction['42']}; jurisdicción 55: ${source.byJurisdiction['55']}).`,
       `Con conceptos de OSEP: ${p.osep}. Con seguro mutual: ${p.seguro}. Arraigo (97): ${p['97']}. Garantía (195): ${p['195']}. Mayor dedicación (44): ${p['44']}. Full Time (95): ${p['95']}.`];
     if (source.reopenedCount) notes.push(`Atención: ${plural(source.reopenedCount, 'cierre fue reabierto y no se incluye', 'cierres fueron reabiertos y no se incluyen')}.`);
     notes.push('Sólo entran los legajos con cierre vigente: si falta cerrar una repartición, su gente no va a estar en el archivo.');
@@ -154,16 +159,22 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
   }
   const load = () => perform(async (valid, progress) => {
     reset(); forget('Buscando cierres…');
-    let p; try { p = ownAgencyParams({ period: $('period').value, type: $('type').value }); } catch (error) { forget(); throw error; }
+    const types = TYPES.map(([value]) => value).filter(value => $('type-' + typeKey(value)).checked === true);
+    let list; try { if (!types.length) throw Error('Marcá al menos una liquidación del mes (lo habitual es la mensual).'); list = types.map(type => ownAgencyParams({ period: $('period').value, type })); } catch (error) { forget(); throw error; }
     say('Verificando tu acceso…');
-    const loaded = await loadOwnEntitySource(p, tools(valid, progress));
-    if (!valid()) return;
-    if (!loaded.groupCount) {
-      forget();
-      say(`No hay cierres propios vigentes de ${monthLabel(p.period)} (${OWN_RUN_TYPES[p.type]}).${loaded.reopenedCount ? ' ' + plural(loaded.reopenedCount, 'cierre fue reabierto', 'cierres fueron reabiertos') + ': volvé a cerrar el mes en Cerrar liquidación.' : ''} Estos archivos sólo salen de un mes cerrado en MuniControl.`);
-      return;
+    const loaded = [];
+    for (const p of list) {
+      // Cada tipo se lee completo antes de empezar el siguiente: nunca dos lecturas de cierres a la vez.
+      const one = await loadOwnEntitySource(p, tools(valid, text => progress(list.length > 1 ? OWN_RUN_TYPES[p.type] + ': ' + text : text)));
+      if (!valid()) return;
+      if (!one.groupCount) {
+        forget();
+        say(`No hay cierres propios vigentes de ${monthLabel(p.period)} (${OWN_RUN_TYPES[p.type]}).${one.reopenedCount ? ' ' + plural(one.reopenedCount, 'cierre fue reabierto', 'cierres fueron reabiertos') + ': volvé a cerrar el mes en Cerrar liquidación.' : ''} ${list.length > 1 ? 'Desmarcá esa liquidación o cerrala, y volvé a buscar.' : 'Estos archivos sólo salen de un mes cerrado en MuniControl.'}`);
+        return;
+      }
+      loaded.push(one);
     }
-    source = loaded; describe();
+    source = ownAgencySet(loaded); describe();
     say('Cierres leídos y verificados. Elegí el archivo y la jurisdicción.');
   });
   function fileFor(original) {
@@ -183,13 +194,14 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
   const build = () => perform(async (valid, progress) => {
     const original = source; if (!original || !kind() || !$('jurisdiction').value) return;
     reset(); say('Comprobando que los cierres y el padrón no cambiaron…');
-    if (!await ownEntitySourceIsCurrent(original, tools(valid, progress))) {
+    for (const one of original.sources) {
+      if (await ownEntitySourceIsCurrent(one, tools(valid, progress))) continue;
       if (!valid()) return;
       forget(); say('Cambiaron los cierres o el padrón desde que los leíste. Buscá los cierres de nuevo; no se generó ningún archivo.'); return;
     }
     if (!valid() || source !== original) return;
     const file = fileFor(original);
-    $('control').textContent = `Origen: cierre propio de MuniControl (${monthLabel(original.period)}, ${OWN_RUN_TYPES[original.type]}).`
+    $('control').textContent = `Origen: cierre propio de MuniControl (${monthLabel(original.period)}, ${typesLabel(original.types)}).`
       + (file.kind === 'osep' && file.excludedCount ? ` ${plural(file.excludedCount, 'legajo de la jurisdicción no tiene', 'legajos de la jurisdicción no tienen')} conceptos de OSEP y no ${file.excludedCount === 1 ? 'va' : 'van'} al archivo.` : '')
       + (file.kind === 'seguro' && file.mergedCount ? ` ${plural(file.mergedCount, 'persona tiene', 'personas tienen')} más de un legajo: se sumó en un solo renglón.` : '')
       + (file.nameCutCount ? ` ${plural(file.nameCutCount, 'nombre se cortó', 'nombres se cortaron')} a 40 posiciones, como hace GRH.` : '');
@@ -214,13 +226,13 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
   $('build').addEventListener('click', build);
   $('file').addEventListener('change', () => { if (busy) return; jurisdictions(); changed(''); });
   $('jurisdiction').addEventListener('change', () => { if (busy) return; seguroDefaults(); changed(''); });
-  const scopeChanged = () => { if (busy) return; ++epoch; reset(); forget(); say('Cambió el mes o el tipo. Buscá los cierres de nuevo.'); controls(); };
-  $('period').addEventListener('change', scopeChanged); $('type').addEventListener('change', scopeChanged);
+  const scopeChanged = () => { if (busy) return; ++epoch; reset(); forget(); say('Cambió el mes o las liquidaciones elegidas. Buscá los cierres de nuevo.'); controls(); };
+  $('period').addEventListener('change', scopeChanged); for (const [value] of TYPES) $('type-' + typeKey(value)).addEventListener('change', scopeChanged);
   $('login').addEventListener('click', () => { globalThis.location?.assign('/acceso?next=' + encodeURIComponent(globalThis.location.pathname + globalThis.location.hash)); });
   // Retira todo lo leído al salir de la tarea, al cambiar los permisos o al cerrar la página.
   function retire(message = '') { ++epoch; controller?.abort(); controller = null; busy = false; access = null; forget(); reset(); say(message); controls(); }
   const api = {
-    activate() { if (active) return; active = true; controls(); say(source ? '' : 'Elegí el mes cerrado y el tipo de liquidación, y buscá los cierres propios.'); },
+    activate() { if (active) return; active = true; controls(); say(source ? '' : 'Elegí el mes cerrado y buscá los cierres propios.'); },
     deactivate() { if (!active) return; active = false; retire(''); },
     get busy() { return busy; },
   };

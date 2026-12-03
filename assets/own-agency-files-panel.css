@@ -1,0 +1,13 @@
+/* Liquidaciones → «OSEP y Seguro Mutual». Reutiliza los estilos rc-* de reportes; acá sólo lo propio. */
+.own-agency,.own-agency *{box-sizing:border-box}
+.own-agency fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;min-width:0;margin:16px 0;padding:12px 18px;border:1px solid #d9e5e8;border-radius:12px;background:#fff}
+.own-agency legend{padding:0 6px;font-size:12px;font-weight:750;color:#244c5d}
+.own-agency .own-agency-check{display:flex;flex-direction:row;align-items:center;gap:8px;flex:0 1 auto;min-height:44px;font-size:14px;font-weight:600;color:#163d4d}
+.own-agency .own-agency-check input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;padding:0;accent-color:#007d75}
+.own-agency details{margin:10px 0}
+.own-agency summary{cursor:pointer;font-weight:700;color:#244c5d;min-height:32px}
+.own-agency [data-ag-totals]{columns:2 320px;margin:14px 0;padding-left:20px;font-variant-numeric:tabular-nums}
+.own-agency [data-ag-review-list],.own-agency [data-ag-notes-list]{max-height:260px;overflow-y:auto;font-size:.9rem;padding-left:20px}
+.own-agency [data-ag-review-list] li{margin-bottom:6px}
+.own-agency [data-ag-status]{font-weight:600}
+@media(max-width:620px){.own-agency [data-ag-totals]{columns:1}}

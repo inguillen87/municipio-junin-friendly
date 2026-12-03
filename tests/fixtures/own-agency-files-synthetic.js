@@ -23,14 +23,22 @@ export const AGENCY_CONCEPTS=Object.freeze([
   ['604','deduction','10.00'],['685','deduction','7.25'],['606','deduction','1200.00'],['97','remuneration','0.00'],['993','auxiliary','300112.61'],['994','auxiliary','20.00']],
  [['101','remuneration','200000.00'],['993','auxiliary','200112.61'],['994','auxiliary','20.00']],
 ]);
-/** `change(snapshot, input)` permite alterar la foto antes de sellarla. */
-export function agencyInput(change=null){
+// Un bono del mismo mes (otro tipo de liquidación): sólo el primer legajo lleva conceptos de OSEP.
+export const AGENCY_BONUS_CONCEPTS=Object.freeze([
+ [['101','remuneration','100000.00'],['701','employer_contribution','6000.00'],['601','deduction','5000.00'],['604','deduction','2.00'],['685','deduction','1.50'],['993','auxiliary','100112.61']],
+ [['101','remuneration','80000.00'],['993','auxiliary','80112.61']],
+ [['101','remuneration','60000.00'],['993','auxiliary','60112.61']],
+ [['101','remuneration','40000.00'],['993','auxiliary','40112.61']],
+]);
+/** `change(snapshot, input)` permite alterar la foto antes de sellarla. `type` y `concepts` arman otra liquidación del mes. */
+export function agencyInput(change=null,type='monthly',concepts=AGENCY_CONCEPTS){
  const input=fixtureInput('all'),s=input.receipts[0].snapshot;
+ if(type!=='monthly'){s.liquidationType=type;input.details[0].liquidationType=type;input.receipts[0].body.liquidationType=type;}
  s.employees.forEach((e,i)=>{
   const [legajo,department]=AGENCY_PEOPLE[i];
   for(const r of s.concepts)if(r.contractId===e.contractId){r.employeeNumber=legajo;r.departmentCode=department;}
   e.employeeNumber=legajo;e.departmentCode=department;
-  for(const [code,nature,amount] of AGENCY_CONCEPTS[i])s.concepts.push(entityRow(e,code,nature,amount));
+  for(const [code,nature,amount] of concepts[i])s.concepts.push(entityRow(e,code,nature,amount));
  });
  change?.(s,input);
  return rehashEntityFixture(input);

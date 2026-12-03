@@ -7,9 +7,9 @@ import {parsePayrollOsep206,renderPayrollOsep206,PAYROLL_OSEP_206_BASE_PROFILE} 
 import {parseSeguroMutual121,renderSeguroMutual121,SEGURO_MUTUAL_121_DEFAULTS} from '../assets/payroll-seguro-mutual-121.js';
 import {parseLegajoImporte18,renderLegajoImporte18} from '../assets/payroll-simple-fixed-files.js';
 import {OWN_AGENCY_READ,OWN_AGENCY_STANCE,OWN_AGENCY_OSEP_COLUMNS,ownAgencyParams,ownAgencyMonthEnd,ownAgencyPercentHundredths,verifiedOwnAgencySource,ownAgencySourceUnchanged,
- trustedOwnAgencySource,ownOsepFile,ownSeguroMutualFile,ownLegajoImporteFile,ownDedicationFile} from '../assets/own-agency-files-model.js';
+ trustedOwnAgencySource,ownAgencySet,ownOsepFile,ownSeguroMutualFile,ownLegajoImporteFile,ownDedicationFile} from '../assets/own-agency-files-model.js';
 import {ownAgencyControlXlsx,ownAgencyControlRows,ownAgencyControlFileName} from '../assets/own-agency-files-export.js';
-import {agencyInput,agencyRoster,agencyRow} from './fixtures/own-agency-files-synthetic.js';
+import {agencyInput,agencyRoster,agencyRow,AGENCY_BONUS_CONCEPTS} from './fixtures/own-agency-files-synthetic.js';
 
 const PARAMS={period:'2026-08',type:'monthly'};
 const same=(a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b))===0;
@@ -55,6 +55,29 @@ test('OSEP 206: renglón posición por posición, orden por legajo, concursado, 
  assert.ok(same(renderPayrollOsep206(read.rows.map(r=>({...r}))).bytes,file.bytes));
  // 602 + 608 van juntos; 993 + 994 también.
  assert.deepEqual(OWN_AGENCY_OSEP_COLUMNS.find(c=>c.field==='voluntaryPureCents').codes,['602','608']);
+});
+
+test('OSEP 206 con la mensual y un bono del mismo mes: se suman por legajo, como hace GRH con las liquidaciones de la misma fecha',async()=>{
+ const monthly=agencyInput(),bonus=agencyInput(null,'vacation',AGENCY_BONUS_CONCEPTS);
+ const a=(await sourceOf(monthly)).source,b=(await sourceOf(bonus,agencyRoster(bonus),{period:'2026-08',type:'vacation'})).source;
+ const set=ownAgencySet([a,b]);
+ assert.deepEqual(set.types,['monthly','vacation']);assert.equal(set.groupCount,2);assert.equal(set.participantCount,4);assert.equal(set.participationCount,8);assert.deepEqual(set.people.osep,3);
+ const alone=ownOsepFile(a,osep()),both=ownOsepFile(set,osep());
+ assert.equal(both.canExport,true);assert.deepEqual(both.types,['monthly','vacation']);assert.equal(both.name,alone.name);assert.equal(both.lines.length,2);
+ // Legajo 1001: cada importe es la suma de las dos liquidaciones; el neto, la suma de los dos netos.
+ const line=both.lines[1],old=alone.lines[1],field=(text,start,end)=>BigInt(text.slice(start-1,end));
+ assert.equal(field(line,75,84),field(old,75,84)+600000n);assert.equal(field(line,85,94),field(old,85,94)+10011261n);assert.equal(field(line,105,114),field(old,105,114)+500000n);
+ assert.equal(field(line,145,154),field(old,145,154)+200n);assert.equal(field(line,197,206),field(old,197,206)+150n);assert.equal(field(line,125,134),field(old,125,134));
+ assert.equal(field(line,95,104),field(old,95,104)+BigInt(bonus.receipts[0].snapshot.employees[0].totals.net.replace('.','')));
+ // Legajo 7: en el bono no tiene conceptos de OSEP, pero sus haberes y su neto del bono también se suman.
+ assert.equal(field(both.lines[0],105,114),field(alone.lines[0],105,114));assert.equal(field(both.lines[0],85,94),field(alone.lines[0],85,94)+6011261n);
+ assert.ok(both.control.notes.some(([k,v])=>/Liquidaciones del mes incluidas/.test(k)&&v==='Mensual + Vacaciones'));
+ // El seguro mutual sólo está en la mensual: el archivo no cambia por sumar el bono.
+ assert.deepEqual([...ownSeguroMutualFile(set,seguro()).lines],[...ownSeguroMutualFile(a,seguro()).lines]);
+ // No se mezclan meses, tipos repetidos, padrones distintos ni fuentes sin verificar.
+ assert.throws(()=>ownAgencySet([a,a]),/repiten un tipo/);assert.throws(()=>ownAgencySet([a,structuredClone(b)]),/Volvé a buscar/);assert.throws(()=>ownAgencySet([]),/Volvé a buscar/);
+ const other=(await sourceOf(bonus,agencyRoster(bonus,()=>({}),{snapshot:'c'.repeat(64)}),{period:'2026-08',type:'vacation'})).source;
+ assert.throws(()=>ownAgencySet([a,other]),/El padrón cambió mientras se leían los cierres/);
 });
 
 test('OSEP 206 de jardines: quien no tiene conceptos de OSEP no va al archivo y se cuenta; el nombre largo se corta a 40 como en GRH',async()=>{

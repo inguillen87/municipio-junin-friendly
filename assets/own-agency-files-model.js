@@ -36,6 +36,7 @@ import {
 } from './payroll-simple-fixed-files.js';
 
 export const OWN_AGENCY_SOURCE_VERSION = 'own-agency-source.v1';
+export const OWN_AGENCY_SET_VERSION = 'own-agency-set.v1';
 export const OWN_AGENCY_ORIGIN = 'MUNICONTROL';
 // Los mismos permisos que piden los informes propios y «Archivos para entidades» para leer cierres con detalle por persona.
 export const OWN_AGENCY_READ = OWN_CLOSE_NOMINAL;
@@ -75,7 +76,7 @@ const MONEY_CODES = new Set([...OWN_AGENCY_OSEP_COLUMNS.flatMap(c => c.codes), .
 const TOTAL_CODES = Object.freeze(['993', '994']);
 const WHERE_PERSON = 'Cargalo en Personal → ficha de la persona y volvé a buscar los cierres.';
 const WHERE_CLOSE = 'Revisá la liquidación de ese legajo (reabrir, corregir y volver a cerrar) y volvé a buscar los cierres.';
-const trusted = new WeakSet(), detail = new WeakMap();
+const trusted = new WeakSet(), detail = new WeakMap(), sets = new WeakMap(), single = new WeakMap();
 const need = (ok, message) => { if (!ok) throw Object.assign(Error(message), { code: 'OWN_AGENCY_FILES_INVALID' }); };
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value) && !(value instanceof Uint8Array)) { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 // Centavos exactos o nada: nunca se redondea un importe del cierre.
@@ -162,30 +163,68 @@ export async function verifiedOwnAgencySource(value, details, receipts, roster) 
       }
     }
   }
-  const list = [...participants.values()]; let fromRoster = 0;
-  for (const p of list) {
-    p.person = identities.get(p.contractId) ?? null;
-    p.jurisdiction = p.jurisdictions.size === 1 ? [...p.jurisdictions][0] : null;
-    p.jurisdictionFromRoster = false;
-    // Sólo cuando NINGÚN cierre del legajo guardó la jurisdicción se usa la del padrón actual, y se cuenta.
-    if (p.jurisdiction === null && p.jurisdictions.size === 0 && p.person?.jurisdictionCode) { p.jurisdiction = p.person.jurisdictionCode; p.jurisdictionFromRoster = true; fromRoster += 1; }
-  }
+  const list = [...participants.values()];
+  for (const p of list) p.person = identities.get(p.contractId) ?? null;
   const census = details[0], historical = census.version === OWN_REPORT_CENSUS_VERSION;
-  const count = code => list.filter(p => (p.money.get(code) ?? 0n) !== 0n || p.problems.has(code) || p.percent.has(code)).length;
   const source = freeze({
     version: OWN_AGENCY_SOURCE_VERSION, origin: OWN_AGENCY_ORIGIN, period: params.period, type: params.type,
     scopeVersion: census.scopeVersion, closeVersion: closeVersion(census), historical, proof: bundle.proof,
     rosterSnapshot: people.snapshot, rosterQueriedAt: people.queriedAt,
     groupCount: bundle.sources.length, reopenedCount: census.groups.filter(group => group.state === 'reopened').length,
     partialGroupCount: bundle.sources.filter(receipt => receipt.snapshot.populationComplete !== true).length,
-    participationCount: participations, participantCount: list.length,
-    jurisdictionFromRosterCount: fromRoster, withoutJurisdictionCount: list.filter(p => p.jurisdiction === null).length,
+    participationCount: participations, ...summary(list),
+  });
+  detail.set(source, list); trusted.add(source); return source;
+}
+
+// Ubica cada legajo en su jurisdicción y cuenta cuántos llevan cada archivo. Sólo cuando NINGÚN cierre del legajo
+// guardó la jurisdicción se usa la del padrón actual, y se cuenta.
+function summary(list) {
+  let fromRoster = 0;
+  for (const p of list) {
+    p.jurisdiction = p.jurisdictions.size === 1 ? [...p.jurisdictions][0] : null; p.jurisdictionFromRoster = false;
+    if (p.jurisdiction === null && p.jurisdictions.size === 0 && p.person?.jurisdictionCode) { p.jurisdiction = p.person.jurisdictionCode; p.jurisdictionFromRoster = true; fromRoster += 1; }
+  }
+  const count = code => list.filter(p => (p.money.get(code) ?? 0n) !== 0n || p.problems.has(code) || p.percent.has(code)).length;
+  return { participantCount: list.length, jurisdictionFromRosterCount: fromRoster, withoutJurisdictionCount: list.filter(p => p.jurisdiction === null).length,
     byJurisdiction: Object.fromEntries(Object.keys(OWN_AGENCY_JURISDICTIONS).map(code => [code, list.filter(p => p.jurisdiction === code).length])),
     people: { osep: list.filter(p => OWN_AGENCY_OSEP_COLUMNS.some(c => c.codes.some(code => (p.money.get(code) ?? 0n) !== 0n || p.problems.has(code)))).length,
       seguro: list.filter(p => OWN_AGENCY_SEGURO_COLUMNS.some(c => (p.money.get(c.code) ?? 0n) !== 0n || p.problems.has(c.code))).length,
-      ...Object.fromEntries([...Object.keys(OWN_AGENCY_AMOUNT_FILES), ...Object.keys(OWN_AGENCY_DEDICATION_FILES)].map(code => [code, count(code)])) },
-  });
-  detail.set(source, list); trusted.add(source); return source;
+      ...Object.fromEntries([...Object.keys(OWN_AGENCY_AMOUNT_FILES), ...Object.keys(OWN_AGENCY_DEDICATION_FILES)].map(code => [code, count(code)])) } };
+}
+
+/**
+ * Junta los cierres de varios tipos de liquidación del MISMO mes (por ejemplo la mensual y un bono) para armar un solo
+ * archivo: por legajo se suman importes, totales y netos. Es lo que hace GRH con el archivo de OSEP, que suma todas las
+ * liquidaciones de la misma fecha. Exige el mismo mes, el mismo padrón y tipos sin repetir.
+ */
+export function ownAgencySet(sources) {
+  need(Array.isArray(sources) && sources.length >= 1 && sources.length <= Object.keys(OWN_RUN_TYPES).length && sources.every(source => trusted.has(source)), 'Volvé a buscar los cierres propios antes de generar el archivo.');
+  const first = sources[0];
+  need(sources.every(source => source.period === first.period && source.scopeVersion === first.scopeVersion) && new Set(sources.map(source => source.type)).size === sources.length, 'Los cierres leídos no son del mismo mes o repiten un tipo de liquidación. Buscá los cierres de nuevo.');
+  need(sources.every(source => source.rosterSnapshot === first.rosterSnapshot), 'El padrón cambió mientras se leían los cierres. Buscá los cierres de nuevo.');
+  const merged = new Map();
+  for (const source of sources) for (const p of detail.get(source)) {
+    let m = merged.get(p.contractId);
+    if (!m) { m = { contractId: p.contractId, legajo: p.legajo, legajos: new Set(), closes: 0, jurisdictions: new Set(), netCents: 0n, netProblem: false, money: new Map(), problems: new Map(), totals: new Map(), totalProblems: new Map(), percent: new Map(), percentProblems: new Map(), person: p.person }; merged.set(p.contractId, m); }
+    m.closes += p.closes; m.netCents += p.netCents; m.netProblem ||= p.netProblem;
+    for (const value of p.legajos) m.legajos.add(value);
+    for (const value of p.jurisdictions) m.jurisdictions.add(value);
+    for (const [code, cents] of p.money) m.money.set(code, (m.money.get(code) ?? 0n) + cents);
+    for (const [code, cents] of p.totals) m.totals.set(code, (m.totals.get(code) ?? 0n) + cents);
+    for (const key of ['problems', 'totalProblems', 'percentProblems']) for (const [code, text] of p[key]) if (!m[key].has(code)) m[key].set(code, text);
+    for (const [code, value] of p.percent) { if (m.percent.has(code) && m.percent.get(code) !== value) m.percentProblems.set(code, 'los cierres del mes guardan dos porcentajes distintos'); else m.percent.set(code, value); }
+  }
+  const list = [...merged.values()], total = key => sources.reduce((n, source) => n + source[key], 0);
+  const set = freeze({ version: OWN_AGENCY_SET_VERSION, origin: OWN_AGENCY_ORIGIN, period: first.period, types: sources.map(source => source.type), sources: [...sources],
+    groupCount: total('groupCount'), reopenedCount: total('reopenedCount'), partialGroupCount: total('partialGroupCount'), participationCount: total('participationCount'), ...summary(list) });
+  sets.set(set, list); return set;
+}
+// Los armadores aceptan una fuente (un tipo) o un conjunto (varios tipos del mes).
+function viewOf(value) {
+  if (trusted.has(value)) { let set = single.get(value); if (!set) { set = ownAgencySet([value]); single.set(value, set); } value = set; }
+  need(sets.has(value), 'Volvé a buscar los cierres propios antes de generar el archivo.');
+  return { ...value, list: sets.get(value) };
 }
 
 export function trustedOwnAgencySource(source) { need(trusted.has(source), 'Volvé a buscar los cierres propios antes de generar el archivo.'); return source; }
@@ -228,12 +267,12 @@ function unplaced(list, relevant) {
   return list.filter(p => p.jurisdiction === null && relevant(p)).map(p => reviewRow(p, [p.jurisdictions.size > 1 ? 'los cierres del mes lo registran en dos jurisdicciones distintas. ' + WHERE_CLOSE : 'no tiene jurisdicción (42 o 55) en el cierre ni en el padrón. Cargala en Personal → ficha de la persona y volvé a buscar los cierres.']));
 }
 const sourceNotes = (source, extra = []) => [
-  ['Origen', 'Cierre propio de MuniControl (sin GRH)'], ['Mes', source.period], ['Tipo de liquidación', OWN_RUN_TYPES[source.type]],
+  ['Origen', 'Cierre propio de MuniControl (sin GRH)'], ['Mes', source.period], ['Liquidaciones del mes incluidas (se suman por legajo)', source.types.map(type => OWN_RUN_TYPES[type]).join(' + ')],
   ['Cierres vigentes leídos', String(source.groupCount)], ['Legajos cerrados', String(source.participantCount)], ...extra,
   ['Quién lo presenta', OWN_AGENCY_STANCE.text],
 ];
 function result(source, file, extra) {
-  return freeze({ origin: OWN_AGENCY_ORIGIN, stance: OWN_AGENCY_STANCE, period: source.period, type: source.type, ...extra, ...file,
+  return freeze({ origin: OWN_AGENCY_ORIGIN, stance: OWN_AGENCY_STANCE, period: source.period, types: source.types, ...extra, ...file,
     canExport: extra.review.length === 0 && file.lines.length > 0 });
 }
 const emptyFile = { name: null, lines: [], bytes: null, recordCount: 0 };
@@ -243,11 +282,11 @@ const emptyFile = { name: null, lines: [], bytes: null, recordCount: 0 };
  * Entra todo legajo de la jurisdicción con algún concepto de OSEP liquidado; un renglón por legajo, ordenado por legajo.
  */
 export function ownOsepFile(source, options) {
-  trustedOwnAgencySource(source);
+  source = viewOf(source);
   need(salaryExact(options, ['jurisdiction', 'bankruptLegajos', 'documentTypeCode']), 'Opciones del archivo de OSEP inválidas.');
   const jurisdiction = jurisdictionOf(options.jurisdiction), bankrupt = legajoList(options.bankruptLegajos);
   need(typeof options.documentTypeCode === 'string' && /^[1-6]$/.test(options.documentTypeCode), 'El tipo de documento de OSEP es un código de 1 a 6.');
-  const all = detail.get(source), codes = OWN_AGENCY_OSEP_COLUMNS.flatMap(c => c.codes), relevant = p => touched(p, codes);
+  const all = source.list, codes = OWN_AGENCY_OSEP_COLUMNS.flatMap(c => c.codes), relevant = p => touched(p, codes);
   const review = unplaced(all, relevant), rows = [], cut = { count: 0 }, usedBankrupt = new Set();
   const inJurisdiction = all.filter(p => p.jurisdiction === jurisdiction), members = inJurisdiction.filter(relevant).sort((a, b) => numericLegajo(a.legajo) && numericLegajo(b.legajo) ? byLegajo(a, b) : 0);
   for (const p of members) {
@@ -298,14 +337,14 @@ export function ownOsepFile(source, options) {
  * blanco la fecha de nacimiento que falte (así salía de GRH); sin eso, la falta bloquea el archivo.
  */
 export function ownSeguroMutualFile(source, options) {
-  trustedOwnAgencySource(source);
+  source = viewOf(source);
   need(salaryExact(options, ['jurisdiction', 'date', 'policyCode', 'fileCode', 'documentTypeCode', 'cahi', 'sede', 'c600', 'pie', 'allowBlankBirthDate']) && typeof options.allowBlankBirthDate === 'boolean', 'Opciones del archivo de Seguro Mutual inválidas.');
   const jurisdiction = jurisdictionOf(options.jurisdiction), date = isoCompact(options.date);
   need(date !== null && options.date.slice(0, 7) === source.period, 'La fecha de la liquidación debe ser un día del mes elegido.');
   need(typeof options.policyCode === 'string' && /^\d{8}$/.test(options.policyCode), 'El código de la jurisdicción (posiciones 1 a 8) tiene 8 dígitos.');
   need(typeof options.fileCode === 'string' && /^\d{5}$/.test(options.fileCode), 'El nombre del archivo empieza con 5 dígitos.');
   need(typeof options.documentTypeCode === 'string' && /^[1-6]$/.test(options.documentTypeCode), 'El tipo de documento es un código de 1 a 6.');
-  const all = detail.get(source), codes = OWN_AGENCY_SEGURO_COLUMNS.map(c => c.code), relevant = p => touched(p, codes);
+  const all = source.list, codes = OWN_AGENCY_SEGURO_COLUMNS.map(c => c.code), relevant = p => touched(p, codes);
   const review = unplaced(all, p => relevant(p) || touched(p, OWN_AGENCY_SEGURO_RETROACTIVE)), cut = { count: 0 }, byCuil = new Map();
   const inJurisdiction = all.filter(p => p.jurisdiction === jurisdiction), members = inJurisdiction.filter(relevant);
   let blankBirth = 0;
@@ -366,9 +405,9 @@ const scoped = (list, scope, relevant) => ({ review: scope === 'all' ? [] : unpl
 
 /** Legajo e importe (18 posiciones) de un concepto: lo que quedó liquidado en el cierre, ordenado por legajo. */
 export function ownLegajoImporteFile(source, options) {
-  trustedOwnAgencySource(source);
+  source = viewOf(source);
   need(salaryExact(options, ['concept', 'jurisdiction']) && Object.hasOwn(OWN_AGENCY_AMOUNT_FILES, options.concept), 'Elegí el concepto del archivo (97 o 195).');
-  const concept = options.concept, scope = scopeOf(options.jurisdiction), { review, members } = scoped(detail.get(source), scope, p => touched(p, [concept])), rows = [];
+  const concept = options.concept, scope = scopeOf(options.jurisdiction), { review, members } = scoped(source.list, scope, p => touched(p, [concept])), rows = [];
   for (const p of members.sort((a, b) => numericLegajo(a.legajo) && numericLegajo(b.legajo) ? byLegajo(a, b) : 0)) {
     const reasons = [...baseReasons(p), ...moneyReasons(p, [concept])], cents = p.money.get(concept) ?? 0n;
     if (numericLegajo(p.legajo) && p.legajo.length > 8) reasons.push('el legajo no entra en las 8 posiciones del diseño.');
@@ -391,10 +430,10 @@ export function ownLegajoImporteFile(source, options) {
 
 /** Mayor dedicación (44) o Full Time (95), 13 posiciones: DNI + porcentaje que quedó guardado en el cierre. */
 export function ownDedicationFile(source, options) {
-  trustedOwnAgencySource(source);
+  source = viewOf(source);
   need(salaryExact(options, ['concept', 'jurisdiction']) && Object.hasOwn(OWN_AGENCY_DEDICATION_FILES, options.concept), 'Elegí Mayor dedicación (44) o Full Time (95).');
   const concept = options.concept, scope = scopeOf(options.jurisdiction);
-  const { review, members } = scoped(detail.get(source), scope, p => touched(p, [concept]) || p.percent.has(concept) || p.percentProblems.has(concept)), rows = [], seen = new Map();
+  const { review, members } = scoped(source.list, scope, p => touched(p, [concept]) || p.percent.has(concept) || p.percentProblems.has(concept)), rows = [], seen = new Map();
   for (const p of members.sort((a, b) => numericLegajo(a.legajo) && numericLegajo(b.legajo) ? byLegajo(a, b) : 0)) {
     const reasons = [...baseReasons(p), ...moneyReasons(p, [concept])];
     const dni = typeof p.person?.dni === 'string' && /^\d{5,8}$/.test(p.person.dni) ? p.person.dni : null;
