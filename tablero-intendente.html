@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#123247">
+  <title>Tablero del Intendente · MuniControl</title>
+  <link rel="icon" href="assets/pwa/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/municontrol-enterprise.css">
+  <link rel="stylesheet" href="assets/mayor-dashboard.css">
+  <script src="/assets/app-routes.js"></script>
+  <script src="assets/internal-capability-gate.js"></script>
+  <script type="module" src="assets/mayor-dashboard-page.js"></script>
+</head>
+<body data-mc-page="mayor">
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <div class="mt-app">
+    <aside class="sidebar mt-sidebar" aria-label="Navegación principal">
+      <a class="mt-brand" href="internal-dashboard.html#inicio"><span class="brand-mark" aria-hidden="true">M</span><span>MuniControl<small>Municipalidad de Junín</small></span></a>
+      <nav class="mt-nav" aria-label="Tablero">
+        <a href="tablero-intendente.html" aria-current="page">Tablero del Intendente</a>
+        <a href="tablero-intendente.html#alertas">Alertas</a>
+        <a href="reportes-rrhh.html">Reportes de personal</a>
+        <a href="presupuesto-control.html">Presupuesto 2026</a>
+        <a href="ausentismo-control.html">Ausentismo</a>
+      </nav>
+      <p class="mt-side-note">Sólo totales del municipio. Ningún nombre, documento ni sueldo de una persona.</p>
+    </aside>
+    <div class="mt-shell">
+      <header class="topbar mt-topbar">
+        <div><small>MuniControl · Conducción</small><strong>Tablero del Intendente</strong></div>
+        <div class="top-actions"><span class="mt-user" id="mtUser">Sesión municipal</span></div>
+      </header>
+      <main id="main" tabindex="-1" class="mt-main">
+        <header class="mt-head">
+          <div>
+            <h1>Cómo está el personal municipal</h1>
+            <p>Gasto en personal, plantel, ausentismo, relojes y presupuesto en una pantalla. <time id="mtToday"></time>.</p>
+          </div>
+          <p class="mt-status" id="mtStatus" role="status" aria-live="polite">Verificando la sesión…</p>
+        </header>
+
+        <section class="mt-spend" id="mtSpend" data-mt-block aria-label="Gasto en personal"><p class="mt-missing">Consultando…</p></section>
+        <section class="mt-figures" id="mtFigures" aria-label="Personal, ausentismo y relojes"></section>
+        <div class="mt-pair">
+          <section class="mt-card mt-budget" id="mtBudget" data-mt-block aria-label="Presupuesto"><p class="mt-missing">Consultando…</p></section>
+          <section class="mt-card" id="mtMovements" data-mt-block aria-label="Altas y bajas"><p class="mt-missing">Consultando…</p></section>
+        </div>
+        <section class="mt-card mt-alerts-top" aria-labelledby="mtTopTitle">
+          <div class="mt-card-head"><h2 id="mtTopTitle">Alertas principales</h2><a href="#alertas">Ver todas · <span id="mtAlertCount">…</span></a></div>
+          <ul class="mt-alert-list" id="mtAlertsTop"><li class="mt-alert-none">Revisando…</li></ul>
+        </section>
+
+        <section class="mt-card mt-alerts" id="alertas" tabindex="-1" aria-labelledby="mtAlertsTitle">
+          <div class="mt-card-head"><h2 id="mtAlertsTitle">Alertas que avisan solas</h2></div>
+          <p>Cada alerta dice cuántos casos hay y lleva a la pantalla donde se resuelven. Las mismas aparecen en la campanita. Lo que tu cuenta no puede consultar no se cuenta.</p>
+          <p class="mt-hint" id="mtAlertsStatus" role="status" aria-live="polite"></p>
+          <ul class="mt-alert-list" id="mtAlertsAll"></ul>
+          <div class="mt-checks">
+            <div class="mt-check">
+              <h3>¿Falta algo para calcular el mes?</h3>
+              <p>Revisa lo que el cálculo necesita aprobado (antigüedad, jornada, familia, horas por convenio…). Hace seis lecturas.</p>
+              <div class="mt-row"><label>Mes <input type="month" id="mtMonthPeriod"></label><button type="button" id="mtMonthRun">Revisar el mes</button></div>
+              <p class="mt-hint" id="mtMonthNote" role="status" aria-live="polite"></p>
+            </div>
+            <div class="mt-check">
+              <h3>Horas extra por encima del umbral</h3>
+              <p>Calcula las horas del mes desde las marcas de los relojes (simulación, no lo que se paga). Lee seis puntos de marcación.</p>
+              <div class="mt-row"><label>Mes <input type="month" id="mtOvertimePeriod"></label><button type="button" id="mtOvertimeRun">Calcular</button></div>
+              <p class="mt-hint" id="mtOvertimeNote" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <form class="mt-thresholds" id="mtThresholds">
+            <fieldset><legend>Umbrales (quedan guardados en este navegador)</legend>
+              <label>Pendientes esperando más de <span><input type="number" name="pendingDays" step="1" required> días</span></label>
+              <label>Relojes sin marcas hace más de <span><input type="number" name="clockHours" step="1" required> horas</span></label>
+              <label>Novedades fijas que vencen en <span><input type="number" name="expiryDays" step="1" required> días</span></label>
+              <label>Horas extra del mes por encima de <span><input type="number" name="overtimeHours" step="1" required> horas</span></label>
+            </fieldset>
+            <button type="submit">Guardar umbrales y revisar</button> <span class="mt-hint" id="mtThresholdsSaved" role="status"></span>
+          </form>
+        </section>
+      </main>
+      <footer class="mt-foot">MuniControl · Tablero de sólo lectura. Cada número sale de una lectura autorizada por el servidor; los meses en curso no se cuentan.</footer>
+    </div>
+  </div>
+</body>
+</html>

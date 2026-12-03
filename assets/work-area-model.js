@@ -15,7 +15,7 @@ const FILE_AREA = Object.freeze({
   'presupuesto-control.html':'hacienda','integracion-datos.html':'control',
   'gestion-comparativa.html':'control','calidad-operativa.html':'control',
   'reportes-rrhh.html':'control','calidad-datos.html':'control',
-  'friendly-dashboard.html':'control','datos-personales.html':'control',
+  'friendly-dashboard.html':'control','tablero-intendente.html':'control','datos-personales.html':'control',
   'administracion-plataforma.html':'sistema','asistente.html':'sistema',
   'modulos.html':'sistema','centro-ayuda.html':'sistema','seguridad-cuenta.html':'sistema',
 });
@@ -59,6 +59,9 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
   ['OSEP y Seguro Mutual: archivos del mes (MuniControl)', '/nomina#osep-seguro', 'osep obra social seguro mutual caja de seguro arraigo garantia garantía mayores mayor dedicacion full full time 206 121 txt archivo mensual cierre propio'],
   ['Entregas de la oficina: embargos, revisión del 45 %, cajas, ART, planilla informativa y SEOS', '/nomina#entregas-oficina', 'entregas oficina planilla planillas nota notas embargo embargos alimentario alimentarios comercial judicial juzgado cuota alimentaria cbu 609 670 tope 45 excedido excedidos cajas asistenciales canon ordenanza tarifaria galeno resumen art masa salarial alicuota casa de gobierno planilla informativa total general tesoreria contaduria seos preliquidacion rendicion jardines maternales ddjj declaracion jurada cargos aporte estatal dge educacion privada agenda del mes calendario presentismo arraigo garantia destinatarios'],
+  ['Simulador de paritaria: costo de un aumento', '/nomina#simulador-paritaria', 'paritaria paritarias aumento aumentos simulador simular simulacion costo escala basico bono garantia gremio sindicato acuerdo salarial porcentaje contribuciones patronales aguinaldo presupuesto cuanto cuesta'],
+  ['Tablero del Intendente', '/tablero', 'tablero intendente intendencia conduccion gestion gasto personal costo planta activos altas bajas ausentismo relojes presupuesto resumen ejecutivo indicadores'],
+  ['Alertas: datos faltantes, relojes, vencimientos y pendientes', '/tablero#alertas', 'alertas alerta avisos aviso faltan datos faltantes relojes sin marcas vencimientos vence vencen pendientes atrasados demorados horas extra umbral umbrales'],
   ['Documentos del expediente: planillas por repartición, informes, resumen y listado por concepto', '/nomina#documentos-expediente', 'documentos expediente planilla de liquidacion planillas liquidacion sueldos reparticion reparticiones rep informe de liquidacion informes folio resumen de conceptos liquidados estadistica de conceptos listado por concepto liquidaciones por concepto costo salarial salario familiar retenciones contribuciones neto a pagar firma zip jurisdiccion imprimir impresion'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {

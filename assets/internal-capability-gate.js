@@ -37,6 +37,8 @@
     'asistente.html': { any: ['assistant.use'] },
     'reportes-rrhh.html': { any: ['workforce.summary.read', 'management.analytics.read', 'workforce.employee.read'] },
     'friendly-dashboard.html': { any: ['workforce.summary.read', 'management.analytics.read'] },
+    // Tablero del Intendente: cada bloque pide su propia lectura agregada; la página abre con cualquiera de ellas.
+    'tablero-intendente.html': { any: ['payroll.calculation.read', 'payroll.novelty.read', 'workforce.summary.read', 'management.analytics.read', 'absence.analytics.read', 'budget.approved.read', 'workforce.employee.read', 'attendance.read'] },
     'administracion-plataforma.html': {
       platformOwner: true,
       anyPlatform: [
