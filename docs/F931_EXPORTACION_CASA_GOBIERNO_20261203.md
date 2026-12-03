@@ -3,6 +3,37 @@
 Qué hace MuniControl, de dónde sale cada campo y qué se verificó. Sin datos de personas: sólo estructura,
 códigos de concepto, convenios y estadísticas de forma.
 
+## Paso a paso: qué archivo, con qué versión, a quién se manda
+
+1. **Cerrar el mes** en Liquidaciones → Cierres (mensual y suplementarias). Con algo sin cerrar no se genera nada.
+2. **Liquidaciones → Preparación F.931**: elegir período, fecha prevista y los tipos de liquidación que entran (los
+   mismos que se elegían en GRH) y tocar «Revisar cierres y pendientes». En el buscador del menú se llega con
+   «casa de gobierno», «tribunal», «sicoss», «exportar 931» o «931».
+3. **Completar lo que falte**: cónyuge (1/0) e hijos de cada legajo en Personas → Datos fiscales. La actividad sale
+   del convenio. La pantalla lista legajo por legajo qué falta y se puede bajar esa lista en CSV.
+4. **Elegir el diseño** y tocar «Preparar archivos de exportación»:
+   - *463 posiciones con coma decimal*: **es el que se envió en agosto de 2026** (archivos «Expo», con acuse).
+   - *463 posiciones como GRH (punto)*: el que generaba GRH; sirve para comparar con GRH o para importarlo en el
+     aplicativo de ARCA como se hacía.
+   - *499 posiciones (manual oficial V47.5), con punto o con coma*: sólo si Casa de Gobierno confirma que pide la
+     versión nueva. Pide confirmar que los campos 58, 59 y 60 van en cero.
+   Por defecto la pantalla sugiere el de GRH hasta noviembre de 2026 y el de 499 desde el período 2026-12 o
+   presentaciones desde el 01/12/2026 (la regla de versión que ya tenía el sistema).
+5. **Descargar** los TXT de Jurisdicción 42 y Jurisdicción 55 (y el General, que no se manda: es el control) y la
+   **planilla de control** (CSV con cantidad de registros, totales por campo, huella de cada archivo y avisos).
+6. **Controlar**: los totales de la planilla de control tienen que coincidir con la planilla informativa de
+   liquidación del mes (remunerativos no docentes = campo 13 de actividad 019; docentes = actividad 076; cantidad de
+   agentes = registros).
+7. **Retoques que se hacían a mano en el aplicativo de ARCA** (decidir con Casa de Gobierno si siguen): registros sin
+   remuneración (en agosto: situación 13, sin convenio, o quitados) y tope de la imponible 1 de los sueldos más altos
+   (la pantalla permite informar el tope en los diseños con coma).
+8. **Enviar a Casa de Gobierno** los archivos de la 42 y de la 55, más el de **Contratos de Locación, que MuniControl
+   no genera** (se sigue armando aparte desde la planilla de contratos). Guardar el acuse de cada uno. El municipio
+   no presenta nada ante ARCA: presenta la Provincia.
+
+El mismo paso a paso está en la pantalla («Cómo se hace el envío, paso a paso»). **No se sabe por qué canal se envía**
+(web, correo, soporte): no figura en el material recibido.
+
 ## Qué es cada archivo
 
 | Archivo (agosto 2026) | Qué es | Lo genera MuniControl |
@@ -145,18 +176,31 @@ se cuentan como SAC.
 - **Totales**: General = 42 + 55 en remuneración total. Planilla «Total General», hoja 42: remunerativos no docentes
   = suma del campo 13 de actividad 019; docentes = suma de actividad 076; cantidad de agentes = registros.
 
-## Qué diferencia los «Expo» enviados del TXT de GRH
+## Qué diferencia los «Expo» enviados del TXT de GRH (los 15 + 1 registros no idénticos)
 
-Mismos CUIL y mismo orden. De 742 registros de la 42, 727 son exactamente el registro de GRH reescrito con coma y
-marcas T/F; de 111 de la 55, 110. Las diferencias son retoques hechos en el aplicativo:
+Los «Expo» llevan las mismas personas que el TXT de GRH (la 42: las mismas 742; la 55: 111 de 112) y los mismos
+datos reescritos con coma y marcas T/F. Comparando campo por campo el «Expo» real con el que genera MuniControl
+desde las filas de GRH:
 
-- Los 11 registros con remuneración cero de la 42 pasaron a situación 13 y situación de revista 13, sin convenio
-  (marca F), y quedaron al final del archivo (se volvieron a cargar a mano; por eso cambian nombre, cónyuge o hijos
-  en algunos). El único registro en cero de la 55 se quitó.
-- 4 registros de la 42 (los de mayor remuneración) llevan la imponible 1 con un mismo tope.
-- 1 registro de la 55 tiene los importes corregidos a mano.
+| Archivo | Registros | Idénticos sin tope | Idénticos informando el tope | No idénticos |
+|---|---|---|---|---|
+| Jurisdicción 42 | 742 | 727 | 731 | 11 (todos con remuneración cero) |
+| Jurisdicción 55 | 111 (GRH: 112) | 110 | 110 | 1 (más 1 registro quitado) |
 
-MuniControl no hace esos retoques: avisa cuántos registros en cero hay y admite el tope como dato de quien descarga.
+Cuáles son y qué campos cambian:
+
+| Grupo | Cuántos | Campos que difieren | Qué pasó | Qué hace MuniControl |
+|---|---|---|---|---|
+| Tope de la imponible 1 (42) | 4 | Sólo el 14 (remuneración imponible 1). Las demás imponibles siguen iguales al total | Son exactamente los 4 registros de actividad 019 cuyo total supera un mismo importe; los 4 llevan ese importe en la imponible 1. Es el tope de la base imponible, aplicado en el aplicativo; GRH no topea | **Lo ofrece, optativo**: campo «Tope de la remuneración imponible 1» en los diseños con coma. Informándolo, los 4 salen idénticos (731 de 742). Sin informarlo, la imponible 1 = total, como GRH. Queda escrito en la planilla de control (importe del tope y registros alcanzados por archivo) |
+| Registros sin remuneración (42) | 11 | 5 (situación: 01 → 13), 30 (situación de revista 1: 01 → 13) y 43 (convencionado: sí → no) en los 11; además 2 (nombre) en 6, 3 (cónyuge) en 9 y 4 (hijos) en 5. Quedaron al final del archivo, fuera del orden alfabético | Se volvieron a cargar a mano en el aplicativo como situación 13; por eso cambian también nombre, cónyuge o hijos, sin regla | **No lo hace**: avisa en pantalla y en la planilla de control cuántos registros en cero lleva cada archivo. No se ofrece como opción porque la 42 y la 55 se trataron distinto (ver abajo) y los cambios de nombre, cónyuge e hijos no siguen una regla |
+| Registro sin remuneración (55) | 1 | No está en el «Expo» | Se quitó a mano (por eso 111 y no 112) | **No lo hace**: mismo aviso |
+| Importes corregidos (55) | 1 | 13, 21, 22, 36, 44 y 49 (total, imponibles 2, 3, 6 y 7 y sueldo; es docente). El SAC no cambia | Se cargó a mano un total menor que el de GRH. La planilla «Total General» de la 55 coincide con el valor corregido | **No lo hace ni lo ofrece**: es una corrección de liquidación. En MuniControl corresponde corregir la liquidación y volver a cerrar, no el archivo |
+
+Conclusión: de los 16 registros no idénticos (15 de la 42 y 1 de la 55), 4 se reproducen con el tope optativo; 11
+(los registros en cero de la 42, más el que se quitó de la 55) dependen de una decisión que el municipio tiene que
+confirmar con Casa de Gobierno (¿situación 13, se quitan, o van como salen?), y 1 es una corrección manual de
+importes que no debe automatizarse. Cuando esa decisión esté tomada, el tratamiento de los registros en cero se
+puede agregar como una opción más, visible en la planilla de control igual que el tope.
 
 ## Lo que bloquea un archivo (nunca se completa con ceros)
 
@@ -166,9 +210,40 @@ hijos sin cargar, desactualizados o no interpretables en Datos fiscales; activid
 convenio; liquidaciones del período sin cerrar; campos 58–60 sin confirmar en los diseños de 499. Cada bloqueo se
 lista por legajo con el lugar donde se corrige, y frena sólo los archivos donde esa persona tiene que estar.
 
+## Qué no se sabe todavía
+
+- **Número de versión de SICOSS del diseño de 463 posiciones.** GRH lo llama «V41» (acción `Reporte931V41`); el
+  diseño coincide con los primeros 57 campos del manual V47.5, es decir, es el diseño oficial anterior al campo 58
+  (detracción Ley 27.430). Los manuales del aplicativo consultados no publican la tabla de importación, así que el
+  número exacto no se pudo fijar. No cambia el archivo: el identificador interno `grh-463.2026-08` nombra lo observado.
+- **Si Casa de Gobierno espera hoy el diseño nuevo.** Se informó que «cambió el formato y la versión» después de
+  agosto de 2026, pero no hay un archivo del formato nuevo. Los diseños de 499 siguen el manual oficial V47.5 y no
+  se compararon con ningún archivo aceptado; tampoco se sabe si se pide punto o coma ni qué va en los campos 58 a 60.
+- **Un mes cerrado en MuniControl contra el mismo mes de GRH.** La validación de agosto usó datos de liquidación de
+  GRH, no cierres propios.
+- **Regla exacta de hijos** de GRH (la aproximada explica 95 %) y la del General cuando dos legajos difieren (30 de 31).
+- **Canal de envío**, nombres de archivo esperados y dónde se guarda el acuse.
+
+## Qué tiene que confirmar la oficina
+
+1. Qué versión pide hoy Casa de Gobierno: ¿463 o 499 posiciones?, ¿importes con punto o con coma?, ¿qué va en los
+   campos 58, 59 y 60? Lo ideal es un archivo ya aceptado con el formato nuevo.
+2. Archivos F.931 de un mes ya cerrado en MuniControl (los TXT de GRH y los «Expo» enviados) para la comparación final.
+3. Registros sin remuneración: ¿situación 13 y sin convenio, se quitan, o van como salen?
+4. Tope de la imponible 1: ¿lo aplica el municipio o Casa de Gobierno? Si es el municipio, el importe vigente de cada mes.
+5. Cónyuge e hijos: si se cargan legajo por legajo en Datos fiscales o hace falta una carga masiva; y si «cónyuge»
+   sigue la regla de GRH (1 para quien no es soltero).
+6. Hijos en el General cuando los dos legajos de una persona difieren: ¿el mayor?
+7. Conceptos 2, 292, 295 y 403: ¿cuentan como SAC?
+8. Contratos de Locación: ¿se quiere que MuniControl arme ese archivo?
+9. Por qué canal se envía, con qué nombres de archivo y dónde se guarda el acuse.
+
 ## Pruebas
 
 - `tests/own-f931-export.test.js`: diseño, ida y vuelta, propiedades de importes y Windows-1252, población, bloqueos,
   planilla de control, lectura de a una.
 - `scripts/verify-own-f931-export-browser.mjs`: descarga real en Chromium con datos sintéticos, sin build
   (`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node scripts/verify-own-f931-export-browser.mjs`).
+- El precontrol físico del laboratorio (`assets/payroll-f931-prevalidator.js`, `assets/payroll-f931-workbench.js`,
+  `contracts/payroll-f931-evidence.v1.json`) sigue sin interpretar campos, pero sus textos dicen qué está resuelto
+  en Preparación F.931 y qué falta (`decodedElsewhere.requirementStatus` en el contrato).

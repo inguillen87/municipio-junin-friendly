@@ -296,3 +296,13 @@ test('el buscador del menú lleva a Preparación F.931 con las palabras del trá
  for(const query of ['casa de gobierno','tribunal','Tribunal de Cuentas','sicoss','exportar 931','931','expo 931'])assert.equal(menuShortcuts(query)[0]?.href,'/nomina#f931','«'+query+'»');
  assert.equal(menuShortcuts('banco')[0].href,'/nomina#banco');assert.equal(menuShortcuts('mutual')[0].href,'/nomina#archivos-entidades');assert.equal(menuShortcuts('archivo mutual')[0].href,'/nomina#archivos-entidades');
 });
+test('el contrato y el precontrol físico dicen la verdad: qué está resuelto en Preparación F.931 y qué sigue pendiente',async()=>{
+ const fs=await import('node:fs'),{PAYROLL_F931_OBSERVED_PROFILE}=await import('../assets/payroll-f931-prevalidator.js'),{PAYROLL_F931_REQUIREMENT_LABELS}=await import('../assets/payroll-f931-workbench.js');
+ const contract=JSON.parse(fs.readFileSync(new URL('../contracts/payroll-f931-evidence.v1.json',import.meta.url),'utf8')),elsewhere=contract.decodedElsewhere,status=elsewhere.requirementStatus;
+ assert.deepEqual(elsewhere.layoutIds,Object.keys(F931_EXPORT_LAYOUTS));assert.deepEqual(Object.keys(status),[...PAYROLL_F931_OBSERVED_PROFILE.unknownRequirements]);
+ for(const file of [elsewhere.layoutRegistry,elsewhere.generator,elsewhere.documentation])assert.ok(fs.existsSync(new URL('../'+file,import.meta.url)),file);
+ for(const [key,value] of Object.entries(status)){const label=PAYROLL_F931_REQUIREMENT_LABELS[key];
+  if(value.startsWith('resolved'))assert.match(label,/^Resuelto en Preparación F\.931/,key);else if(value==='partial')assert.match(label,/^Parcial:/,key);else assert.match(label,/^Pendiente:/,key);}
+ assert.match(elsewhere.submission,/no presenta/);assert.equal(contract.generationAllowed,false);
+ const page=fs.readFileSync(new URL('../reportes-rrhh.html',import.meta.url),'utf8');assert.doesNotMatch(page,/Qué falta para homologar|bloqueadas hasta homologación\.<\/span>/);assert.match(page,/Preparación F\.931/);
+});
