@@ -1,3 +1,8 @@
+// NOTA (2026-12): este módulo sigue siendo sólo el prevalidador físico de archivos F.931 de GRH (ancho, CRLF,
+// codificación). Su perfil conserva «fieldManifest: unmapped» porque acá no se interpreta ningún campo. El diseño
+// campo por campo ya está decodificado y versionado en assets/own-f931-export-layout.js, y la exportación desde
+// cierres propios vive en assets/own-f931-export-model.js; generatePayrollF931Artifacts() de este módulo sigue bloqueada
+// a propósito: no es el generador.
 export const PAYROLL_F931_PREVALIDATION_VERSION = 'payroll-f931-prevalidation.v1';
 export const PAYROLL_F931_PROFILE_ID = 'f931-grh-463-crlf.observed-2026-08.v1';
 export const PAYROLL_F931_MAX_SOURCE_BYTES = 8 * 1024 * 1024;
