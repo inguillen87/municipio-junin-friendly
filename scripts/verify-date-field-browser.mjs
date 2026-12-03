@@ -40,7 +40,7 @@ try{
  await p.goto(base);await p.waitForFunction(()=>window.baja&&document.querySelectorAll('.mc-date').length===3);
  const desde=p.locator('#desde').locator('xpath=..').locator('.mc-date-text'),mes=p.locator('#mes').locator('xpath=..').locator('.mc-date-text');
  assert.equal(await desde.inputValue(),'30/11/2026');assert.equal(await mes.inputValue(),'noviembre de 2026');
- assert.equal(await desde.getAttribute('aria-label'),'Desde');
+ assert.equal(await desde.getAttribute('aria-label'),'Desde (día/mes/año)');assert.equal(await p.getByLabel('Desde',{exact:true}).evaluate(n=>n.id),'desde','la etiqueta sigue nombrando al campo original');
  checks.push('en un navegador en inglés se ve 30/11/2026 y «noviembre de 2026»');
  await desde.fill('15102026');await desde.press('Tab');
  assert.equal(await p.locator('#desde').inputValue(),'2026-10-15');assert.equal(await desde.inputValue(),'15/10/2026');
@@ -60,7 +60,7 @@ try{
  assert.equal(await desde.inputValue(),'05/06/2026');
  await p.locator('#desde').fill('2026-07-09');assert.equal(await desde.inputValue(),'09/07/2026');
  checks.push('lo que la pantalla escribe en el original (o fill de las pruebas) se ve en castellano; deshabilitado se refleja');
- const baja=p.locator('#baja .mc-date-text');assert.equal(await baja.getAttribute('aria-label'),'Último día de vigencia de la baja (inclusive)');assert.equal(await baja.evaluate(n=>n.required),true);
+ const baja=p.locator('#baja .mc-date-text');assert.equal(await baja.getAttribute('aria-label'),'Último día de vigencia de la baja (inclusive) (día/mes/año)');assert.equal(await baja.evaluate(n=>n.required),true);
  await baja.fill('30/11/2026');await baja.press('Tab');await p.waitForFunction(()=>document.getElementById('log').textContent==='baja 2026-11-30');
  assert.equal(await p.locator('#baja .mc-date-pick').getAttribute('aria-label'),'Elegir la fecha en el calendario');
  checks.push('«Último día de vigencia» de una baja, creado por código: se escribe 30/11/2026 y la pantalla recibe 2026-11-30; tiene botón de calendario');

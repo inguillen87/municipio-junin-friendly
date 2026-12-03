@@ -23,12 +23,12 @@ export function enhanceDateInput(input){
  pick.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="14" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
  // El nombre accesible del campo visible es el de su etiqueta (o el del original).
  const label=input.getAttribute('aria-label')||input.labels?.[0]?.textContent?.trim()||input.title||'';
- if(label)text.setAttribute('aria-label',label.replace(/\s+/g,' ').slice(0,160));
+ // El original va primero dentro de la etiqueta: sigue siendo «el» control de su etiqueta (las pruebas y los lectores lo
+ // encuentran igual) y el campo visible se nombra con la misma etiqueta y el formato que espera.
+ if(label)text.setAttribute('aria-label',(label.replace(/\s+/g,' ').slice(0,140))+(kind==='month'?' (mes y año)':' (día/mes/año)'));
  if(input.id&&!input.labels?.length)text.setAttribute('aria-labelledby',input.id);
- // Dentro de la misma etiqueta el campo visible pasa a ser «el» control de la etiqueta: el original conserva su nombre.
- if(label&&!input.hasAttribute('aria-label'))input.setAttribute('aria-label',label.replace(/\s+/g,' ').slice(0,160));
  text.setAttribute('aria-describedby',msg.id);
- input.after(wrap);wrap.append(text,pick,input,msg);
+ input.after(wrap);wrap.append(input,text,pick,msg);
  input.classList.add('mc-date-native');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
  const show=()=>{const v=valueDesc.get.call(input);if(doc.activeElement!==text||!text.value.trim())text.value=format(v);mirror();};
  const mirror=()=>{text.disabled=input.disabled;pick.disabled=input.disabled||input.readOnly;text.readOnly=input.readOnly;text.required=input.required;wrap.hidden=input.hidden;if(input.title)text.title=input.title;};
