@@ -47,6 +47,15 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Antigüedad salarial', '/nomina#antiguedad', 'antiguedad anos ingreso'],
   ['Reglas de cálculo', '/nomina#reglas', 'reglas formulas calculo programa conceptos'],
   ['Maestro salarial (importes)', '/nomina#parametros', 'maestro sueldo basico escala importes categorias valores'],
+  ['Cajas y conciliación de documentos', '/nomina#conciliacion', 'caja cajas conciliar conciliacion documentos control retenciones'],
+  ['ART Provincia', '/nomina#art', 'art aseguradora riesgos trabajo provincia dias trabajados'],
+  ['Asientos de nómina', '/nomina#asientos', 'asiento asientos contable contabilidad imputacion libro diario'],
+  ['Cuentas bancarias del personal', '/nomina#cuentas', 'cuenta cuentas cbu caja de ahorro bancaria bancarias'],
+  ['Personas y legajos', '/personal', 'legajo legajos persona personas alta baja empleado empleados agente agentes padron ficha ingreso egreso'],
+  ['Relojes y marcaciones', '/relojes', 'reloj relojes fichada fichadas marcacion marcaciones asistencia presentismo horario'],
+  ['Licencias', '/licencias', 'licencia licencias vacaciones enfermedad permiso'],
+  ['Ausentismo', '/ausentismo', 'ausentismo ausencias inasistencias faltas'],
+  ['Usuarios, roles y permisos', '/administracion', 'usuario usuarios rol roles permiso permisos invitar cuenta cuentas acceso administrador'],
   ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {
