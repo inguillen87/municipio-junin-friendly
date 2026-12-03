@@ -69,7 +69,10 @@ export async function readSalaryBootstrap(fetchPage,{isCurrent=()=>true,digest=b
     catch(e){if(failure===null)failure=e;}
    }
   };
-  await Promise.all(Array.from({length:Math.max(1,Math.min(Number.isSafeInteger(parallel)?parallel:1,first.pageCount-1))},worker));
+  // Varias a la vez sólo con la lectura de la 312 (v2, bloqueo compartido). Sin la migración, la lectura anterior (v1) toma
+  // un bloqueo exclusivo: pedidas en paralelo chocan (…_BUSY), así que van de a una, como antes.
+  const lanes=first.version===SALARY_STREAM_VERSION_V2&&Number.isSafeInteger(parallel)?parallel:1;
+  await Promise.all(Array.from({length:Math.max(1,Math.min(lanes,first.pageCount-1))},worker));
   if(failure!==null)throw failure;
   current();const actual=Array.from(new Uint8Array(await digest(bytes)),b=>b.toString(16).padStart(2,'0')).join('');current();
   if(actual!==first.snapshotSha256)fail();

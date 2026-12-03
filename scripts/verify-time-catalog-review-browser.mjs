@@ -146,7 +146,7 @@ try {
   allowed = true; role = 'proposer'; await load(); await filter('calendar'); await page.locator('#records button').click(); await page.locator('#detail').waitFor({state: 'visible'});
   dropNext = true; await page.locator('#reason').fill('Calendario sintético completo para revisión.'); await page.locator('#send').click(); await page.locator('#recovery').waitFor({state: 'visible'});
   const beforeScopeChange = writes.length; scope = 'c'.repeat(64); await page.locator('#retry').click(); await page.locator('#workspace').waitFor({state: 'hidden'});
-  assert.equal(writes.length, beforeScopeChange); await page.waitForTimeout(800); const afterScope = await page.locator('#reason').inputValue(); assert.ok(afterScope !== 'Calendario sintético completo para revisión.' && afterScope.length >= 10, afterScope); // el texto escrito se retira; vuelve el motivo predefinido (decisión 03/12)
+  assert.equal(writes.length, beforeScopeChange); await page.waitForTimeout(800); const afterScope = await page.locator('#reason').inputValue(); assert.ok(afterScope !== 'Calendario sintético completo para revisión.' && (afterScope === '' || afterScope.length >= 10), afterScope); // el texto escrito se retira; el motivo predefinido vuelve cuando la sección está a la vista (reason-defaults no escribe campos ocultos)
   assert.equal(await page.locator('#recovery').isVisible(), false);
   checks.push('scope change withdraws frozen attempt before another POST');
   role = 'readonly'; await load(); await filter('rule_profile'); await page.locator('#records button').first().click(); await page.locator('#detail').waitFor({state: 'visible'});

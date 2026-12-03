@@ -167,12 +167,13 @@ function compose(field, st) {
   const choice = st.choice === 'auto' ? (st.adopted ? '' : k.reason) : (k.frequent[Number(st.choice)] || k.reason);
   return composeReason({base, choice, note: st.noteBox.value, max: maxOf(field), kind});
 }
-function write(field, st, value) {
+// Regla del dueño (03/12): el texto propuesto se escribe en silencio. Sólo lo que la persona elige en el selector o
+// escribe en la nota avisa a la pantalla (input/change): una escritura automática nunca se interpreta como un cambio de
+// la persona (que retiraría la revisión o la decisión que está viendo). La pantalla lee el campo al enviar.
+function write(field, st, value, {user = false} = {}) {
   st.written = value; if (field.value === value) return;
   field.value = value;
-  // Un motivo de una sección que no está a la vista se completa en silencio: avisar el cambio haría que esa pantalla
-  // retirara lo que la persona está revisando en la sección visible (por ejemplo, la decisión de quien aprueba).
-  if (st.widget && !shown(st)) return;
+  if (!user) return;
   field.dispatchEvent(new Event('input', {bubbles: true})); field.dispatchEvent(new Event('change', {bubbles: true}));
 }
 function paintWidget(field, st) {
@@ -188,13 +189,15 @@ function paintWidget(field, st) {
   const off = field.disabled; if (st.select.disabled !== off) st.select.disabled = off; if (st.noteBox.disabled !== off) st.noteBox.disabled = off;
   const label = labelOf(field), hidden = !!(field.hidden || label?.hidden); if (w.hidden !== hidden) w.hidden = hidden;
 }
-function refresh(field, st, {force = false} = {}) {
+function refresh(field, st, {force = false, user = false} = {}) {
   // Con los datos retirados por la pestaña oculta (page-privacy.js) no se vuelve a escribir nada en el campo: lo vaciado queda vacío.
   if (pageWithdrawn()) { paintWidget(field, st); return; }
   const asked = force, kind = fieldKind(field, st); if (kind !== st.kind) { st.kind = kind; force = true; }
+  // Nunca se escribe un campo que no esté a la vista y habilitado en la sección activa (se completa cuando aparece).
+  if (!user && !shown(st, field)) { paintWidget(field, st); return; }
   if (st.mode === 'module' && !field.value.trim() && !asked) { paintWidget(field, st); return; }
   const value = compose(field, st);
-  if (force || field.value === st.written || !field.value.trim()) write(field, st, value);
+  if (force || field.value === st.written || !field.value.trim()) write(field, st, value, {user});
   paintWidget(field, st);
 }
 const STYLE = '.mc-reason-sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}.mc-reason{display:grid;gap:4px;margin:4px 0 8px;min-width:0;max-width:100%}.mc-reason>label{display:grid;gap:2px;min-width:0}.mc-reason select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}.mc-reason-preview{margin:0;font-size:.88em;opacity:.8;overflow-wrap:anywhere}.mc-reason-preview::before{content:"Se registra: ";font-weight:600}.mc-reason-note>button{justify-self:start;padding:0;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-size:.9em;opacity:.8}.mc-reason-note textarea{width:100%;box-sizing:border-box}';
@@ -223,9 +226,11 @@ function manage(field) {
   tuck(anchor); if (label && !label.contains(field)) tuck(label); field.tabIndex = -1;
   for (const id of (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean)) { const help = document.getElementById(id); if (help && /caracter/i.test(help.textContent)) hide(help); }
   if (field.value.trim()) { st.adopted = field.value; st.written = field.value; }
-  st.select.addEventListener('change', () => { st.choice = st.select.value; refresh(field, st, {force: true}); });
-  st.noteBox.addEventListener('input', () => { refresh(field, st, {force: true}); });
+  st.select.addEventListener('change', () => { st.choice = st.select.value; refresh(field, st, {force: true, user: true}); });
+  st.noteBox.addEventListener('input', () => { refresh(field, st, {force: true, user: true}); });
   managed.set(field, st);
+  // Cuando el motivo aparece (se abre su sección) y sigue vacío, se completa en ese momento (en silencio).
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (managed.get(field) === st && !field.value.trim() && shown(st, field)) sync(field, st); }).observe(w);
   field.dataset.mcReasonDefault = 'managed';
   refresh(field, st, {force: !st.adopted && st.mode !== 'module'});
 }
@@ -272,8 +277,8 @@ function beforeAction(event) {
 }
 // Sólo el motivo que está a la vista acompaña al botón: un campo de otra sección oculta (por ejemplo, el motivo de la
 // propuesta mientras se revisa una decisión) no se completa, porque escribirlo avisaría a esa pantalla de un cambio.
-function shown(st) { return !!st.widget?.isConnected && st.widget.getClientRects().length > 0; }
-function ensure(f, st) { if (!f.value.trim()) { st.adopted = ''; write(f, st, compose(f, st)); paintWidget(f, st); } }
+function shown(st, field = null) { return !!st?.widget?.isConnected && st.widget.getClientRects().length > 0 && !(field ?? [...managed].find(([, v]) => v === st)?.[0])?.disabled; }
+function ensure(f, st) { if (!f.value.trim() && shown(st, f)) { st.adopted = ''; write(f, st, compose(f, st)); paintWidget(f, st); } }
 function onSubmit(event) { for (const f of [...managed.keys()].filter(x => event.target.contains?.(x))) { const st = managed.get(f); if (!shown(st)) continue; sync(f, st); ensure(f, st); } }
 function onDecision(event) {
   const t = event.target; if (!(t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === 'radio')) || t.closest('[data-mc-reason-widget]')) return;
