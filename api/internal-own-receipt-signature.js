@@ -11,6 +11,9 @@ import {ownSignatureCommand,OWN_RECEIPT_SIGNATURE_READ,OWN_RECEIPT_SIGNATURE_ANY
 import {signatureFail,signatureError,signatureOperation} from '../lib/internal-own-receipt-signature.js';
 export const config={api:{bodyParser:false}};
 // GET ?resource=bootstrap | detail&id | attempt&key | official (oficina) | official&mode=self (mis recibos). POST {operation:'command',payload}.
+// official responde de tres maneras distintas: 200 (con o sin firma vigente: current.state), 503 OWN_RECEIPT_SIGNATURE_NOT_INSTALLED
+// (falta la migración 309: el recibo sale como copia) y 503 OWN_RECEIPT_SIGNATURE_UNAVAILABLE (falla pasajera: el cliente
+// reintenta y, si sigue, no descarga).
 export function createOwnReceiptSignatureHandler(deps={}){
  const env=deps.env??process.env,authorize=deps.requireAccess??requireCompatibleInternalAccess,getSql=deps.getSql??getActionCenterSql,sessionFor=deps.sessionFor??actionMutationSession;
  return async(req,res)=>{schoolCertificateHttp.headers(res);try{

@@ -13,7 +13,7 @@ const root=fs.realpathSync(new URL('..',import.meta.url)),origin='http://127.0.0
 const check=(condition,message)=>{assert.ok(condition,message);console.log('ok · '+message);checks.push(message);};
 const actors={prep:{email:'preparadora@example.invalid',label:'Preparadora sintética',caps:[...OWN_RECEIPT_READ,'payroll.receipt.prepare']},rev:{email:'revisora@example.invalid',label:'Revisora sintética',caps:[...OWN_RECEIPT_READ,'payroll.receipt.prepare','payroll.receipt.approve']}};
 // Estado de la API simulada.
-const events=[];let n=0;const id=()=>'00000000-0000-4000-8000-'+String(++n).padStart(12,'0');
+const events=[];let n=0,faults=0,officialReads=0,transient503=0;const id=()=>'00000000-0000-4000-8000-'+String(++n).padStart(12,'0');
 const revision=()=>events.filter(e=>['approve','revoke'].includes(e.command)).length;
 function current(withImage){const d=[...events].reverse().find(e=>['approve','revoke'].includes(e.command));if(!d||d.command==='revoke')return {revision:revision(),state:'none',signature:null,revokedAt:d?.at??null,revokedBy:d?.actor.label??null};
  const p=events.find(e=>e.id===d.proposalId);return {revision:revision(),state:'active',revokedAt:null,revokedBy:null,signature:{proposalId:p.id,approvalId:d.id,kind:'scanned_holograph',signerName:p.body.signerName,signerRole:p.body.signerRole,imageSha256:p.body.image.sha256,width:p.body.image.width,height:p.body.image.height,authorLabel:p.actor.label,proposedAt:p.at,approvedBy:d.actor.label,approvedAt:d.at,requestSha256:p.sha,...(withImage?{image:p.body.image}:{})}};}
@@ -40,11 +40,13 @@ async function open(who){
  await context.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();
   if(u.pathname==='/qa.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
   if(u.pathname==='/api/internal-auth')return route.fulfill({json:{ok:true,authenticated:true,sessionVersion:2,user:{id:'sig-'+who.email,email:who.email},access:{context:'tenant',tenant:{id:'10000000-0000-4000-8000-000000009993',roleKey:'QA'},tenantCapabilities:who.caps,platformCapabilities:[],platformRoles:[]},expiresAt:new Date(Date.now()+3600000).toISOString()}});
+  // Falla pasajera simulada (503 UNAVAILABLE) en la lectura de la firma vigente: el cliente reintenta una vez y, si sigue, no descarga.
+  if(u.pathname==='/api/internal-own-receipt-signature'&&u.searchParams.get('resource')==='official'){officialReads++;if(faults>0){faults--;return route.fulfill({status:503,json:{ok:false,code:'OWN_RECEIPT_SIGNATURE_UNAVAILABLE',error:'No se confirmó la operación. Consultá el mismo intento antes de iniciar otro.'}});}}
   if(u.pathname==='/api/internal-own-receipt-signature'){try{const q=u.searchParams;q.key=req.headers()['idempotency-key'];return route.fulfill({status:req.method()==='POST'?201:200,json:{ok:true,data:await api(who,req.method(),q,req.postData())}});}catch(e){return route.fulfill({status:e.status??500,json:{ok:false,error:e.message}});}}
   if(u.pathname.startsWith('/api/'))return route.fulfill({status:403,json:{ok:false,error:'Fuera del alcance sintético'}});
   const file=path.resolve(root,'.'+u.pathname);if(!file.startsWith(path.join(root,'assets')+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   return route.fulfill({contentType:{'.js':'text/javascript','.css':'text/css'}[path.extname(file)]??'application/octet-stream',body:fs.readFileSync(file)});});
- const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/40[34]/.test(m.text()))errors.push(m.text());});
+ const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()!=='error')return;if(/status of 503/.test(m.text()))transient503++;else if(!/40[34]/.test(m.text()))errors.push(m.text());});
  await page.goto(origin+'/qa.html',{waitUntil:'domcontentloaded'});await page.locator('[data-signature] summary').click();await page.waitForFunction(()=>/vigente/.test(document.querySelector('[data-signature-status]')?.textContent??''));return {context,page};
 }
 const $=(page,k)=>page.locator('[data-signature-'+k+']'),idle=page=>page.waitForFunction(()=>document.querySelector('[data-signature]')?.getAttribute('aria-busy')==='false');
@@ -72,10 +74,15 @@ try{
  const presentation=await page.evaluate(async()=>{const {ownReceiptPresentationFor}=await import('/assets/own-receipt-signature-client.js');const p=await ownReceiptPresentationFor({state:'approved'});return {subtitle:p.subtitle,stamp:p.stampText,w:p.signature.width,seal:p.signature.seal[0],prepared:(await ownReceiptPresentationFor({state:'prepared'}))??null};});
  check(presentation.subtitle==='Recibo oficial'&&/^RECIBO OFICIAL/.test(presentation.stamp)&&presentation.w===240&&/aprobada por Revisora sintética/.test(presentation.seal),'con firma vigente, un recibo aprobado sale como Recibo oficial con firma y sello de control');
  check(presentation.prepared===null,'una emisión sin aprobar sigue siendo copia aunque haya firma');
+ {const reads=officialReads;faults=2;const failed=await page.evaluate(async()=>{const {ownReceiptPresentationFor}=await import('/assets/own-receipt-signature-client.js');try{await ownReceiptPresentationFor({state:'approved'});return 'descargó';}catch(e){return e.message;}});
+ check(failed==='No se pudo verificar la firma del recibo. Probá de nuevo en un momento.'&&officialReads-reads===2&&faults===0,'con firma vigente, una falla pasajera repetida se reintenta una vez y no baja el recibo como copia');
+ faults=1;const recovered=await page.evaluate(async()=>{const {ownReceiptPresentationFor}=await import('/assets/own-receipt-signature-client.js');return (await ownReceiptPresentationFor({state:'approved'}))?.subtitle??null;});
+ check(recovered==='Recibo oficial'&&officialReads-reads===4,'una sola falla pasajera se reintenta y sale el Recibo oficial');}
  await $(page,'revoke-reason').fill('Revocación sintética para el ensayo');await $(page,'revoke').click();await idle(page);await $(page,'confirm').check();await $(page,'send').click();await page.waitForFunction(()=>/firma revocada/.test(document.querySelector('[data-signature-status]')?.textContent??''));await idle(page);
  const after=await page.evaluate(async()=>{const {ownReceiptPresentationFor}=await import('/assets/own-receipt-signature-client.js');return (await ownReceiptPresentationFor({state:'approved'}))??null;});
  check(after===null&&/revocada por Revisora sintética/.test(await $(page,'current').innerText()),'revocada la firma, los recibos vuelven a salir como copia');
  await context.close();
+ check(transient503===3,'los únicos 503 son las tres fallas pasajeras simuladas: '+transient503);
  check(errors.length===0,'sin errores de página: '+errors.join(' | '));
 }finally{await browser.close();}
 console.log(checks.length+' comprobaciones en navegador con datos sintéticos.');
