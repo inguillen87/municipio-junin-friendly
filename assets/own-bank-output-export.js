@@ -1,6 +1,6 @@
 import {storedZip} from './clock-dashboard-zip.js';
 import {BANK_PAYMENT_CHANNELS} from './own-bank-accounts-model.js';
-import {verifiedBankControl, bankControlGroups, verifiedBankOutputControl, bankOutputGroups, BNA_DESTINATION_LABELS, BANK_OUTPUT_ISSUES} from './own-bank-output-model.js';
+import {verifiedBankControl, bankControlGroups, verifiedBankOutputControl, bankOutputGroups, bankOutputLayout, BNA_DESTINATION_LABELS, BANK_OUTPUT_ISSUES} from './own-bank-output-model.js';
 
 const shown=v=>v===null||v===undefined||v===''?'No informado':String(v);
 const accountType=v=>({CA:'Caja de ahorro',CC:'Cuenta corriente'})[v]??'No informado';
@@ -17,8 +17,20 @@ export function bankOutputTables(value) {
   const r=verifiedBankOutputControl(value),t=bankTables(r,bankOutputGroups(r));
   t.detail[0].push('Incluido en TXT BNA','Motivo de selección','Destinos elegidos','Entidad del CBU aprobado');
   for(const [i,e]of r.rows.entries())t.detail[i+1].push(e.selected?'Sí':'No',e.selectionReason,BNA_DESTINATION_LABELS[r.profile.destinationScope],shown(e.account?.cbu.slice(0,3)));
-  t.control.push(['Destinos elegidos',BNA_DESTINATION_LABELS[r.profile.destinationScope]],['Jurisdicción del TXT',r.profile.jurisdictionCode],['Filas del TXT elegido',String(r.selectedCount)],['Filas de otra jurisdicción',String(r.otherJurisdictionCount)],['Filas de otras entidades',String(r.otherBankCount)],['Filas de otro tipo de cuenta Nación en la jurisdicción elegida',String(r.otherAccountTypeCount)],['Neto del TXT elegido en centavos',r.totalCents??'No evaluable; hay observaciones'],['Observaciones globales BNA',r.issues.map(c=>BANK_OUTPUT_ISSUES[c]).join(' | ')||'Sin observaciones globales'],['Compensación declarada',r.profile.compensationDate],['Convenio BNA declarado',r.profile.agreementCode],['Número de envío declarado',r.profile.sendNumber],['Tratamiento bancario de préstamos',r.profile.loanIdentifier],['Selección bancaria','La entidad se toma del CBU aprobado. El tipo CA se conserva de la cuenta aprobada; no se deduce del CBU. Los rótulos libres no deciden la selección.']);
+  t.control.push(['Destinos elegidos',BNA_DESTINATION_LABELS[r.profile.destinationScope]],['Jurisdicción del TXT',r.profile.jurisdictionCode],['Filas del TXT elegido',String(r.selectedCount)],['Filas de otra jurisdicción',String(r.otherJurisdictionCount)],['Filas de otras entidades',String(r.otherBankCount)],['Filas de otro tipo de cuenta Nación en la jurisdicción elegida',String(r.otherAccountTypeCount)],['Neto del TXT elegido en centavos',r.totalCents??'No evaluable; hay observaciones'],['Observaciones globales BNA',r.issues.map(c=>BANK_OUTPUT_ISSUES[c]).join(' | ')||'Sin observaciones globales'],['Compensación declarada',r.profile.compensationDate],['Convenio BNA declarado',r.profile.agreementCode],['Número de envío declarado',r.profile.sendNumber],['Tratamiento bancario de préstamos',r.profile.loanIdentifier],['Selección bancaria','La entidad se toma del CBU aprobado. El tipo CA se conserva de la cuenta aprobada; no se deduce del CBU. Los rótulos libres no deciden la selección.'],...bnaLayoutRows(r));
   return t;
+}
+// Lo que el archivo escribe por diseño y no sale de la liquidación: se deja a la vista para que
+// quien lo manda sepa qué es constante observada y qué falta confirmar con el banco.
+function bnaLayoutRows(r) {
+  const l=bankOutputLayout(r.profile),office=l.reference==='legajo_periodo_tipo',letter=l.typeLetters[r.types[0]];
+  return [['Diseño del detalle',l.label+' · '+l.id],
+    ['Referencia de cada pago (pos. 35–49)',office?'Legajo + mes sin cero + año + letra del tipo de liquidación, completado con ceros a la derecha. Letra de esta emisión: '+(letter??'sin letra configurada')+(letter?(l.observedTypeLetters.includes(letter)?' (vista en los archivos de agosto de 2026).':' (es la letra de GRH para este tipo; todavía no se vio en un archivo del banco: confirmala).'):''):'Número de envío (6) + número de orden (9).'],
+    ['Código de las pos. 72–74',l.documentType+(office?' · constante de los archivos de la oficina; su significado no está confirmado con el banco (valor configurable en BNA_GT_LAYOUTS).':' · tipo de documento del instructivo público (CUIL).')],
+    ['Documento (pos. 75–85)',office?'000 + los ocho dígitos del medio del CUIL (el DNI), como en los archivos de la oficina.':'CUIL completo.'],
+    ['Fecha escrita en la cabecera',r.profile[l.headerDate]+(office?' · fecha de acreditación, como en los archivos de la oficina. Confirmá con el banco si espera esa fecha o el día hábil anterior.':' · día de compensación declarado.')],
+    ['Orden de los registros',office?'Por legajo, de menor a mayor.':'Por fila de origen de la emisión.'],
+    ['Nombre del archivo','La oficina lo sube como GT_PAGOS.txt. Si el banco exige ese nombre exacto, renombralo antes de subirlo.']];
 }
 function bankTables(r,groups) {
   const total=groups.reduce((n,g)=>n+BigInt(g.knownCents),0n).toString(),unresolved=groups.reduce((n,g)=>n+g.unresolvedNetCount,0);
