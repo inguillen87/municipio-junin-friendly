@@ -51,9 +51,12 @@ export async function installOwnRosterBatchQa(db,qa){
 export function createOwnPayrollReadinessSql(db,qa){
  requireQa(qa);return {query:async(query,values)=>{
   const roster=noeliaCircuitRosterRead(query,values,qa.schema);if(roster)return await db.run(roster);
-  assert.ok(['SELECT public.native_employee_directory_snapshot_v1($1::jsonb) AS result','SELECT public.own_program_bootstrap_v1($1::jsonb) AS result'].includes(query),'QA_READINESS_QUERY_NOT_CANONICAL');
-  assert.ok(Array.isArray(values)&&values.length===1&&typeof values[0]==='string');
-  const statement=query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,n)=>{assert.equal(Number(n),1);return q(values[0]);});
+  // 312: la lectura del programa pide primero sólo las propuestas que conserva; sin esa función en el esquema QA, la de siempre.
+  const recent=query==='SELECT public.own_program_bootstrap_recent_v1($1::jsonb,$2::integer,$3::boolean) AS result';
+  assert.ok(recent||['SELECT public.native_employee_directory_snapshot_v1($1::jsonb) AS result','SELECT public.own_program_bootstrap_v1($1::jsonb) AS result'].includes(query),'QA_READINESS_QUERY_NOT_CANONICAL');
+  assert.ok(Array.isArray(values)&&values.length===(recent?3:1)&&typeof values[0]==='string');
+  if(recent)assert.ok(Number.isSafeInteger(values[1])&&values[1]>=0&&typeof values[2]==='boolean');
+  const statement=query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,n)=>{assert.ok(Number(n)>=1&&Number(n)<=values.length);return Number(n)===1?q(values[0]):String(values[Number(n)-1]);});
   return [{result:await db.run(statement,true)}];
  }};
 }

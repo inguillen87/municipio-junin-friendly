@@ -25,11 +25,12 @@ export function reportWork(detail={}){
 
 /** Envuelve un lector de páginas del flujo (`resource=stream&page=N`) para avisar «página X de N» sin tocar los datos. */
 export function withPageProgress(fetchPage,label){
- let total=0;
+ // Las páginas pueden llegar en paralelo y en cualquier orden: se cuenta cuántas llegaron, no el número de la última.
+ let total=0,received=0;
  return async(index,...rest)=>{
   const frame=await fetchPage(index,...rest);
-  const count=Number(frame?.pageCount);if(Number.isSafeInteger(count)&&count>0)total=count;
-  if(total)reportWork({id:'pages:'+label,stage:`${label}: página ${Math.min(index+1,total)} de ${total}`,done:Math.min(index+1,total),total});
+  const count=Number(frame?.pageCount);if(Number.isSafeInteger(count)&&count>0)total=count;received++;
+  if(total)reportWork({id:'pages:'+label,stage:`${label}: página ${Math.min(received,total)} de ${total}`,done:Math.min(received,total),total});
   return frame;
  };
 }
