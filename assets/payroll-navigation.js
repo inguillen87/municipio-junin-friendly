@@ -35,6 +35,7 @@ import {mountApprovalsInbox} from './approvals-inbox.js';
 import {mountQuickApprovals} from './approvals-quick.js';
 import {mountMonthPrepare,mountMonthStatus} from './month-prepare.js';
 import {mountBatchCalc} from './payroll-batch-calc.js';
+import {mountOwnManualDeliveries} from './own-manual-deliveries-panel.js';
 // Sidebar menu (liquidaciones-menu.js adopts the workspace navigation): one accordion per process, a null label is a
 // standalone task, and the order inside each section is the visual order. Anular período precedes Confirmar y anular;
 // confirmation and annulment rules are untouched. Every task id below must be a workspace group.
@@ -44,6 +45,8 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  const report=document.createElement('div'),ownReport=document.createElement('div'),planillas=document.createElement('div'),sourceReport=document.createElement('div');
  const incorporatedReportEntry=document.createElement('section');incorporatedReportEntry.className='rc-source';incorporatedReportEntry.dataset.payrollIncorporatedReports='true';incorporatedReportEntry.setAttribute('aria-labelledby','incorporatedPayrollReportsTitle');incorporatedReportEntry.innerHTML='<h2 id="incorporatedPayrollReportsTitle">Reportes de liquidaciones incorporadas</h2><p>Reuní liquidaciones del mismo período y descargá su resumen en PDF o Excel.</p><div class="rc-downloads"><a class="rc-button" href="/reportes#resumen-mensual">Abrir resumen mensual</a></div><p>Se conservan los importes incorporados; no se ejecuta un cálculo nuevo. Los informes de cierres y emisiones propios se consultan debajo.</p>';
  mountOwnPayrollReports(ownReport);mountOwnPayrollPlanillas(planillas);mountSourceReports(sourceReport);report.append(incorporatedReportEntry,ownReport,planillas,toolDetails(sourceReport,'Consultar liquidaciones incorporadas desde respaldos'));
+ // «Entregas de la oficina» (embargos, tope del 45 %, cajas, ART, Casa de Gobierno): al pie de Reportes, con ancla #entregas-oficina. No lee nada hasta que alguien busca un mes.
+ const deliveries=document.createElement('div');mountOwnManualDeliveries(deliveries);report.append(deliveries);
  const comparison=document.createElement('div'),ownComparison=document.createElement('div'),grhComparison=document.createElement('div'),sourceComparison=document.createElement('div');mountOwnPayrollComparison(ownComparison);mountOwnGrhComparisonPanel(grhComparison);mountPayrollComparison(sourceComparison);comparison.append(ownComparison,toolDetails(grhComparison,'Comparar MuniControl contra GRH por legajo'),toolDetails(sourceComparison,'Comparar liquidaciones incorporadas desde respaldos'));
  let workspace,calculationPanel,decisionsPanel,fiscalFactsPanel,f931Panel;
  const calculation=document.createElement('div');

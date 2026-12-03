@@ -57,6 +57,7 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Ausentismo', '/ausentismo', 'ausentismo ausencias inasistencias faltas'],
   ['Usuarios, roles y permisos', '/administracion', 'usuario usuarios rol roles permiso permisos invitar cuenta cuentas acceso administrador'],
   ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
+  ['Entregas de la oficina: embargos, tope 45 %, cajas, ART, Casa de Gobierno y SEOS', '/nomina#entregas-oficina', 'entregas oficina planilla planillas nota notas embargo embargos alimentario alimentarios comercial judicial juzgado cuota alimentaria cbu 609 670 tope 45 excedido excedidos cajas asistenciales canon ordenanza tarifaria galeno resumen art masa salarial alicuota casa de gobierno planilla informativa total general tesoreria contaduria seos preliquidacion rendicion jardines maternales ddjj declaracion jurada cargos aporte estatal dge educacion privada'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {
   const q = normalizeMenuText(query); if (!q) return [];
