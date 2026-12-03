@@ -3,6 +3,25 @@ import {ownReceiptBatch,ownReceiptSelf,ownReceiptSnapshot,ownReceiptType,verifie
 import {OWN_RUN_NATURES,formatOwnRunDecimal} from './own-payroll-run-workspace-model.js';
 import {OWN_PDF_INK as INK,OWN_PDF_MUTED as MUTED,OWN_PDF_STRONG as STRONG,OWN_PDF_TINT as TINT,OWN_PDF_QUANTITY_GAP,ownPdfDateText,ownPdfDocument,ownPdfPeriodText,ownPdfTaxIdText,ownPdfText} from './own-payroll-pdf-kit.js';
 import {OWN_RECEIPT_DECLARED_ACCOUNT_LABEL,ownReceiptDeclaredAccountText,ownReceiptPrintedQuantities} from './own-payroll-receipt-print-facts.js';
+// Presentación del recibo: lo que se puede cambiar sin tocar un solo importe ni dato conservado. POR OMISIÓN NO CAMBIA NADA:
+// el recibo sale con su sello «SIN FIRMA DIGITAL · COPIA PARA REVISIÓN», igual byte por byte que antes. Quitar o cambiar
+// el sello es una decisión del municipio (firma ológrafa o digital): se hace pasando estas opciones a createOwnReceiptPdf
+// desde una configuración aprobada, nunca desde un control suelto de la pantalla. Ver docs/OWN_RECEIPT_PRESENTATION.md.
+//   stampText        texto del sello al pie de cada página ('' lo quita).
+//   subtitle         renglón bajo «RECIBO DE HABERES» ('' lo quita).
+//   paymentPlace     lugar de pago; si se informa, se imprime junto a la fecha de pago declarada.
+//   signatureLines   hasta dos rótulos («Firma del empleador», «Firma del agente»): renglones para firmar al final.
+//   workedDaysConceptCode  código del concepto básico: si el recibo conservó su cantidad EN DÍAS, se imprime «Días trabajados».
+export const OWN_RECEIPT_STAMP_DEFAULT='SIN FIRMA DIGITAL · COPIA PARA REVISIÓN',OWN_RECEIPT_SUBTITLE_DEFAULT='Recibo propio · copia para revisión';
+export function ownReceiptPresentation(value={}){
+ const fail=()=>{throw Error('Las opciones de presentación del recibo son inválidas.');};
+ if(value===null||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['stampText','subtitle','paymentPlace','signatureLines','workedDaysConceptCode'].includes(k)))fail();
+ const line=(v,fallback,max)=>{if(v===undefined)return fallback;if(typeof v!=='string'||v.length>max||v!==v.trim()||/[\u0000-\u001f\u007f-\u009f<>]/.test(v))fail();return v;};
+ const signatureLines=value.signatureLines??[];
+ if(!Array.isArray(signatureLines)||signatureLines.length>2||signatureLines.some(v=>typeof v!=='string'||!v.trim()||v.length>60||/[\u0000-\u001f<>]/.test(v)))fail();
+ const days=value.workedDaysConceptCode??null;if(days!==null&&!(typeof days==='string'&&/^\d{1,9}$/.test(days)))fail();
+ return Object.freeze({stampText:line(value.stampText,OWN_RECEIPT_STAMP_DEFAULT,80),subtitle:line(value.subtitle,OWN_RECEIPT_SUBTITLE_DEFAULT,80),paymentPlace:line(value.paymentPlace,'',120),signatureLines:Object.freeze([...signatureLines]),workedDaysConceptCode:days});
+}
 const UNSUPPORTED='El PDF no admite un carácter de la identidad o etiqueta original. No se reemplazó ni omitió el recibo.';
 // Width in points of a text as the receipt draws it; a character the PDF cannot draw is rejected, never replaced.
 export const ownReceiptTextWidth=ownPdfText(UNSUPPORTED).width;
@@ -10,6 +29,7 @@ export const ownReceiptTextWidth=ownPdfText(UNSUPPORTED).width;
 // box, earnings on the left and deductions on the right, each with its total. Employer contributions and technical values go in a
 // separate informative block, so nothing is hidden and nothing that is not pay is mixed with pay. Long receipts continue on more
 // pages that repeat whose they are. Every amount is the exact one of the closed liquidation; this file adds or rounds nothing.
+// `options.presentation`: ver ownReceiptPresentation. Sin ella el recibo es idéntico al de siempre.
 export function ownReceiptPages(record,params,source,options={}){
  try{return drawOwnReceiptPages(record,params,source,options);}
  catch(error){
@@ -18,18 +38,21 @@ export function ownReceiptPages(record,params,source,options={}){
   throw error;
  }
 }
-function drawOwnReceiptPages(record,params,source,{state='prepared',batchId='Previa sin conservar'}={}){
+function drawOwnReceiptPages(record,params,source,{state='prepared',batchId='Previa sin conservar',presentation:presentationValue}={}){
+ const presentation=ownReceiptPresentation(presentationValue);
  const L=38,R=557,W=R-L,MID=(L+R)/2,EDGES=[L,MID,R],HALF=MID-L;
  for(const concept of record.concepts)if(!Object.hasOwn(OWN_RUN_NATURES,concept.nature))throw Error('El recibo contiene un concepto de una naturaleza desconocida. No se omitió.');
  const type=ownReceiptType(source.type),money=value=>formatOwnRunDecimal(value),totals=record.totals,net=money(totals.net);
  // Receipt v6: frozen print facts. `printed` is null for every earlier version, whose pages stay exactly as they were.
  const facts=record.printFacts??null,printed=ownReceiptPrintedQuantities(record),ABSENT='Sin dato conservado';
+ const daysUnit=presentation.workedDaysConceptCode===null||!facts?null:facts.units[record.concepts.findIndex(concept=>concept.code===presentation.workedDaysConceptCode)]?.quantity??null;
+ const workedDays=daysUnit?.unit==='days'?printed.get(presentation.workedDaysConceptCode).replace(/ d$/,''):null;
  let continued=false;
  const doc=ownPdfDocument({unsupported:UNSUPPORTED,professional:!!facts,header(doc){
   // Employer on the left, kind of document on the right.
   const issuer=doc.fit(params.issuer.name,330,12,true),place=doc.fit(`CUIT ${ownPdfTaxIdText(params.issuer.taxId)} · ${params.issuer.address}`,330,8);
   issuer.forEach((part,i)=>doc.put(L,doc.y-i*14,part,12,true));
-  doc.right(R,doc.y,'RECIBO DE HABERES',11,true);doc.right(R,doc.y-12,'Recibo propio · copia para revisión',7.5,false,MUTED);
+  doc.right(R,doc.y,'RECIBO DE HABERES',11,true);if(presentation.subtitle)doc.right(R,doc.y-12,presentation.subtitle,7.5,false,MUTED);
   doc.y-=(issuer.length-1)*14+12;place.forEach((part,i)=>doc.put(L,doc.y-i*10,part,8,false,MUTED));doc.y-=(place.length-1)*10+7;
   doc.line(L,doc.y,R,doc.y,STRONG,0.8);
   if(!continued){
@@ -49,6 +72,8 @@ function drawOwnReceiptPages(record,params,source,{state='prepared',batchId='Pre
     const wide=[['Categoría',category],['Cargo',c.jobTitle??ABSENT],['Estructura',c.positionStructure??ABSENT]].map(([label,value])=>[label,doc.fit(value,W-70-8,8.5)]);
     doc.put(L,doc.y,'Ingreso',7,false,MUTED);doc.put(L+70,doc.y,facts.employmentStartDate?ownPdfDateText(facts.employmentStartDate):ABSENT,8.5);
     for(const [label,parts]of wide){doc.y-=11;doc.put(L,doc.y,label,7,false,MUTED);parts.forEach((part,i)=>doc.put(L+70,doc.y-i*10.5,part,8.5));doc.y-=(parts.length-1)*10.5;}
+    // Sólo a pedido: la cantidad en días del concepto básico, si el cálculo la produjo. Nunca se completa con 30.
+    if(workedDays!==null){doc.y-=11;doc.put(L,doc.y,'Días trabajados',7,false,MUTED);doc.put(L+70,doc.y,workedDays,8.5);}
    }
    doc.y-=9;
   }else{
@@ -91,6 +116,7 @@ function drawOwnReceiptPages(record,params,source,{state='prepared',batchId='Pre
  const notes=[
   ...(record.totalReconciliation?[[`Neto de renglones: ${money(record.lineTotals.net)} · Conciliación: ${money(record.totalReconciliation.netDifferenceFromLines)} · Neto oficial: ${net}`,false,MUTED],['La conciliación conserva la diferencia del cierre; no agrega un haber ni un descuento.',false,MUTED]]:[]),
   ...(facts?.paymentDestination?[[`${OWN_RECEIPT_DECLARED_ACCOUNT_LABEL}: ${ownReceiptDeclaredAccountText(facts.paymentDestination)} · vigente al ${ownPdfDateText(facts.paymentDestination.referenceDate)}`,false,INK],['Cuenta declarada en una revisión aprobada, con vigencia informada para esa fecha; no acredita que el depósito se haya hecho.',false,MUTED]]:[]),
+  ...(presentation.paymentPlace?[['Lugar de pago: '+presentation.paymentPlace,false,INK]]:[]),
   ['La fecha declarada no acredita pago. Firma digital pendiente.',false,MUTED],
   [state==='approved'?'Disponibilidad revisada por otra persona.':'Preparación para revisión; aún no disponible para el agente.',true,INK],
   ...(params.legend?[[params.legend,false,MUTED]]:[]),
@@ -105,11 +131,14 @@ function drawOwnReceiptPages(record,params,source,{state='prepared',batchId='Pre
  // When this block lands on a later page than the totals, the net is repeated so the last page still says what is paid.
  if(doc.pages.length!==netPage)notes.unshift([`Neto: ${net} (totales en la página ${netPage})`,true,INK]);
  for(const [part,bold,color]of notes){doc.put(L,doc.y,part,7.5,bold,color);doc.y-=10;}
+ // Renglones para firmar, sólo si la presentación los pide. La firma la pone quien corresponda; el recibo no la acredita.
+ if(presentation.signatureLines.length){doc.ensure(46);doc.y-=34;presentation.signatureLines.forEach((label,i)=>{const x0=i===0?L:R-200;doc.line(x0,doc.y+10,x0+200,doc.y+10,INK,0.6);doc.put(x0+100-doc.width(label,7.5)/2,doc.y,label,7.5);});doc.y-=10;}
  // Immutable V1–V5 receipts retain byte-identical footer and geometry. V6 has a fixed layout without clock-derived fields.
- for(const i of doc.pages.keys()){doc.select(i);doc.line(L,64,R,64);doc.put(L,52,'SIN FIRMA DIGITAL · COPIA PARA REVISIÓN',8,true);doc.put(L,41,`Legajo ${record.employeeNumber} · ${source.period} · ${type}`,7.5,false,MUTED);if(facts)doc.right(R,46,'Página '+(i+1)+' de '+doc.pages.length,8);else doc.right(R,46,`${i+1} / ${doc.pages.length}`,8);}
+ for(const i of doc.pages.keys()){doc.select(i);doc.line(L,64,R,64);if(presentation.stampText)doc.put(L,52,presentation.stampText,8,true);doc.put(L,41,`Legajo ${record.employeeNumber} · ${source.period} · ${type}`,7.5,false,MUTED);if(facts)doc.right(R,46,'Página '+(i+1)+' de '+doc.pages.length,8);else doc.right(R,46,`${i+1} / ${doc.pages.length}`,8);}
  return doc.pages;
 }
-export async function createOwnReceiptPdf(value,{signal,preview=false,self=false,index=0}={}){
+export async function createOwnReceiptPdf(value,{signal,preview=false,self=false,index=0,presentation}={}){
+ presentation=ownReceiptPresentation(presentation);
  // Verify and render one private copy across every asynchronous boundary.
  value=structuredClone(value);
  const pages=[];let records,params,sources,state,batchId;
@@ -117,7 +146,7 @@ export async function createOwnReceiptPdf(value,{signal,preview=false,self=false
  else if(preview){await verifiedOwnReceiptSnapshot(value);records=value.records;params=value.params;sources=value.sources;state='prepared';}
  else{ownReceiptBatch(value);if(['own-receipt-snapshot.v4','own-receipt-snapshot.v5','own-receipt-snapshot.v6'].includes(value.snapshot.version))await ownReceiptVerifyHash(value.snapshot,value.snapshotSha256);if(!value.permissions.canDownload)throw Error('La emisión no admite una descarga vigente.');records=value.snapshot.records;params=value.snapshot.params;sources=value.snapshot.sources;state=value.state;batchId=value.id;}
  if(!records.length)throw Error('No hay recibos en este alcance; no se inventó una liquidación en cero.');
- for(const [i,record]of records.entries()){signal?.throwIfAborted();pages.push(...ownReceiptPages(record,params,sources.find(s=>s.id===record.sourceGroupId),{state,batchId}));if(pages.length>8000)throw Error('El conjunto supera la capacidad de PDF. No se exportó una parte.');if(i%10===0)await new Promise(resolve=>setTimeout(resolve,0));}
+ for(const [i,record]of records.entries()){signal?.throwIfAborted();pages.push(...ownReceiptPages(record,params,sources.find(s=>s.id===record.sourceGroupId),{state,batchId,presentation}));if(pages.length>8000)throw Error('El conjunto supera la capacidad de PDF. No se exportó una parte.');if(i%10===0)await new Promise(resolve=>setTimeout(resolve,0));}
  signal?.throwIfAborted();const bytes=encodePayrollPages(pages);await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted){bytes.fill(0);signal.throwIfAborted();}return {bytes,recordCount:records.length,pageCount:pages.length};
 }
 export function saveOwnReceiptPdf(result,name){
