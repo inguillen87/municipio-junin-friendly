@@ -833,6 +833,24 @@ const identityHash = crypto.createHash('sha256');
 for (const file of pwaFiles.filter(file => file.startsWith('assets/pwa/'))) {
   identityHash.update(file).update(fs.readFileSync(path.join(root, file)));
 }
+// Accesos que el build suma al menú lateral de cada pantalla (ver más abajo). El Tablero no lleva una sola capacidad: lo
+// filtra internal-capability-gate.js con los permisos de su página.
+const LEGAL_READ = 'legal.norm.read';
+const SIDEBAR_SHORTCUT_LINKS = Object.freeze([
+  ['juridica-registro.html', 'Registro normativo', LEGAL_READ],
+  ['juridica-registro.html?revision=documental', 'Revisión documental', LEGAL_READ],
+  ['internal-legal-matters.html', 'Asuntos jurídicos', LEGAL_READ],
+  ['internal-legal-expedients.html', 'Expedientes', LEGAL_READ],
+  ['internal-legal-followups.html', 'Agenda de seguimientos', LEGAL_READ],
+  ['internal-legal-contracts.html', 'Contratos', LEGAL_READ],
+  ['internal-legal-contract-obligations.html', 'Obligaciones contractuales', LEGAL_READ],
+  ['internal-legal-contract-agenda.html', 'Agenda contractual', LEGAL_READ],
+  ['internal-legal-norm-relations.html', 'Relaciones entre normas', LEGAL_READ],
+  ['internal-legal-coordination.html', 'Coordinación jurídica', LEGAL_READ],
+  ['internal-legal-alert-center.html', 'Centro de alertas jurídicas', LEGAL_READ],
+  ['tablero-intendente.html', 'Tablero del Intendente', ''],
+  ['tablero-intendente.html#alertas', 'Alertas', ''],
+]);
 const identityVersion = `identity-${identityHash.digest('hex').slice(0, 12)}`;
 for (const file of pwaFiles.filter(file => file.startsWith('assets/pwa/'))) {
   const destination = path.join(output, file.replace('assets/pwa/', `assets/pwa/${identityVersion}/`));
@@ -849,8 +867,15 @@ for (const file of [...shellFiles.filter(file => file.endsWith('.html')), 'manif
     ? withGate.replace('</head>', '<script src="/assets/mc-activity-bar.js"></script><script src="/assets/internal-shell-ux.js"></script></head>') : withGate;
   const navigable = file.endsWith('.html') && /<aside\b[^>]*class="[^"]*\bsidebar\b/.test(withShellUx)
     ? withShellUx.replace('</head>', '<link rel="stylesheet" href="/assets/liquidaciones-menu.css"><script type="module" src="/assets/liquidaciones-menu.js"></script><link rel="stylesheet" href="/assets/work-area-menu.css"><script type="module" src="/assets/work-area-menu.js"></script><link rel="stylesheet" href="/assets/work-progress.css"><script type="module" src="/assets/work-progress.js"></script><link rel="stylesheet" href="/assets/date-field.css"><script type="module" src="/assets/date-field.js"></script><link rel="stylesheet" href="/assets/approvals-drawer.css"><script type="module" src="/assets/approvals-drawer.js"></script></head>') : withShellUx;
-  const legalLinked = file.endsWith('.html') && /<aside\b[^>]*class="[^"]*\bsidebar\b/.test(navigable) && !['friendly-dashboard.html','administracion-plataforma.html','juridica-registro.html'].includes(file)
-    ? navigable.replace('</aside>', '<a class="nav-button" href="juridica-registro.html" data-any-capability="legal.norm.read" data-requires-any-capability="legal.norm.read"><span>Registro normativo</span></a></aside>') : navigable;
+  // Menú lateral: accesos directos a Jurídica y Legislativa y al Tablero del Intendente (Reportes y control). Cada
+  // acceso lleva el permiso de su pantalla (el menú lo oculta a quien no lo tiene) y no se repite si la página ya lo trae.
+  const sidebarLinked = file.endsWith('.html') && /<aside\b[^>]*class="[^"]*\bsidebar\b/.test(navigable) && !['friendly-dashboard.html','administracion-plataforma.html'].includes(file)
+    ? navigable.replace('</aside>', () => {
+      const aside = navigable.match(/<aside\b[\s\S]*?<\/aside>/)?.[0] || '';
+      return SIDEBAR_SHORTCUT_LINKS.filter(([href]) => !aside.includes('href="' + href + '"')).map(([href, label, capability]) =>
+        `<a class="nav-button" href="${href}"${capability ? ` data-any-capability="${capability}" data-requires-any-capability="${capability}"` : ''}><span>${label}</span></a>`).join('') + '</aside>';
+    }) : navigable;
+  const legalLinked = sidebarLinked;
   // The interface typeface ships with the app (no third-party font host); preload it where the shared stylesheet is used.
   const withFont = file.endsWith('.html') && legalLinked.includes('municontrol-enterprise.css') && !legalLinked.includes('inter-latin-opsz-normal.woff2')
     ? legalLinked.replace('</head>', '<link rel="preload" href="/assets/fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin></head>') : legalLinked;

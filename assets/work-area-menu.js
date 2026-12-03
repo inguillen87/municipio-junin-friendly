@@ -1,4 +1,4 @@
-import { WORK_AREAS, classifyWorkItem, matchesMenuQuery, menuShortcuts } from './work-area-model.js';
+import { WORK_AREAS, classifyWorkItem, directPageRoute, matchesMenuQuery, menuShortcuts } from './work-area-model.js';
 import { mountLiquidacionesMenu } from './liquidaciones-menu.js';
 import { readWorkUsage, countWorkUse } from './work-area-usage.js';
 import './reason-defaults.js';
@@ -31,7 +31,7 @@ export async function mountWorkAreaMenu(){
   const payrollDestinations=new Set(payroll?[...payroll.querySelectorAll('a[href]')].map(n=>n.href):[]);
   for(const item of sidebar.querySelectorAll('a[href],button[data-view]')){
     if(item.closest('.brand,.side-note,.sidebar-source')||payroll?.contains(item)||item.hasAttribute('download')||item.hasAttribute('data-liquidaciones-legacy'))continue;
-    const route=item.hasAttribute('href')?routes.resolve(item.href,location.href):null;
+    const route=item.hasAttribute('href')?routes.resolve(item.href,location.href)||directPageRoute(item.href,location.href):null;
     if(item.hasAttribute('href')&&!route)continue;
     if(payrollDestinations.has(item.href)){duplicates.push(item);continue;}
     const home=route?.file==='internal-dashboard.html'&&['','#inicio'].includes(route.hash)&&!item.dataset.view;
@@ -88,6 +88,9 @@ export async function mountWorkAreaMenu(){
     if(requirement&&!gate.allowed(requirement,tenant,platform,roles))return false;
     return true;
   }
+  // Los atajos del buscador sólo muestran pantallas que esta sesión puede abrir (mismo requisito que la pantalla).
+  function allowedShortcuts(query){const {tenantCapabilities:tenant,platformCapabilities:platform,platformRoles:roles}=normalized();
+    return menuShortcuts(query,24).filter(h=>{const requirement=gate.requirements[gate.normalizedRoute(h.href,location.href)];return !requirement||gate.allowed(requirement,tenant,platform,roles);}).slice(0,6);}
   function activeArea(){
     const current=routes.resolve(location.href,location.href);
     const marked=entries.find(e=>permitted(e)&&e.item.getAttribute('aria-current')==='page'&&(!e.route||e.route.file===current?.file));
@@ -117,7 +120,7 @@ export async function mountWorkAreaMenu(){
     const currentLabel=groups.get(active)?.label||'Inicio';if(mobileCurrent.textContent!==currentLabel)mobileCurrent.textContent=currentLabel;
     let statusText=query?(count?count+(count===1?' acceso encontrado · Enter para abrir':' accesos encontrados · Enter abre el primero'):'No hay accesos habilitados con ese nombre.'):'Abrí un área para ver sus tareas.';
     // Atajos por palabra clave (931, banco, aguinaldo…): van primero y llevan a la pantalla exacta.
-    const hits=menuShortcuts(query);while(shortcuts.firstChild)shortcuts.removeChild(shortcuts.firstChild);if(hits.length){shortcuts.append(make('p','Ir directo','mc-work-frequent-title'));for(const h of hits){const a=make('a',h.label,'mc-work-shortcut');a.href=h.href;shortcuts.append(a);}}hidden(shortcuts,!hits.length);
+    const hits=allowedShortcuts(query);while(shortcuts.firstChild)shortcuts.removeChild(shortcuts.firstChild);if(hits.length){shortcuts.append(make('p','Ir directo','mc-work-frequent-title'));for(const h of hits){const a=make('a',h.label,'mc-work-shortcut');a.href=h.href;shortcuts.append(a);}}hidden(shortcuts,!hits.length);
     if(query&&!count&&hits.length)statusText=hits.length+(hits.length===1?' atajo · Enter para abrir':' atajos · Enter abre el primero');
     if(status.textContent!==statusText)status.textContent=statusText;hidden(clear,!query);lastActive=active;mobileState();renderFrequent();
   }
@@ -127,7 +130,7 @@ export async function mountWorkAreaMenu(){
   // Enter desde la búsqueda va directo al primer acceso encontrado: escribir el nombre y Enter, sin abrir menús a mano.
   input.addEventListener('keydown',event=>{if(event.key!=='Enter'||!input.value.trim())return;event.preventDefault();
     const first=entries.find(e=>e.item.getAttribute('data-work-filtered')==='false'&&!e.item.hidden&&!e.item.hasAttribute('data-mc-capability-denied'));
-    const hit=menuShortcuts(input.value)[0];
+    const hit=allowedShortcuts(input.value)[0];
     if(!first&&hit){location.href=hit.href;return;}
     if(first){countUse(first.item);first.item.click();if(mobileMedia.matches){mobileOpen=false;mobileState();}}});
   mobile.addEventListener('click',()=>{mobileOpen=!mobileOpen;mobileState();if(mobileOpen)input.focus();});mobileMedia.addEventListener('change',mobileState);

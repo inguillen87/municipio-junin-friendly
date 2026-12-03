@@ -6,6 +6,10 @@ export const WORK_AREAS = Object.freeze([
 ].map(([id,label,code])=>Object.freeze({id,label,code})));
 const FILE_AREA = Object.freeze({
   'juridica-registro.html':'juridica',
+  'internal-legal-matters.html':'juridica','internal-legal-expedients.html':'juridica','internal-legal-followups.html':'juridica',
+  'internal-legal-contracts.html':'juridica','internal-legal-contract-obligations.html':'juridica','internal-legal-contract-agenda.html':'juridica',
+  'internal-legal-norm-relations.html':'juridica','internal-legal-coordination.html':'juridica','internal-legal-alert-center.html':'juridica',
+  'internal-legal-case-documents.html':'juridica','internal-legal-case-actions.html':'juridica',
   'internal-dashboard.html':'personas','centro-acciones.html':'personas',
   'estructura.html':'personas','licencias-control.html':'personas',
   'relojes-marcaciones.html':'asistencia','fuentes-tiempo.html':'asistencia','catalogo-tiempo.html':'asistencia',
@@ -19,6 +23,15 @@ const FILE_AREA = Object.freeze({
   'administracion-plataforma.html':'sistema','asistente.html':'sistema',
   'modulos.html':'sistema','centro-ayuda.html':'sistema','seguridad-cuenta.html':'sistema',
 });
+// Pantallas jurídicas que se publican con su nombre de archivo (sin ruta corta): el menú las reconoce por ese nombre.
+export function directPageRoute(href, baseHref) {
+  try {
+    const base = new URL(baseHref || 'https://municontrol.invalid/'), url = new URL(href, base);
+    if (url.origin !== base.origin) return null;
+    const match = /^\/([a-z0-9-]+\.html)$/.exec(url.pathname);
+    return match && FILE_AREA[match[1]] ? Object.freeze({file: match[1], path: url.pathname, search: url.search, hash: url.hash}) : null;
+  } catch { return null; }
+}
 export function classifyWorkItem({view='',file=''}={}) {
   if(view==='inicio')return 'inicio';
   if(view==='legajos')return 'personas';
@@ -66,6 +79,17 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Simulador de paritaria: costo de un aumento', '/nomina#simulador-paritaria', 'paritaria paritarias aumento aumentos simulador simular simulacion costo escala basico bono garantia gremio sindicato acuerdo salarial porcentaje contribuciones patronales aguinaldo presupuesto cuanto cuesta'],
   ['Tablero del Intendente', '/tablero', 'tablero intendente intendencia conduccion gestion gasto personal costo planta activos altas bajas ausentismo relojes presupuesto resumen ejecutivo indicadores'],
   ['Alertas: datos faltantes, relojes, vencimientos y pendientes', '/tablero#alertas', 'alertas alerta avisos aviso faltan datos faltantes relojes sin marcas vencimientos vence vencen pendientes atrasados demorados horas extra umbral umbrales'],
+  ['Registro normativo: ordenanzas, decretos y resoluciones', '/juridica', 'registro normativo norma normas normativa ordenanza ordenanzas decreto decretos resolucion resoluciones digesto concejo deliberante ejecutivo boletin oficial ley leyes articulo articulos juridica legislativa legal'],
+  ['Revisión documental de normas', '/juridica?revision=documental', 'revision documental fichas incompletas sin articulos sin fechas sin temas sin resumen proyecto calidad registro normativo norma normas digesto'],
+  ['Asuntos jurídicos (mesa de revisión)', '/internal-legal-matters.html', 'asunto asuntos juridico juridicos juridica mesa de revision dictamen dictamenes observaciones asesoria letrada legal consulta'],
+  ['Expedientes jurídicos: carátula, documentos y pases', '/internal-legal-expedients.html', 'expediente expedientes caratula pase pases providencia providencias actuacion actuaciones dictamen dictamenes informe juridica mesa de entradas'],
+  ['Agenda de seguimientos de normas', '/internal-legal-followups.html', 'seguimiento seguimientos agenda tarea tareas vencimiento vencimientos vencido vencidos proxima actuacion responsable norma ordenanza decreto resolucion'],
+  ['Contratos y convenios', '/internal-legal-contracts.html', 'contrato contratos convenio convenios locacion partes cuit objeto importe adjudicacion juridica'],
+  ['Obligaciones contractuales: entregas, pagos y garantías', '/internal-legal-contract-obligations.html', 'obligacion obligaciones contractual contractuales entrega entregas hito hitos garantia garantias contrato contratos'],
+  ['Agenda contractual: vencimientos de contratos', '/internal-legal-contract-agenda.html', 'agenda contractual vencimiento vencimientos vence vencen vencido vencidos contrato contratos obligaciones plazo plazos'],
+  ['Relaciones entre normas: modifica, deroga, reglamenta', '/internal-legal-norm-relations.html', 'relacion relaciones norma normas modifica deroga derogacion reglamenta prorroga cita complementa vigencia ordenanza decreto resolucion digesto'],
+  ['Coordinación: responsable y próxima actuación', '/internal-legal-coordination.html', 'coordinacion responsable proxima actuacion seguimiento seguimientos asignar juridica'],
+  ['Centro de alertas jurídicas', '/internal-legal-alert-center.html', 'alertas juridicas alerta vencimiento vencimientos vencido vencidos asunto asuntos contrato contratos seguimiento seguimientos dictamen juridica legal'],
   ['Documentos del expediente: planillas por repartición, informes, resumen y listado por concepto', '/nomina#documentos-expediente', 'documentos expediente planilla de liquidacion planillas liquidacion sueldos reparticion reparticiones rep informe de liquidacion informes folio resumen de conceptos liquidados estadistica de conceptos listado por concepto liquidaciones por concepto costo salarial salario familiar retenciones contribuciones neto a pagar firma zip jurisdiccion imprimir impresion'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {
