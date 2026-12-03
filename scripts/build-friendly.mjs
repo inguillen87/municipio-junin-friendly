@@ -93,6 +93,7 @@ const shellFiles = [
   'assets/own-contract-family-payroll-facts-panel.js',
   'assets/own-contract-family-payroll-facts-selection.js',
   'assets/own-contract-family-payroll-facts-selection-panel.js',
+  'assets/own-contract-family-payroll-facts-legajo-file.js',
   'assets/own-contract-family-payroll-facts-panel.css',
   'assets/own-period-classification-model.js',
   'assets/own-period-classification-panel.js',
