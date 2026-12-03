@@ -125,7 +125,11 @@ function contextOf(field) {
 function decisionKind(field) {
   for (const el of levels(field)) {
     const radio = el.querySelector('input[type=radio]:checked'); if (radio) { const k = reasonKind(radio.value + ' ' + ownText(radio.closest('label') || radio.parentElement)); if (k) return k; }
-    for (const s of el.querySelectorAll('select:not([data-mc-reason-pick])')) { if (/motivo/i.test(labelText(s)) || !(/decisi|acci[oó]n|resoluci|resultado/i.test(labelText(s)) || [...s.options].some(o => /^(approve|reject|annul|void|cancel|return|revoke)$/i.test(o.value)))) continue; const opt = s.selectedOptions?.[0]; const k = reasonKind((s.value || '') + ' ' + (opt?.textContent || '')); if (k && ['approve', 'reject', 'return', 'annul', 'cancel', 'revoke', 'correct', 'confirm', 'close'].includes(k) && [...s.options].some(o => reasonKind(o.value + ' ' + o.textContent) !== k)) return k; }
+    for (const s of el.querySelectorAll('select:not([data-mc-reason-pick])')) {
+      // Una decisión que pertenece a la sección de otro motivo (por ejemplo, la decisión de quien aprueba junto al motivo de
+      // la propuesta) no cambia el tipo de este campo: si no, al elegir «Aprobar» se reescribe el motivo de la propuesta.
+      const home = s.closest(SCOPE); if (home && !home.contains(field) && [...managed.keys()].some(f => f !== field && home.contains(f))) continue;
+      if (/motivo/i.test(labelText(s)) || !(/decisi|acci[oó]n|resoluci|resultado/i.test(labelText(s)) || [...s.options].some(o => /^(approve|reject|annul|void|cancel|return|revoke)$/i.test(o.value)))) continue; const opt = s.selectedOptions?.[0]; const k = reasonKind((s.value || '') + ' ' + (opt?.textContent || '')); if (k && ['approve', 'reject', 'return', 'annul', 'cancel', 'revoke', 'correct', 'confirm', 'close'].includes(k) && [...s.options].some(o => reasonKind(o.value + ' ' + o.textContent) !== k)) return k; }
   }
   return null;
 }
@@ -165,7 +169,11 @@ function compose(field, st) {
 }
 function write(field, st, value) {
   st.written = value; if (field.value === value) return;
-  field.value = value; field.dispatchEvent(new Event('input', {bubbles: true})); field.dispatchEvent(new Event('change', {bubbles: true}));
+  field.value = value;
+  // Un motivo de una sección que no está a la vista se completa en silencio: avisar el cambio haría que esa pantalla
+  // retirara lo que la persona está revisando en la sección visible (por ejemplo, la decisión de quien aprueba).
+  if (st.widget && !shown(st)) return;
+  field.dispatchEvent(new Event('input', {bubbles: true})); field.dispatchEvent(new Event('change', {bubbles: true}));
 }
 function paintWidget(field, st) {
   const w = st.widget, k = REASON_KINDS[st.kind];
@@ -253,7 +261,10 @@ function nearFields(el) {
 function beforeAction(event) {
   const button = event.target?.closest?.('button,input[type=submit]'); if (!button || button.closest('[data-mc-reason-widget]')) return;
   const k = buttonKindOf(button);
-  for (const f of nearFields(button)) {
+  // Si la sección del botón tiene su propio motivo, el botón sólo toca ese: «Revisar decisión» no reescribe el motivo de
+  // la propuesta que está al lado (y así no retira la revisión de quien aprueba).
+  const home = button.closest(SCOPE), own = home ? nearFields(button).filter(f => home.contains(f)) : [];
+  for (const f of own.length ? own : nearFields(button)) {
     const st = managed.get(f); if (!shown(st)) continue; sync(f, st);
     if (k && k !== st.kind && !st.adopted && !decisionKind(f)) { st.buttonKind = k; st.choice = 'auto'; refresh(f, st, {force: true}); }
     ensure(f, st);
