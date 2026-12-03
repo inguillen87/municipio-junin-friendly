@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ownReceiptMonth,ownReceiptMonthBase,ownReceiptMonthStatus,ownReceiptMonthPlan,ownReceiptMonthPartSize,ownReceiptPeriodGroups,prepareOwnReceiptMonth,reviewOwnReceiptMonth,decideOwnReceiptMonth,ownReceiptPatient,ownReceiptBusyText,OWN_RECEIPT_MONTH_FIRST_PART,OWN_RECEIPT_MONTH_TARGET_BYTES,OWN_RECEIPT_MONTH_MAX_PART} from '../assets/own-payroll-receipt-month.js';
+import {ownReceiptMonth,ownReceiptMonthBase,ownReceiptMonthStatus,ownReceiptMonthPlan,ownReceiptMonthPartSize,ownReceiptPeriodGroups,prepareOwnReceiptMonth,reviewOwnReceiptMonth,decideOwnReceiptMonth,ownReceiptPatient,ownReceiptBusyText,OWN_RECEIPT_MONTH_FIRST_PART,OWN_RECEIPT_MONTH_TARGET_BYTES,OWN_RECEIPT_MONTH_STEP_TARGET_MS,OWN_RECEIPT_MONTH_MAX_PART} from '../assets/own-payroll-receipt-month.js';
 import {OWN_RECEIPT_MAX_BYTES} from '../assets/own-payroll-receipt-model.js';
 import {salarySerialized} from '../assets/native-salary-catalog-model.js';
 import {monthServer} from './fixtures/own-payroll-receipt-month-synthetic.js';
@@ -59,6 +59,26 @@ test('el tamaño de la parte siguiente sale del peso medido y nunca pasa de 200 
  assert.equal(ownReceiptMonthPartSize(40*1000,40),200);assert.equal(ownReceiptMonthPartSize(OWN_RECEIPT_MAX_BYTES,1),1);
  // Con el promedio medido, una parte planificada queda al 60 % del tope: lejos de 32 MiB.
  for(const perRecord of [130000,210000,250000,700000])assert.ok(ownReceiptMonthPartSize(perRecord*40,40)*perRecord<=OWN_RECEIPT_MONTH_TARGET_BYTES);
+});
+
+test('si un paso tardó más de 5 minutos, la parte siguiente se achica en proporción; si va rápido manda el peso',()=>{
+ assert.equal(OWN_RECEIPT_MONTH_STEP_TARGET_MS,300000);
+ const byBytes=ownReceiptMonthPartSize(40*130000,40);
+ assert.equal(ownReceiptMonthPartSize(40*130000,40,0),byBytes);assert.equal(ownReceiptMonthPartSize(40*130000,40,300000),40);assert.equal(ownReceiptMonthPartSize(40*130000,40,1000),byBytes);
+ assert.equal(ownReceiptMonthPartSize(40*130000,40,600000),20);
+ assert.equal(ownReceiptMonthPartSize(40*250000,40,310000),38);
+ assert.equal(ownReceiptMonthPartSize(171*130000,171,778000),65);
+ assert.equal(ownReceiptMonthPartSize(40*130000,40,1e9),1);assert.equal(ownReceiptMonthPartSize(40*130000,40,Number.NaN),byBytes);
+});
+
+test('con el servidor lento las partes siguientes se achican y el mes igual se completa sin repetir recibos',async()=>{
+ const server=monthServer({count:100});let clock=0;const sizes=[];
+ const io=Object.create(server);io.now=()=>clock;
+ io.preview=async params=>{const value=await server.preview(params);sizes.push(value.value.snapshot.recordCount);clock+=value.value.snapshot.recordCount*15000;return value;};
+ const done=await prepareOwnReceiptMonth({io,base:server.base(),reason:REASON});
+ assert.equal(done.status.complete,true);assert.equal(new Set(recordKeys(server)).size,100);assert.equal(recordKeys(server).length,100);
+ // 40 recibos en 600 s -> 20; 20 en 300 s -> sigue en 20 (apunta a 5 minutos por paso, sin oscilar).
+ assert.equal(sizes[0],OWN_RECEIPT_MONTH_FIRST_PART);assert.ok(sizes.slice(1).every(n=>n===20),sizes.join(','));assert.equal(sizes.length,4);
 });
 
 test('conserva el mes entero por partes: todos los recibos, una sola vez, con la huella revisada y avisos «Parte N de M»',async()=>{

@@ -26,6 +26,10 @@ export const OWN_RECEIPT_MONTH_MAX_PART=200;
 export const OWN_RECEIPT_MONTH_FIRST_PART=40;
 // Cada parte apunta al 60 % del tope de 32 MiB: deja margen para recibos más pesados que el promedio.
 export const OWN_RECEIPT_MONTH_TARGET_BYTES=Math.floor(OWN_RECEIPT_MAX_BYTES*0.6);
+// Cada pedido tiene 13 minutos de plazo (pantalla y servidor). Si la previa o la conservación de una parte tardó más de
+// 5 minutos (servidor cargado), la parte siguiente se achica en proporción para que cada paso apunte a 5 minutos.
+// Si va rápido, manda el peso (60 % de 32 MiB), como antes.
+export const OWN_RECEIPT_MONTH_STEP_TARGET_MS=300000;
 export const OWN_RECEIPT_MONTH_MAX_PARTS=1000;
 
 const participationKey=(groupId,contractId)=>groupId+':'+contractId;
@@ -146,9 +150,13 @@ export function ownReceiptMonthPlan(status,perPart=OWN_RECEIPT_MONTH_FIRST_PART)
 }
 
 // Cuántos recibos llevar en la parte siguiente según lo que pesó la última previa (bytes de la respuesta y recibos).
-export function ownReceiptMonthPartSize(bytes,records){
+// Con `stepMs` (lo que tardó el paso más lento de esa parte) también se limita por tiempo: la parte siguiente apunta a
+// 5 minutos por paso según los recibos por segundo medidos, y nunca pasa del tamaño que permite el peso.
+export function ownReceiptMonthPartSize(bytes,records,stepMs=0){
  if(!Number.isSafeInteger(bytes)||!Number.isSafeInteger(records)||bytes<=0||records<=0)return OWN_RECEIPT_MONTH_FIRST_PART;
- return Math.max(1,Math.min(OWN_RECEIPT_MONTH_MAX_PART,Math.floor(OWN_RECEIPT_MONTH_TARGET_BYTES/(bytes/records))));
+ const size=Math.max(1,Math.min(OWN_RECEIPT_MONTH_MAX_PART,Math.floor(OWN_RECEIPT_MONTH_TARGET_BYTES/(bytes/records))));
+ if(!Number.isFinite(stepMs)||stepMs<=0)return size;
+ return Math.max(1,Math.min(size,Math.floor(records*OWN_RECEIPT_MONTH_STEP_TARGET_MS/stepMs)));
 }
 
 // Lo que se muestra de cada recibo del mes sin retener su evidencia (cada parte pesa hasta 32 MiB).
@@ -169,11 +177,13 @@ const failure=(message,codeValue)=>Object.assign(Error(message),codeValue?{code:
 //   command(body,key)       -> evento de la decisión (own-receipt-event.v1)
 //   attempt(key)            -> evento ya registrado con esa clave, o null si el servidor confirma que no existe
 //   key()                   -> clave nueva de intento (UUID v4)
+//   now()                   -> opcional: reloj en ms (por defecto Date.now), para achicar las partes si el servidor va lento
 // valid() corta entre pasos cuando la pantalla ya no está a la vista; onProgress informa cada paso.
 // Devuelve {status, prepared:[{id,recordCount,snapshotSha256}], rows}. Nunca conserva una parte cuyo contenido no sea
 // exactamente el planificado, y comprueba contra el servidor que cada parte conservada tenga la huella revisada.
 export async function prepareOwnReceiptMonth({io,base,reason,valid=()=>true,onProgress=()=>{}}){
  const prepared=[],rows=[];let perPart=OWN_RECEIPT_MONTH_FIRST_PART,status,steps=0;
+ const clock=typeof io.now==='function'?()=>io.now():()=>Date.now();
  const stop=()=>{if(!valid())throw Object.assign(Error('La pantalla dejó de estar a la vista.'),{name:'AbortError'});};
  const read=async()=>{const value=ownReceiptMonthStatus(await io.month(),base);stop();return value;};
  const confirmPrepared=()=>{for(const done of prepared){const stored=status.parts.find(part=>part.id===done.id);need(stored&&stored.snapshotSha256===done.snapshotSha256&&stored.recordCount===done.recordCount,'Una parte conservada no coincide con la previa verificada. No se siguió emitiendo: consultá el mes entero.');}};
@@ -192,6 +202,7 @@ export async function prepareOwnReceiptMonth({io,base,reason,valid=()=>true,onPr
   const part=plan.parts[0],number=status.parts.length+status.others.length+1,total=number+plan.parts.length-1,progress={number,total,recordCount:part.records.length,doneRecords:status.coveredCount,expectedCount:status.expectedCount,initialMissing};
   onProgress({step:'preview',...progress});
   let preview;
+  const previewStart=clock();
   try{preview=await io.preview(part.params);}
   catch(error){
    // El conjunto no entró en 32 MiB: se achica la parte y se vuelve a planificar. Nunca se recorta un conjunto.
@@ -205,8 +216,10 @@ export async function prepareOwnReceiptMonth({io,base,reason,valid=()=>true,onPr
   need(salarySerialized(snapshot.params)===salarySerialized(part.params),'La previa de una parte no corresponde a los legajos pedidos.');
   need(snapshot.sourceVersion!==undefined&&sameRecords(snapshot,part.records),'Cambió el padrón de un cierre mientras se emitía el mes. No se conservó esta parte: consultá el mes entero.');
   need(value.permissions.canPrepare,'El servicio no habilitó la conservación de esta previa. Consultá el mes entero con una cuenta que pueda preparar recibos.');
+  const previewMs=clock()-previewStart;
   const body=ownReceiptPrepareBody(value,reason),key=io.key();
   onProgress({step:'prepare',...progress});
+  const prepareStart=clock();
   let event;
   try{event=await io.command(body,key);}
   catch(error){
@@ -224,7 +237,7 @@ export async function prepareOwnReceiptMonth({io,base,reason,valid=()=>true,onPr
   ownReceiptEvent(event,{key,body});
   prepared.push({id:event.batchId,recordCount:snapshot.recordCount,snapshotSha256:value.snapshotSha256});
   rows.push(...ownReceiptMonthRows(snapshot,number));
-  perPart=ownReceiptMonthPartSize(bytes,snapshot.recordCount);
+  perPart=ownReceiptMonthPartSize(bytes,snapshot.recordCount,Math.max(previewMs,clock()-prepareStart));
   onProgress({step:'kept',...progress,doneRecords:status.coveredCount+snapshot.recordCount});
   status=await read();
  }
