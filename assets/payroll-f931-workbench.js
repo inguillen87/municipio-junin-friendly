@@ -13,18 +13,20 @@ export const PAYROLL_F931_SCOPE_LABELS = Object.freeze({
   jurisdiction_55: 'Jurisdicción 55',
 });
 
+// Estado real de cada requisito al 03/12/2026. Las claves son las del contrato de prevalidación (no cambian);
+// los textos dicen qué quedó resuelto en Liquidaciones → Preparación F.931 y qué sigue pendiente de la oficina.
 export const PAYROLL_F931_REQUIREMENT_LABELS = Object.freeze({
-  current_official_layout_and_effective_date: 'Diseño oficial vigente y fecha desde la que aplica.',
-  field_boundaries_meanings_padding_and_alignment: 'Campos, posiciones, significado, relleno y alineación.',
-  person_and_liquidation_business_keys: 'Claves de persona, liquidación y prevención de duplicados.',
-  monthly_and_supplementary_inclusion_rules: 'Reglas para mensual y suplementarias del período.',
-  three_output_population_semantics: 'Relación exacta entre General, Jurisdicción 42 y Jurisdicción 55.',
-  jurisdiction_42_and_55_filter_contract: 'Filtros institucionales que determinan cada jurisdicción.',
-  amount_fields_rounding_and_control_totals: 'Importes, redondeo y totales de conciliación.',
-  approved_file_naming_and_transport: 'Nombres aprobados y canal de entrega.',
-  accounting_owner_and_maker_checker_roles: 'Responsables de preparación y revisión separada.',
-  human_submission_and_acknowledgement_procedure: 'Presentación humana y conservación del acuse.',
-  retention_privacy_and_access_policy: 'Retención, privacidad y acceso a datos nominales.',
+  current_official_layout_and_effective_date: 'Pendiente: qué versión pide hoy Casa de Gobierno (463 o 499 posiciones, punto o coma) y desde qué período.',
+  field_boundaries_meanings_padding_and_alignment: 'Resuelto en Preparación F.931: los 57 campos de 463 posiciones están decodificados (los archivos de agosto de 2026 se leen y se reescriben idénticos). Los de 499 siguen sólo el manual.',
+  person_and_liquidation_business_keys: 'Resuelto en Preparación F.931: un registro por CUIL en cada archivo; un CUIL repetido entre personas bloquea.',
+  monthly_and_supplementary_inclusion_rules: 'Resuelto en Preparación F.931: se suman las liquidaciones cerradas del mes de los tipos que se eligen, como hacía GRH.',
+  three_output_population_semantics: 'Resuelto en Preparación F.931: General es la unión de 42 y 55, con los importes sumados de quien está en las dos.',
+  jurisdiction_42_and_55_filter_contract: 'Resuelto en Preparación F.931: cada archivo lleva a quienes tienen liquidación cerrada en esa jurisdicción.',
+  amount_fields_rounding_and_control_totals: 'Resuelto en Preparación F.931: importes al centavo, sin redondeos, con planilla de control de totales por campo.',
+  approved_file_naming_and_transport: 'Pendiente: nombres de archivo que espera Casa de Gobierno y canal por el que se envían.',
+  accounting_owner_and_maker_checker_roles: 'Pendiente: quién prepara los archivos y quién los revisa antes de enviarlos.',
+  human_submission_and_acknowledgement_procedure: 'Parcial: el municipio envía los archivos a Casa de Gobierno y la Provincia presenta; falta definir dónde se guarda cada acuse.',
+  retention_privacy_and_access_policy: 'Pendiente: cuánto tiempo se guardan los archivos y quién puede abrirlos.',
 });
 
 const ISSUE_LABELS = Object.freeze({
@@ -347,7 +349,7 @@ export function createPayrollF931Workbench(root, options = {}) {
   if (nodes.generate) nodes.generate.disabled = true;
   if (nodes.submit) nodes.submit.disabled = true;
   if (nodes.gate) {
-    nodes.gate.textContent = 'Generación y presentación bloqueadas: faltan layout vigente, campos, filtros, conciliación y aprobación contable.';
+    nodes.gate.textContent = 'Este precontrol sólo mira la forma física del archivo y no genera nada. Los archivos para Casa de Gobierno se preparan en Liquidaciones → Preparación F.931. El municipio no presenta ante ARCA: presenta la Provincia.';
   }
   nodes.form.addEventListener('submit', submit);
   nodes.mode.addEventListener('change', updateScopeMode);

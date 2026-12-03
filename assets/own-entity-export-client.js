@@ -43,8 +43,13 @@ function tools({read,readRoster,session,valid=()=>true,progress=()=>{},wait=paus
  return {current,step,patient,census,roster,session:async()=>{await session();current();}};
 }
 
-/** Reúne y verifica todo el mes: devuelve la fuente lista para elegir conceptos (ver own-entity-export-model.js). */
+/**
+ * Reúne y verifica todo el mes: devuelve la fuente lista para elegir conceptos (ver own-entity-export-model.js).
+ * Otras pantallas que leen los mismos cierres de la misma forma (OSEP y Seguro Mutual) pasan su propio armado de
+ * fuente en `options.verify(params,[censo],fotos,padrón)` y su control `options.unchanged(fuente,censo,padrón)`.
+ */
 export async function loadOwnEntitySource(value,options){
+ const verify=options?.verify??verifiedOwnEntitySource,unchanged=options?.unchanged??ownEntitySourceUnchanged;
  const params=ownEntityParams(value),t=tools(options);
  await t.session();
  t.step('Buscando los cierres propios del mes…');
@@ -59,11 +64,11 @@ export async function loadOwnEntitySource(value,options){
  t.step('Leyendo el padrón propio (documento y nombre de cada persona)…');
  const roster=await t.roster();t.current();
  t.step('Verificando cierres y armando el resumen por concepto…');
- const source=await verifiedOwnEntitySource(params,[census],receipts,roster);t.current();
+ const source=await verify(params,[census],receipts,roster);t.current();
  // Un mes que cambia mientras se lee invalida el conjunto aunque cada respuesta sea válida.
  t.step('Comprobando que los cierres no cambiaron durante la lectura…');
  const fresh=await t.census(params,!source.historical);t.current();
- if(!ownEntitySourceUnchanged(source,fresh,roster))throw Error('Cambiaron los cierres durante la lectura. Volvé a buscar; no se armó un resumen parcial.');
+ if(!unchanged(source,fresh,roster))throw Error('Cambiaron los cierres durante la lectura. Volvé a buscar; no se armó un resumen parcial.');
  await t.session();return source;
 }
 
@@ -74,5 +79,5 @@ export async function ownEntitySourceIsCurrent(source,options){
  const census=await t.census({period:source.period,type:source.type},!source.historical);t.current();
  const roster=await t.roster();t.current();
  await t.session();
- return (census.version===OWN_REPORT_CENSUS_VERSION)===source.historical&&ownEntitySourceUnchanged(source,census,roster);
+ return (census.version===OWN_REPORT_CENSUS_VERSION)===source.historical&&(options?.unchanged??ownEntitySourceUnchanged)(source,census,roster);
 }
