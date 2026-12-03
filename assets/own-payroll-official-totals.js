@@ -110,7 +110,7 @@ function project(result,policy,capture=null){
   const internal=Object.fromEntries(Object.entries(policy.totalCodes).map(([target,code])=>[target,numeric(get(code,'auxiliary').exactValue)]));
   const printed={},observed=new Set(),categoryDeltas={};
   for(const target of destinations){
-   const sourceRows=policy.contributions[target].map(code=>{const row=get(code,'concept');require(row.nature===expectedNatures[target],'OFFICIAL_NATURE_DESTINATION_MISMATCH','La naturaleza propia no coincide con el destino global declarado.');require(row.rounding?.precision===2&&row.rounding?.mode==='half_up','OFFICIAL_LINE_ROUNDING_MISMATCH','Los importes originales deben conservar su política declarada.');observed.add(code);return row;});
+   const sourceRows=policy.contributions[target].map(code=>{const row=get(code,'concept');require(row.nature===expectedNatures[target],'OFFICIAL_NATURE_DESTINATION_MISMATCH','La naturaleza propia no coincide con el destino global declarado.');require(row.rounding?.precision===2&&['half_up','grh_single_precision'].includes(row.rounding?.mode),'OFFICIAL_LINE_ROUNDING_MISMATCH','Los importes originales deben conservar su política declarada.');observed.add(code);return row;});
    require(same(sum(sourceRows.map(r=>numeric(r.exactValue))),internal[target]),'OFFICIAL_ACCUMULATOR_MISMATCH','El total interno no coincide con todos los aportes exactos identificados.');
    printed[target]=sum(sourceRows.map(r=>decimal(r.amount)));
    categoryDeltas[sourceFields[target]]=difference(rounded(internal[target]),quantize(printed[target],{precision:2,mode:'exact'}).amount);

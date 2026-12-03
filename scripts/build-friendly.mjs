@@ -643,6 +643,8 @@ const shellFiles = [
   'assets/docentes-2026-11-data.js',
   'assets/diciembre-2026-compose.js',
   'assets/diciembre-2026-panel.js',
+  'assets/grh-coexistence-compose.js',
+  'assets/grh-coexistence-panel.js',
   'assets/own-program-proposal-parts.js',
   'assets/arraigo-garantia-compose.js',
   'assets/arraigo-garantia-panel.js',

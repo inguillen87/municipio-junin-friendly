@@ -5,7 +5,11 @@ export class OwnPayrollError extends Error {
 export function payrollRequire(condition, code, message) {
   if (!condition) throw new OwnPayrollError(code, message);
 }
-export const ROUNDING_MODES = Object.freeze(['exact', 'half_up', 'half_even', 'toward_zero', 'floor', 'ceiling']);
+import { grhSinglePrecision } from './grh-single-precision.js';
+// 'grh_single_precision' (modo de convivencia con GRH; se apaga al dejar GRH): redondea a centavos como half_up y
+// después guarda el importe en precisión simple, como GRH (ver grh-single-precision.js). Sólo con precisión 2.
+export const GRH_SINGLE_PRECISION = 'grh_single_precision';
+export const ROUNDING_MODES = Object.freeze(['exact', 'half_up', 'half_even', 'toward_zero', 'floor', 'ceiling', GRH_SINGLE_PRECISION]);
 const abs = n => n < 0n ? -n : n;
 function gcd(a, b) { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a; }
 export function rational(numerator, denominator = 1n) {
@@ -28,11 +32,17 @@ export const exactDivide = (a, b) => rational(a.n * b.d, a.d * b.n);
 export const exactCompare = (a, b) => { const difference = a.n * b.d - b.n * a.d; return difference < 0n ? -1 : difference > 0n ? 1 : 0; };
 export const exactEvidence = a => ({ numerator: a.n.toString(), denominator: a.d.toString() });
 export function roundingPolicy(policy) {
-  payrollRequire(policy && Object.getPrototypeOf(policy) === Object.prototype && Reflect.ownKeys(policy).every(k => typeof k === 'string') && Reflect.ownKeys(policy).sort().join('|') === 'mode|precision' && Object.values(Object.getOwnPropertyDescriptors(policy)).every(d => Object.hasOwn(d, 'value')) && Number.isInteger(policy.precision) && policy.precision >= 0 && policy.precision <= 8 && ROUNDING_MODES.includes(policy.mode), 'ROUNDING_REQUIRED', 'Declarar precisión (0 a 8) y modo de redondeo es obligatorio.');
+  payrollRequire(policy && Object.getPrototypeOf(policy) === Object.prototype && Reflect.ownKeys(policy).every(k => typeof k === 'string') && Reflect.ownKeys(policy).sort().join('|') === 'mode|precision' && Object.values(Object.getOwnPropertyDescriptors(policy)).every(d => Object.hasOwn(d, 'value')) && Number.isInteger(policy.precision) && policy.precision >= 0 && policy.precision <= 8 && ROUNDING_MODES.includes(policy.mode) && (policy.mode !== GRH_SINGLE_PRECISION || policy.precision === 2), 'ROUNDING_REQUIRED', 'Declarar precisión (0 a 8) y modo de redondeo es obligatorio.');
   return { precision: policy.precision, mode: policy.mode };
 }
 export function quantize(value, policy) {
   const { precision, mode } = roundingPolicy(policy);
+  if (mode === GRH_SINGLE_PRECISION) {
+    // Primero a centavos (mitad alejada del cero) y después el valor que guarda GRH en precisión simple. Si la escritura
+    // más corta no cabe en centavos (GRH guardaría más decimales) se conserva el importe en centavos.
+    const cents = quantize(value, { precision: 2, mode: 'half_up' }), stored = grhSinglePrecision(cents.amount);
+    return stored === null || stored === cents.amount ? cents : { amount: stored, value: decimal(stored) };
+  }
   const multiplier = 10n ** BigInt(precision), scaled = value.n * multiplier;
   let quotient = scaled / value.d;
   const remainder = scaled % value.d, sign = scaled < 0n ? -1n : 1n;

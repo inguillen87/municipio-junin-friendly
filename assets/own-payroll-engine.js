@@ -1,5 +1,5 @@
 import { normalizePayrollExpression, payrollExpressionUnit, evaluatePayrollExpression } from './own-payroll-expression.js';
-import { decimal, rational, exactAdd, exactSubtract, exactMultiply, exactDivide, exactCompare, exactEvidence, quantize, roundingPolicy, payrollRequire as require } from './own-payroll-exact.js';
+import { decimal, rational, exactAdd, exactSubtract, exactMultiply, exactDivide, exactCompare, exactEvidence, quantize, roundingPolicy, GRH_SINGLE_PRECISION, payrollRequire as require } from './own-payroll-exact.js';
 import {ownPayrollConditions,conditionUnit,conditionValue} from './own-payroll-conditions.js';
 import {ownPayrollFamilyFacts} from './own-payroll-family-facts.js';
 import {ownPayrollFamilyTariffs,familyTariffInputFields,normalizeFamilyTariffCapture,createFamilyTariffInputResolverFactory,familyTariffPolicyVersionCompatible} from './own-payroll-family-tariffs.js';
@@ -137,7 +137,9 @@ function calculateOwnPayrollInternal(raw, metrics = null) {
         inputs, reference: n => concept(referenceIdentity(n, namespaced)),
         referenceName: n => referenceIdentity(n, namespaced), trace
       });
-      const exact = evaluate(rule.expression), rounded = quantize(exact, rule.rounding);
+      // Convivencia con GRH: el importe guardado en precisión simple es el valor del concepto (GRH no tiene otro); lo ven
+      // las referencias y los acumuladores, como en GRH.
+      const evaluated = evaluate(rule.expression), rounded = quantize(evaluated, rule.rounding), exact = rule.rounding.mode === GRH_SINGLE_PRECISION ? rounded.value : evaluated;
       const calculated = { value: rounded.value, exact, row: { contractId: employee.contractId, employeeNumber: employee.employeeNumber, agreementCode: employee.agreementCode, departmentCode: employee.departmentCode, conceptCode: rule.code, nature: rule.nature, unit: rule.unit, amount: rounded.amount, exactValue: exactEvidence(exact), rounding: { ...rule.rounding }, ruleReference: rule.ruleReference, dependencies, trace } }; values.set(code, calculated); return calculated;
     }
     for (const code of [...rules.keys()].sort()) concept(code);
