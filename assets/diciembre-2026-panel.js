@@ -106,7 +106,7 @@ export function mountDecemberPrepare(host) {
       status('Proponiendo el programa (tarda unos minutos; no cierres esta pestaña)…');
       await proposeDecemberProgram(st);
       const r = st.programNext.report;
-      status('Paso 2 de 2 listo: garantía en ' + r.guarantee.length + ' convenios, bono en ' + r.bonus.length + ', aguinaldo agregado en ' + r.sac.length + (r.blocked.length ? ', premios sin norma cerrados: ' + r.blocked.join(', ') : '') + '. Que otra persona lo apruebe en «Aprobar todo».');
+      status('Paso 2 de 2 listo: garantía en ' + r.guarantee.length + ' convenios, bono en ' + r.bonus.length + ', aguinaldo agregado en ' + r.sac.length + (r.blocked.length ? ', premios sin norma cerrados: ' + r.blocked.join(', ') : '') + '. Que otra persona lo apruebe en «Aprobar todo».' + (r.notes.length ? ' Para revisar: ' + r.notes.join('; ') + '.' : '') + ' Al calcular el bono, elegí sólo a quienes lo cobran (clases 3-A a 13-I): un neto en cero detiene la corrida.');
     } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; $('go').disabled = false; }
   });
   $('bonus').addEventListener('click', async () => {

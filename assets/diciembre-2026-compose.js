@@ -173,7 +173,7 @@ export function typePolicies(def, agreementCode, type, validUntil, report) {
   const latest = list => { const max = list.reduce((a, p) => p.validFrom > a ? p.validFrom : a, ''); return list.filter(p => p.validFrom === max); };
   const official = latest((def.officialTotalsPolicies ?? []).filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && p.version === 'own-payroll-official-totals.v2' && live(p, DEC_PERIOD)));
   if (def.officialTotalsPolicies && !def.officialTotalsPolicies.some(p => p.agreementCode === agreementCode && p.liquidationType === type && live(p, DEC_PERIOD))) {
-    if (official.length !== 1) fail('DEC_POLICY', 'El convenio ' + agreementCode + ' no tiene una única política mensual de totales oficiales para diciembre.');
+    if (official.length !== 1) { report?.notes.push('C' + agreementCode + ' ' + type + ': sin una única política mensual de totales oficiales de diciembre; la corrida de ese tipo no podrá capturarse'); return; }
     const contributions = {'990': [], '993': [], '994': [], '995': [], '996': []};
     for (const r of payable) { const t = NATURE_TOTAL[r.nature]; if (!t) fail('DEC_POLICY', 'Naturaleza sin total oficial: ' + r.nature); contributions[t].push(r.code); }
     for (const k of Object.keys(contributions)) contributions[k] = [...new Set(contributions[k])].sort((a, b) => a.localeCompare(b, 'en', {numeric: false}));
@@ -186,7 +186,7 @@ export function typePolicies(def, agreementCode, type, validUntil, report) {
   // Cobertura de fuentes.
   const coverage = latest((def.sourceCoveragePolicies ?? []).filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && live(p, DEC_PERIOD)));
   if (def.sourceCoveragePolicies && !def.sourceCoveragePolicies.some(p => p.agreementCode === agreementCode && p.liquidationType === type && live(p, DEC_PERIOD))) {
-    if (coverage.length !== 1) fail('DEC_POLICY', 'El convenio ' + agreementCode + ' no tiene una única cobertura mensual de fuentes para diciembre.');
+    if (coverage.length !== 1) { report?.notes.push('C' + agreementCode + ' ' + type + ': sin una única cobertura mensual de fuentes de diciembre; la corrida de ese tipo no podrá capturarse'); if (added.length && report) report.policies.push('C' + agreementCode + ' ' + type + ': ' + added.join(' y ')); return; }
     const m = coverage[0], codes = new Set(payable.map(r => r.code)), auxCodes = new Set(rules.filter(r => r.nature === 'auxiliary').map(r => r.code));
     const used = new Set(); for (const r of rules) usedKeys(r.expression, used);
     const inventory = m.inventory.map(row => {
