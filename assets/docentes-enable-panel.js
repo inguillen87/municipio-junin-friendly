@@ -15,6 +15,7 @@ import {workingTimeBootstrap, prepareWorkingTime} from './own-contract-working-t
 import {buildSac} from './sac-program-compose.js';
 import {fixedEmployeesBatch, fixedList} from './payroll-fixed-novelties-model.js';
 import {pendingRuleFixes, pendingBindingFixes, applyRuleFixes} from './program-rule-fixes.js';
+import {docentesRowEmissionMissing, withDocentesRowEmission} from './docentes-row-emission.js';
 
 const AGREEMENTS = ['5', '12', '13', '14'];
 const SAC_AGREEMENTS = ['1', '2', '4', '6', '7', '11', '5', '12', '13', '14'];
@@ -59,7 +60,9 @@ export async function docentesState(delta) {
   const programPending = programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version);
   const sacMissing = SAC_AGREEMENTS.filter(a => !def?.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   const fixesPending = present.length === AGREEMENTS.length ? [...pendingRuleFixes(def, delta.fixes), ...pendingBindingFixes(def, delta.fixBindings)] : [];
-  return {salary, programme, missing, salaryPending, programPending, present, sacMissing, fixesPending};
+  // Sin política de emisión de renglones vigente para su convenio, la base rechaza la corrida entera (12, 13 y 14).
+  const rowEmissionPending = present.length === AGREEMENTS.length ? docentesRowEmissionMissing(def).map(p => p.agreementCode + '/' + p.conceptCode) : [];
+  return {salary, programme, missing, salaryPending, programPending, present, sacMissing, fixesPending, rowEmissionPending};
 }
 
 export async function proposeSalary(state) {
@@ -89,10 +92,16 @@ export async function proposeProgram(state, delta) {
   // Correcciones desde diciembre (C13 presentismo por inasistencias, C14 antigüedad «hasta N años» como GRH).
   const fixed = withTeachers ? applyRuleFixes(def, delta.fixes ?? [], {bindings: delta.fixBindings ?? [], coverage: delta.fixCoverage ?? []}) : {def, applied: []};
   def = fixed.def;
-  if (withTeachers && !sac.length && !fixed.applied.length) throw new Error('El programa ya tiene los convenios docentes, el aguinaldo y las correcciones.');
+  // Emisión de renglones 302/306 de los convenios docentes (falta en el paquete original): sin ella no se pueden calcular.
+  const emission = withDocentesRowEmission(def);
+  def = emission.def;
+  if (withTeachers && !sac.length && !fixed.applied.length && !emission.added.length) throw new Error('El programa ya tiene los convenios docentes, el aguinaldo y las correcciones.');
   const payload = ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null, program: def, reviewConfirmed: false,
-    reason: withTeachers && !sac.length
+    reason: withTeachers && !sac.length && !fixed.applied.length
+      ? 'Convenios docentes: emisión en el recibo de las asignaciones 302 y 306 desde noviembre 2026 (' + emission.added.join(', ') + '), igual que 1, 4 y 6: se omite el renglón con 14 días o menos o sin cantidad. Sin esta política la base rechaza el cálculo de los convenios 12, 13 y 14.'
+      : withTeachers && !sac.length
       ? 'Correcciones docentes desde diciembre 2026: C13 presentismo según inasistencias (como 12 y 14); C14 antigüedad con la tabla leída «hasta N años» como GRH (6 años = 45 %). Noviembre no cambia.'
+        + (emission.added.length ? ' Además, emisión en el recibo de las asignaciones 302 y 306 desde noviembre 2026 (' + emission.added.join(', ') + '), igual que 1, 4 y 6.' : '')
       : 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11) y aguinaldo desde diciembre (GRH tipo S). Laboratorio: C5 163/164 idénticos, C12 idéntico; aguinaldo docente verificado contra junio.'}, programme.salaryCatalog.items);
   // Con todos los convenios el programa supera los 4 MiB de un único envío: va por partes (308) cuando hace falta.
   return postOwnProgramCommand(payload, {send: ownProgramSender()});
@@ -230,7 +239,7 @@ export function mountDocentesEnable(host) {
       status('Leyendo el paquete docente, el maestro y el programa…');
       const delta = (await import('./docentes-2026-11-data.js')).default;
       const st = await docentesState(delta);
-      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length && !st.missing.length) {
+      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length && !st.rowEmissionPending.length && !st.missing.length) {
         // Con el programa completo, falta sólo marcar a quien ya paga el seguro mutual en otro contrato.
         status('Programa completo. Revisando el seguro mutual de quienes tienen dos contratos…');
         const m = await proposeMutualMarks();
@@ -249,8 +258,10 @@ export function mountDocentesEnable(host) {
       if (st.programPending) { status('Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo» y volvé a tocar el botón.'); return; }
       status('Proponiendo el programa (tarda unos minutos; no cierres esta pestaña)…');
       await proposeProgram(st, delta);
-      status(st.present.length === AGREEMENTS.length && !st.sacMissing.length
-        ? 'Listo: se propusieron las correcciones docentes desde diciembre (presentismo del convenio 13 y antigüedad del 14). Que otra persona las apruebe en «Aprobar todo».'
+      status(st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length
+        ? 'Listo: se propuso la emisión en el recibo de las asignaciones 302 y 306 de los convenios docentes (' + st.rowEmissionPending.join(', ') + '). Sin ella no se podían calcular 12, 13 y 14. Que otra persona la apruebe en «Aprobar todo» y después calculá.'
+        : st.present.length === AGREEMENTS.length && !st.sacMissing.length
+        ? 'Listo: se propusieron las correcciones docentes desde diciembre (presentismo del convenio 13 y antigüedad del 14)' + (st.rowEmissionPending.length ? ' y la emisión de las asignaciones 302 y 306 de los convenios docentes' : '') + '. Que otra persona las apruebe en «Aprobar todo».'
         : 'Paso 2 de 2 listo: se propuso el programa con los convenios docentes y el aguinaldo. Cuando otra persona lo apruebe en «Aprobar todo», ya se pueden calcular.');
     } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; $('go').disabled = false; }
   });
