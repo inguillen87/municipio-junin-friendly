@@ -75,13 +75,13 @@ test('presentismo: la nota de Recursos Humanos trae el porcentaje a descontar y 
  assert.match(ownManualAgendaMarkdown(),/\| 33 % \| 29 \| Se le descuenta un tercio \|/);assert.match(ownManualAgendaMarkdown(),/\| 100 % \| no se carga \|/);
 });
 
-test('arraigo (97) y garantía (195) quedan documentados como archivos de entrada, con su cálculo y por qué no se generan',()=>{
+test('arraigo (97) y garantía (195) quedan documentados como archivos de entrada, con su cálculo y dónde se hacen ahora en MuniControl',()=>{
  assert.deepEqual(OWN_MANUAL_INPUT_FILES.map(f=>f.concept),['195','97']);const [garantia,arraigo]=OWN_MANUAL_INPUT_FILES;
- assert.match(garantia.how,/remunerativo \(993\) − ítem aula \(70\)/);assert.match(garantia.how,/mínimo × horas ÷ 18/);assert.match(garantia.how,/diferencia × 0,81/);
- assert.match(garantia.files,/Dos archivos TXT de 18 posiciones con el mismo nombre.*Jardines \(J55\).*día 10.*J42, del día 13/);
- assert.match(garantia.missing,/liquidación en borrador \(no de un mes cerrado\).*horas cátedra.*mínimo garantizado provincial/);
- assert.match(arraigo.how,/libro de preliquidación de SEOS.*repartición 40 de la J42: son los segundos legajos de las docentes de Jardines/);assert.match(arraigo.missing,/se cuentan una sola vez por persona/);
- const html=fs.readFileSync('assets/own-manual-deliveries-panel.js','utf8');assert.match(html,/data-manual-section="insumos"/);assert.match(html,/son archivos que entran, no entregas/);
+ assert.match(garantia.how,/remunerativo \(993\) − ítem aula \(70\)/);assert.match(garantia.how,/mínimo × horas ÷ 18/);assert.match(garantia.how,/diferencia × 0,81/);assert.match(garantia.how,/20 años o más.*199/);assert.match(garantia.how,/J42 suma el ítem aula/);
+ assert.match(garantia.files,/dos archivos TXT de 18 posiciones con el mismo nombre.*Jardines \(J55\).*día 10.*J42, del día 13/);
+ assert.match(garantia.missing,/Arraigo y garantía docentes.*mínimos del mes.*convenios 5, 12, 13 y 14.*no supone cero/);
+ assert.match(arraigo.how,/Ley 9598.*repartición 40 de la J42: son los segundos legajos de las docentes de Jardines/);assert.match(arraigo.missing,/porcentaje del mes anterior/);assert.match(arraigo.missing,/se cuentan una sola vez por persona/);
+ const html=fs.readFileSync('assets/own-manual-deliveries-panel.js','utf8');assert.match(html,/data-manual-section="insumos"/);assert.match(html,/son archivos que entran, no entregas/);assert.match(html,/ahora los calcula MuniControl/);
 });
 
 test('la pantalla se monta en Liquidaciones (Reportes) con su ancla y todos sus archivos están publicados',()=>{
