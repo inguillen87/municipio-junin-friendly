@@ -3404,7 +3404,11 @@ export async function employees(sql, req, binding = null, options = {}) {
   const includeScope = queryValue(req, 'includeScope', '1') !== '0';
   const requestedStatus = boundedQueryValue(req, 'status', 32).toLowerCase() || DEFAULT_WORKFORCE_STATUS;
   const status = requestedStatus === 'active' ? 'administrative_active' : requestedStatus;
-  if(options.nativeOnly&&['liquidable','gap','last_closed'].includes(status))return {status:422,payload:{ok:false,code:'NATIVE_DIRECTORY_PAYROLL_UNAVAILABLE',error:'Este padrón verifica los contratos propios. La cobertura de liquidaciones todavía no está certificada; consultá por situación administrativa.'}};
+  if(options.nativeOnly&&['liquidable','gap','last_closed'].includes(status)){
+    // Sin cierre mensual propio no hay cohorte: se dice qué falta en vez de devolver una lista vacía (que se leería como 0).
+    const closeRows=await sql.query('SELECT public.own_source_last_close_v1($1::jsonb) AS result',[JSON.stringify(binding.lifecycleContext)]);
+    if(!(Array.isArray(closeRows)?closeRows:closeRows?.rows)?.[0]?.result)return {status:422,payload:{ok:false,code:'NATIVE_DIRECTORY_OWN_CLOSE_MISSING',error:'Sin datos propios todavía: cerrá una liquidación mensual propia (Liquidaciones → Cierre) para saber quién es liquidable, la brecha y el último cierre.'}};
+  }
   const crosswalk = boundedQueryValue(req, 'crosswalk', 32).toLowerCase() || 'all';
   if (!DIRECTORY_STATUS.has(requestedStatus)) {
     return { status: 400, payload: { ok: false, code: 'DIRECTORY_STATUS_INVALID', error: 'Filtro de estado inválido' } };
@@ -3532,7 +3536,7 @@ export async function employees(sql, req, binding = null, options = {}) {
       data: data.map(({sourceSystem, sourceBatchId, sourceCutoff, ...row}) => row),
       pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
       ...(searchSql ? { operational: null, scope: null, scopeOmitted: true } : {
-      operational: {...operationalScopeFromRow(scope, status),...(options.nativeOnly?{countsScope:'authenticated_native_directory',payrollIncluded:null,activeOutsidePayroll:null,lastClosedContracts:null,lastClosedMonth:null}:{})},
+      operational: {...operationalScopeFromRow(scope, status),...(options.nativeOnly?(scope?.lastClosedMonth?{countsScope:'authenticated_native_directory',payrollSource:'own_close',payrollSourceLabel:'Fuente: MuniControl (cierres propios)'}:{countsScope:'authenticated_native_directory',payrollSource:null,payrollIncluded:null,activeOutsidePayroll:null,lastClosedContracts:null,lastClosedMonth:null}):{})},
       scope: {
         grain: 'employment_contract',
         authority: options.nativeOnly?'MUNICONTROL':nativeBound ? 'GRH_AND_MUNICONTROL' : 'GRH',

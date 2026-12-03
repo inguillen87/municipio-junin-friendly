@@ -48,6 +48,9 @@
     "api/internal-grh-archive.js": {
       "maxDuration": 60
     },
+    "api/internal-own-sources.js": {
+      "maxDuration": 30
+    },
     "api/internal-grh-source-preview.js": {
       "maxDuration": 20
     },

@@ -399,6 +399,8 @@
   <link rel="stylesheet" href="assets/structure-people.css">
   <link rel="stylesheet" href="assets/section-tabs.css">
   <script type="module" src="assets/page-tabs.js"></script>
+  <link rel="stylesheet" href="assets/own-sources.css">
+  <script type="module" src="assets/own-sources-panel.js"></script>
 </head>
 <body data-mc-page="structure">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -473,6 +475,7 @@
             <span>Las áreas y los sectores se muestran como estaban cargados en el sistema anterior (GRH) a su fecha de corte: no son un organigrama oficial ni certifican cargos o autoridades vigentes. La planta anual la revisa otra persona antes de quedar aprobada.</span>
           </div>
         </section>
+        <section class="own-source-host" data-own-source="structure" data-requires-all-capability="workforce.structure.read" aria-label="Estructura con fuente propia"></section>
 
         <div data-mc-tabs='[{"id":"resumen","label":"Resumen","hint":"Cuánta gente hay y dónde","sel":"section.metrics,#contenido > .mc-chart-row,#hierarchyNotice"},{"id":"explorar","label":"Áreas y sectores","hint":"Buscá una oficina o un sector","sel":"section.workspace"},{"id":"cargos","label":"Cargos y personas","hint":"Quién ocupa cada cargo","sel":"section.structure-task"},{"id":"planta","label":"Planta y presupuesto","hint":"Cargos aprobados para el año","sel":"[data-annual-position-budget],[data-position-comparison]"},{"id":"ayuda","label":"Cómo leer","hint":"Qué significa cada dato","sel":"section.source-section"}]' data-mc-tabs-key="mc.estructura.tab" data-mc-tabs-label="Secciones de Estructura"></div>
         <div data-annual-position-budget></div>
@@ -786,14 +789,25 @@
         try { await fetch('/api/internal-auth', { method: 'DELETE', credentials: 'same-origin' }); } finally { location.replace('login.html'); }
       });
 
+      // Sin GRH en vivo la pantalla igual abre: el panel «Estructura con fuente propia» (315) no depende de GRH.
+      function renderWithoutGrh(session, error) {
+        state.canReadPeople = Array.isArray(session.access?.tenantCapabilities) && session.access.tenantCapabilities.includes('workforce.employee.read');
+        byId('userLabel').textContent = session.user && (session.user.name || session.user.email) ? (session.user.name || session.user.email) : 'Portal interno';
+        byId('hierarchyReason').textContent = 'La consulta de GRH en vivo no está disponible (' + (error && error.message ? error.message : 'sin respuesta') + '). Los cuadros de abajo que vienen de GRH quedan sin datos; la sección «Estructura con fuente propia» no depende de GRH.';
+      }
+
       requestJSON('/api/internal-auth')
         .then(function (session) {
           return requestJSON(DATA_URL).then(function (payload) {
             return { session: session, payload: payload };
+          }, function (error) {
+            if (error && error.message === 'AUTH_REQUIRED') throw error;
+            return { session: session, payload: null, grhError: error };
           });
         })
         .then(function (result) {
-          render(result.payload, result.session);
+          if (result.payload) render(result.payload, result.session);
+          else renderWithoutGrh(result.session, result.grhError);
           byId('authGate').hidden = true;
           byId('app').hidden = false;
         })

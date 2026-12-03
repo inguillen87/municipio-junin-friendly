@@ -56,20 +56,43 @@ rango»: sin 4 cifras, fuera de 01/2000 – mes siguiente al respaldo, o a más 
 
 En producción la subida pasa por la API (una solicitud por parte, Vercel) y puede tardar más; se puede cortar y retomar.
 
-## Relevamiento: qué todavía consulta GRH «en vivo» (03/12/2026)
+## Relevamiento: qué todavía consulta GRH «en vivo» (actualizado 03/12/2026, migración 315)
 
-| Pantalla / servicio | Hoy lee | Qué falta para funcionar con MuniControl + archivo |
-|---|---|---|
-| Estructura (`structure`) | `grh_effective_employees_v1` y catálogos efectivos | Contar desde contratos propios vigentes y el catálogo de encuadres propio |
-| Ausentismo (`absence*`) | `grh_effective_absences_v1` | Licencias propias aprobadas + ausencias de relojes; decisión de Personal sobre qué es ausencia |
-| Licencias normativas (`leave*`) | Ingreso y eventos de GRH | Ingreso del contrato propio y consumos de licencias propias |
-| Inicio, Calidad, Integración, Linaje, Comparar gestiones | Lote GRH efectivo único | Salida `nativeOnly` (hoy sólo la tienen `employees`/`employee`) |
-| Padrón: «liquidable», «brecha», «último cierre» | Última corrida GRH | Último cierre propio |
-| Liquidaciones incorporadas, reportes y comparador contra GRH | Respaldo incorporado | Siguen sirviendo; el archivo histórico es la consulta por recibo que no depende de ellos |
-| Vínculo certificado `FRIENDLY_GRH_*` y lote efectivo | Exigido por casi todos los servicios | Admitir un vínculo de origen propio (dependencia estructural, no pide datos nuevos) |
+| Pantalla / servicio | Antes leía | Ahora (315) | Qué falta |
+|---|---|---|---|
+| Estructura (`structure`) | `grh_effective_employees_v1` y catálogos efectivos | **Panel «Estructura con fuente propia»** (`/api/internal-own-sources?resource=structure`): padrón propio (contratos MuniControl con su vigencia aprobada), catálogo de empleo aprobado, planta presupuestaria aprobada del año y encuadre presupuestario por mes (asignaciones aprobadas). Antes del corte: historia del legajo del archivo (legajos por mes, convenio y área). La página abre aunque GRH no responda. | Los cuadros viejos de la página (áreas/sectores/catálogos GRH) siguen leyendo GRH y quedan «sin datos» si no responde; el encuadre (convenio/sector) por mes usa el del contrato vigente, no su historia de cambios. |
+| Ausentismo (`absence*`) | `grh_effective_absences_v1` | **Panel «Ausentismo con fuente propia»**: licencias propias aprobadas (solicitudes, días, personas y motivo; las confidenciales como «Reservada»), excepciones horarias vigentes y preparte (áreas de reloj aprobadas) por mes. Antes del corte: lo que el archivo tiene (legajos con recibo) con la aclaración de que **el archivo no trae novedades de ausencia** (no se muestra 0). Fuera del `<main>` que se oculta si GRH falla. | Ausencias de reloj: Personal debe decidir qué jornada sin marcación es ausencia; los cuadros viejos (motivos/sectores/personas GRH) siguen en GRH. |
+| Licencias normativas (`leave*`) | Ingreso y eventos de GRH | **Panel «Licencias con fuente propia»**: legajos propios vigentes en el año, con fecha de ingreso (vigencia aprobada), saldos declarados aprobados y consumos propios desde el corte. Antes del corte: ingresos del archivo; **el archivo no trae consumos** (se dice). | El cálculo normativo (días que corresponden por antigüedad) sigue en la vista previa de GRH. |
+| Padrón: «liquidable», «brecha», «último cierre» | Última corrida GRH | **Último cierre mensual propio vigente** (`own_payroll_close_event`, sin reabrir): panel «Estados del padrón con cierres propios» y, en el padrón propio (`nativeOnly`), los filtros `liquidable`/`gap`/`last_closed` y sus contadores. Sin cierre propio: 422 «Sin datos propios todavía: cerrá una liquidación mensual propia…» (nunca una lista vacía). | El padrón mixto (GRH + MuniControl, cuando hay lote GRH efectivo) sigue usando la corrida GRH en sus tarjetas; el panel propio está al lado y marcado. |
+| Inicio, Calidad, Integración, Linaje, Comparar gestiones | Lote GRH efectivo único | sin cambios | Salida `nativeOnly` (hoy sólo la tienen `employees`/`employee`). |
+| Liquidaciones incorporadas, reportes y comparador contra GRH | Respaldo incorporado | sin cambios | Siguen sirviendo; el archivo histórico es la consulta por recibo que no depende de ellos. |
+| Vínculo certificado `FRIENDLY_GRH_*` | Exigido por casi todos los servicios | Las lecturas 315 **no piden lote GRH efectivo** (no tocan `grh_effective_*`), pero el acceso sigue pidiendo el vínculo certificado: los datos propios están atados a ese `source_binding_id`. | Admitir un vínculo de origen propio (dependencia estructural, no pide datos nuevos). |
 
-El archivo histórico resuelve la **consulta de recibos pasados**. Estructura, Ausentismo y Licencias necesitan
-reescribir sus lecturas sobre datos propios (no sobre el archivo): quedan como trabajo aparte.
+## Fuentes propias con corte explícito (315)
+
+- **Corte**: evento inmutable `own_source_cutover_event` (primer día de un mes, motivo de 10–500 caracteres, actor, sesión);
+  vale el último. Lo declara quien tiene `payroll.calculation.close`, desde cualquiera de los cuatro paneles («Declarar la
+  fecha de corte»; sugiere el mes del primer cierre propio). Repetir la misma clave no cambia nada; reusar la clave con
+  otros datos falla (`OWN_SOURCE_IDEMPOTENCY_REUSE`).
+- **Regla de procedencia**: los meses anteriores al corte salen del archivo histórico aprobado (bloque «Fuente: GRH
+  (histórico)», borde dorado); desde el corte, de MuniControl (bloque «Fuente: MuniControl», borde azul). Nunca se suman
+  ni se mezclan en una misma cifra. Sin corte declarado no se usa el archivo y se dice.
+- **Sin dato propio**: cada lectura devuelve `missing` con el texto «Sin datos propios todavía: cargá…» (padrón, catálogo,
+  planta, cargos, licencias, saldos, preparte, cierre). Una cifra faltante se muestra con texto, nunca como 0; un mes
+  sin registros en el archivo dice «Sin registros en el archivo para ese mes».
+- **Permisos**: los mismos que la pantalla GRH equivalente (`workforce.structure.read`, `absence.analytics.read`,
+  `leave.policy.read`, `workforce.employee.read`). Sólo cantidades agregadas: no exponen nombres ni legajos. Las lecturas
+  agregadas del archivo no generan registro en `grh_archive_read_audit` (que es para búsquedas y recibos nominales).
+- **API**: `GET /api/internal-own-sources?resource=structure&from=aaaa-mm&to=aaaa-mm&year=aaaa | absence&from&to |
+  leave&year | roster | cutover&screen=…`; `POST {cutoverOn,reason,requestKey}`. Rango de 1 a 36 meses. En pantalla los
+  meses se escriben mm/aaaa y las fechas se muestran dd/mm/aaaa (hora de Mendoza) aunque el navegador esté en inglés.
+- **Pruebas**: `tests/own-sources.test.js` (9), `tests/native-current-directory.test.js` (padrón propio con y sin
+  cierre), laboratorio PG17 con sustitutos y datos sintéticos (fuera del repo), `scripts/verify-own-sources-browser.mjs`
+  (70 comprobaciones: las cuatro páginas reales con GRH caído, procedencia, vacíos sin cero, declaración del corte, 390 y
+  320 px). Las respuestas del navegador son las reales de la 315 en el laboratorio (`tests/fixtures/own-sources-synthetic.json`).
+- **Instalación**: requiere la 314. `INSTALAR-315-PRODUCCION.cmd` + `m315-prod-<fecha>.sql` (una transacción, atestación
+  antes y después, segunda ejecución `M315_ALREADY_INSTALLED`). **Instalar antes de desplegar el código**: el padrón propio
+  llama a `own_source_last_close_v1`. No trae datos ni declara el corte.
 
 ## Producción
 
