@@ -1,0 +1,42 @@
+/* Panel «con fuente propia» (315). Cada bloque muestra su procedencia; a 390/320 px las tablas pasan a tarjetas. */
+.own-source{display:grid;gap:12px;min-width:0;max-width:100%;margin:0 0 18px;padding:14px;border:1px solid #cfd8e3;border-radius:12px;background:#fbfcfe}
+.own-source *{box-sizing:border-box;min-width:0}
+.own-source p,.own-source li,.own-source dd,.own-source td,.own-source h2,.own-source h4{overflow-wrap:anywhere}
+.own-source-head h2{margin:0 0 6px;font-size:1.15rem}
+.own-source-cutover{margin:0;font-weight:600}
+.own-source-note{margin:4px 0 0;color:#4a5568;font-size:.92em}
+.own-source-range{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.own-source-range label,.own-source-declare label{display:grid;gap:4px;flex:1 1 140px}
+.own-source input,.own-source textarea{width:100%;min-height:40px;font-size:16px}
+.own-source button{min-height:40px;padding:0 14px}
+.own-source-status{margin:0;color:#2d3748;font-size:.92em}
+.own-source-missing{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.own-source-missing li,.own-source-missing-inline{margin:0;padding:8px 10px;border-radius:8px;background:#fff8e6;border:1px solid #f0d48a;color:#5c4400}
+.own-source-block{display:grid;gap:10px;padding:12px;border-radius:10px;border:1px solid #d7dde8;background:#fff}
+.own-source-block[data-source="grh_archive"]{border-left:6px solid #c9a227}
+.own-source-block[data-source="municontrol"]{border-left:6px solid #2f6fd6}
+.own-source-badge{justify-self:start;margin:0;padding:3px 10px;border-radius:999px;font-weight:700;font-size:.9em}
+.own-source-badge[data-source="grh_archive"]{background:#fff4d6;color:#6b4a00;border:1px solid #e6c15a}
+.own-source-badge[data-source="municontrol"]{background:#e8f0ff;color:#173f86;border:1px solid #9db8ea}
+.own-source-facts{display:grid;grid-template-columns:minmax(140px,max-content) 1fr;gap:4px 12px;margin:0}
+.own-source-facts dt{font-weight:600;color:#2d3748}
+.own-source-facts dd{margin:0}
+.own-source-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.own-source-group h4{margin:0 0 4px}
+.own-source-group ul{margin:0;padding-left:18px}
+.own-source-table{width:100%;border-collapse:collapse;font-size:.95em}
+.own-source-table caption{text-align:left;font-weight:600;padding:4px 0}
+.own-source-table th,.own-source-table td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}
+.own-source-declare summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.own-source-declare form{display:grid;gap:8px;margin-top:8px}
+@media (max-width:520px){
+ .own-source{padding:10px}
+ .own-source-facts{grid-template-columns:1fr}
+ .own-source-facts dd{margin-bottom:6px}
+ .own-source-table thead{display:none}
+ .own-source-table caption{display:block;width:100%}
+ .own-source-table,.own-source-table tbody,.own-source-table tr,.own-source-table td{display:block;width:100%}
+ .own-source-table tr{border:1px solid #e2e8f0;border-radius:8px;margin:0 0 8px;padding:6px}
+ .own-source-table td{border:0;padding:3px 4px}
+ .own-source-table td::before{content:attr(data-label) ": ";font-weight:600}
+}
