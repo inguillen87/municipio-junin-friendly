@@ -164,7 +164,8 @@ try {
   await filter('rule_profile'); await page.locator('#records button').first().click(); await page.locator('#detail').waitFor({state: 'visible'});
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
   assert.equal(await page.locator('#workspace').isVisible(), false); assert.equal(await page.locator('#configuration').innerText(), '');
-  await page.evaluate(() => { delete document.hidden; }); checks.push('simulated visibilitychange clears detail and controls; physical acceptance separate');
+  // Al volver a la pestaña se usa «Volver a cargar» (page-privacy.js): recién ahí la pantalla vuelve a consultar.
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); const p = window.MuniControlPagePrivacy; p?.reload(); p?.configure({hiddenMs: 900000}); }); checks.push('simulated visibilitychange clears detail and controls; physical acceptance separate');
   await page.locator('#refresh').click(); await page.locator('#workspace').waitFor({state: 'visible'});
   invalidList = true; await page.locator('#refresh').click(); await page.locator('#workspace').waitFor({state: 'hidden'}); assert.equal(await page.locator('#records').innerText(), ''); invalidList = false;
   checks.push('incomplete backend page fails closed instead of cropping');

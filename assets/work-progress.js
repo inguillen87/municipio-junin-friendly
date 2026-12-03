@@ -150,9 +150,15 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
  }
  function scanStatuses(root=doc){for(const el of root.querySelectorAll(STATUS_SELECTOR))if(workingText(el.textContent))considerStatus(el);}
 
+ // Lo que la persona eligió para ese botón (los campos de su formulario o de su zona): si cambió, un nuevo clic es otro
+ // pedido (por ejemplo «Buscar año» con otro año mientras sigue el anterior) y no se frena.
+ function inputsOf(button){
+  const scope=button.form??regionOf(button);if(!scope)return '';
+  try{return [...scope.querySelectorAll('input,select,textarea')].filter(n=>n.type!=='hidden'&&n.type!=='button'&&n.type!=='submit').map(n=>n.type==='checkbox'||n.type==='radio'?(n.checked?'1':'0'):String(n.value)).join('\u0001');}catch{return '';}
+ }
  function makeBusy(button){
   if(state.buttons.has(button)||!button.isConnected||button.closest('[data-work-free]'))return;
-  state.buttons.set(button,{since:state.lastClick?.at??now(),release:markButtonWorking(button),requests:new Set(),last:now()});ensureTicker();
+  state.buttons.set(button,{since:state.lastClick?.at??now(),release:markButtonWorking(button),requests:new Set(),last:now(),inputs:inputsOf(button)});ensureTicker();
  }
  function release(button){const b=state.buttons.get(button);if(!b)return;b.release();state.buttons.delete(button);const e=state.strips.get(button);if(e)end(e,true);}
  function regionHasStrip(region){for(const e of state.strips.values())if(!e.controller.ended&&region&&region.contains(e.controller.element))return true;return false;}
@@ -195,7 +201,7 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
   if(button.dataset.mcWorking!==undefined){
    // Sólo se frena mientras su propio pedido sigue en curso. Terminado (aunque la barra todavía se esté retirando), un
    // nuevo clic es voluntario: por ejemplo «Reintentar» después de una respuesta perdida.
-   const b=state.buttons.get(button);if(b&&b.requests.size===0){release(button);}
+   const b=state.buttons.get(button);if(b&&(b.requests.size===0||b.inputs!==inputsOf(button))){release(button);}
    else{event.preventDefault();event.stopImmediatePropagation();return;}
   }
   if(!button.closest('[data-work-free]'))state.lastClick={button,at:now()};
