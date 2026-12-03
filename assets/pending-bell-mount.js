@@ -94,9 +94,12 @@ export function pageSettled({win = globalThis.window, doc = globalThis.document,
  *  y se repiten como mucho cada tres minutos, o enseguida cuando una pantalla avisa que registró algo. La asistencia diaria
  *  se relee como mucho cada cinco minutos. */
 // Padrón para las alertas de datos faltantes (ALERT_ROSTER): como mucho cada 15 minutos y sólo si la cuenta lo lee. Se guardan cuentas, no filas.
+// Es el padrón completo: la campanita no lo pide sola al cargar cada pantalla (competiría con la lectura del padrón de la
+// pantalla y con su candado de lectura). `roster` puede ser una función: se lee recién cuando devuelve true (al usar la campanita).
 export const PENDING_BELL_ROSTER = ALERT_ROSTER;
 export function pendingBellReading(getJson, readers, sources, {now = () => Date.now(), everyMs = 180000, daily = false, until = null, roster = false, thresholds = loadThresholds} = {}) {
   let facts = new Map(), rosterFound = null, rosterAt = 0, rosterRunning = null;
+  const wantRoster = typeof roster === 'function' ? roster : () => roster;
   const refreshRoster = () => rosterRunning ??= patientRead(() => getJson(PENDING_BELL_ROSTER.url)).then(body => { rosterFound = Array.isArray(body?.data?.rows) ? rosterAlerts(body.data.rows) : null; }, () => { rosterFound = null; })
     .then(() => { rosterAt = now(); }).finally(() => { rosterRunning = null; });
   let circuits = null, readAt = 0, running = null, dailySources = null, dailyAt = 0, dailyRunning = null, dailyRefused = false;
@@ -114,7 +117,7 @@ export function pendingBellReading(getJson, readers, sources, {now = () => Date.
       const pending = [];
       if (sources.length && (circuits === null || now() - readAt >= everyMs)) pending.push(refresh());
       if (daily && !dailyRefused && (dailySources === null || now() - dailyAt >= PENDING_BELL_DAILY.everyMs)) pending.push(refreshDaily());
-      if (roster && (rosterAt === 0 || now() - rosterAt >= PENDING_BELL_ROSTER.everyMs)) pending.push(refreshRoster());
+      if (wantRoster() && (rosterAt === 0 || now() - rosterAt >= PENDING_BELL_ROSTER.everyMs)) pending.push(refreshRoster());
       await Promise.all(pending);
       // Alertas calculadas con lo ya leído: antigüedad de pendientes, relojes, vencimientos y padrón.
       let alerts = [];
@@ -146,7 +149,9 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
   if (readers.length === 0 && sources.length === 0 && !daily) return null;
   // Usar la campanita (o el teclado sobre ella) adelanta la primera lectura.
   let release; const early = new Promise(resolve => { release = resolve; });
-  const reading = pendingBellReading(read, readers, sources, {daily, roster, until: settled ? settled({early}) : null});
+  // El padrón (alertas de datos faltantes) se lee recién cuando la persona usa la campanita, no al cargar la pantalla.
+  let rosterWanted = false;
+  const reading = pendingBellReading(read, readers, sources, {daily, roster: () => roster && rosterWanted, until: settled ? settled({early}) : null});
   // Una cuenta que sólo lee asistencia por área ve la campanita recién cuando la lectura diaria está instalada y responde;
   // antes no hay nada que avisarle y una campanita vacía diría que ningún circuito respondió.
   if (readers.length === 0 && sources.length === 0) {
@@ -160,10 +165,13 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
   }
   if (actions.querySelector('[data-pending-bell-host]')) return null;
   const host = doc.createElement('div'); host.dataset.pendingBellHost = ''; actions.prepend(host);
-  for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, () => release(), {once: true});
+  let bell = null;
+  const use = () => { release(); if (roster && !rosterWanted) { rosterWanted = true; bell?.load(); } };
+  for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, use, {once: true});
   // Va antes que el aviso que escucha la campanita: cuando una pantalla registra algo, los circuitos se leen de nuevo.
   doc.addEventListener('mc:pending-refresh', () => reading.invalidate());
-  return mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: reading.read, inboxHref: sources.length ? '/nomina#resumen' : '', alertsHref: ALERTS_HREF});
+  bell = mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: reading.read, inboxHref: sources.length ? '/nomina#resumen' : '', alertsHref: ALERTS_HREF});
+  return bell;
 }
 
 if (typeof document !== 'undefined') {
