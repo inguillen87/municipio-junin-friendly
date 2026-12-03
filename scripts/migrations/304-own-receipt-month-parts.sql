@@ -21,28 +21,63 @@
 --    El tope de 3.000 eventos por municipio, el de 32 MiB por emisión (CHECK de la tabla y own_receipt_snapshot_v1), la
 --    idempotencia, el rechazo de duplicados, la regla de dos personas y los candados quedan exactamente igual.
 --
--- No cambian firmas, lenguaje, SECURITY DEFINER, volatilidad, search_path, dueño ni permisos de own_receipt_command_v1;
--- las funciones que fijen su huella se actualizan en cadena, como en 300, 301 y 303.
+-- 3. own_receipt_self_v1 (Mis recibos). Con un mes aprobado en 8 partes de ~18 MB, la consulta de UN agente tardaba
+--    268 s en laboratorio: el plan recalculaba la huella de cada emisión aprobada del municipio por cada emisión (64
+--    huellas de 18 MB) y abría todas las copias, cuando al agente le corresponde un recibo de una sola. Ahora recorre
+--    las emisiones aprobadas y no retiradas en el mismo orden, saltea sin abrir las emisiones por contratos exactos que
+--    no nombran a su contrato, y recalcula la huella y la vigencia de fuentes una vez por emisión que sí tiene un recibo
+--    suyo. Mismo resultado (comprobado en laboratorio contra la función anterior, byte a byte) y mismas verificaciones
+--    sobre cada recibo que se entrega.
+--
+-- No cambian firmas, lenguaje, SECURITY DEFINER, volatilidad, search_path, dueño ni permisos de las dos funciones
+-- parchadas; las funciones que fijan su huella (own_run_release_attest_c1_v1 y municipal_adoption_ready_v1 fijan la de
+-- own_receipt_self_v1) se actualizan en cadena, como en 300, 301 y 303. La migración exige el texto exacto de las dos
+-- funciones sobre el que se probó (huella de prosrc); con otro texto corta con M304_UNEXPECTED_BEFORE sin cambiar nada.
 -- Archivo sin BEGIN/COMMIT: se instala dentro de una única transacción revisada.
 DO $m304$
 DECLARE
- fn constant text := 'public.own_receipt_command_v1(jsonb,jsonb,uuid)';
- pairs text[][] := ARRAY[
+ fn_command constant text := 'public.own_receipt_command_v1(jsonb,jsonb,uuid)';
+ fn_self constant text := 'public.own_receipt_self_v1(jsonb)';
+ -- Texto exacto sobre el que se probó (huella de prosrc de producción al 02/12/2026).
+ before_command constant text := '1a16b07d7c359c2ec7015645e46cddb15b3737ac1ac3b0dfc97f3dc84cb8a0fc';
+ before_self constant text := 'cfc96029375be944c0f4372f7e606ded6a13362d03ea8d99bc31b3cd0a7d23f6';
+ command_pairs text[][] := ARRAY[
   [$a$(SELECT coalesce(sum(coalesce(octet_length(le.snapshot::text),0)+octet_length(le.body::text)),0) FROM public.own_payroll_receipt_event le)+coalesce(octet_length(s::text),0)+octet_length(body::text)>268435456 THEN$a$,
    $b$/* 304: bytes guardados (comprimidos), sin descomprimir la tabla; tope 1 GiB */(SELECT coalesce(sum(coalesce(pg_column_size(le.snapshot),0)+pg_column_size(le.body)),0) FROM public.own_payroll_receipt_event le)+coalesce(octet_length(s::text),0)+octet_length(body::text)>1073741824 THEN$b$]];
+ self_pairs text[][] := ARRAY[
+  [$a$DECLARE ctx jsonb;target uuid;person uuid;items jsonb;BEGIN ctx:=public.own_receipt_context_v1(p,'self');$a$,
+   $b$DECLARE ctx jsonb;target uuid;person uuid;items jsonb;ev record;mine jsonb;BEGIN ctx:=public.own_receipt_context_v1(p,'self');$b$],
+  [$a$ SELECT coalesce(jsonb_agg(jsonb_build_object('batchId',e.id,'preparedAt',e.recorded_at,'approvedAt',a.recorded_at,'params',(e.snapshot->'params')-'filters'-'types'-'contracts','record',r.value,'source',s.value-'employeeCount'-'populationCount'-'selectedCount','signatureState','pending','paymentDateBasis','declared','payrollPosted',false,'paymentExecuted',false) ORDER BY e.recorded_at DESC,e.id,r.value->>'sourceGroupId'),'[]') INTO items FROM public.own_payroll_receipt_event e JOIN public.own_payroll_receipt_event a ON a.batch_id=e.id AND a.command='approve' AND a.tenant_id=e.tenant_id AND a.source_binding_id=e.source_binding_id CROSS JOIN LATERAL jsonb_array_elements(e.snapshot->'records') r JOIN LATERAL jsonb_array_elements(e.snapshot->'sources') s ON s.value->>'id'=r.value->>'sourceGroupId' WHERE e.tenant_id=(ctx->>'tenantId')::uuid AND e.source_binding_id=(ctx->>'sourceBindingId')::uuid AND e.command='prepare' AND r.value->>'contractId'=target::text AND r.value->>'personId'=person::text AND e.snapshot_sha256=public.own_run_hash_v1(e.snapshot) AND e.snapshot->>'sourceVersion'=public.own_receipt_source_version_v1(ctx,e.snapshot->'params') AND NOT EXISTS(SELECT 1 FROM public.own_payroll_receipt_event w WHERE w.batch_id=e.id AND w.command='withdraw');$a$,
+   $b$ -- 304: mismas emisiones, mismos recibos y mismo orden que antes, pero la huella de una emisión se recalcula una sola
+ -- vez y sólo si esa emisión contiene un recibo de este contrato (antes el plan podía recalcularla por cada emisión
+ -- aprobada del municipio, una y otra vez). Una emisión por contratos exactos que no nombra a este contrato no puede
+ -- contenerlo (own_receipt_snapshot_v1 sólo incluye los contratos elegidos y guarda los mismos parámetros del pedido),
+ -- así que se saltea sin descomprimir su copia. Las verificaciones de cada emisión que sí aporta son las de siempre.
+ items:='[]';
+ FOR ev IN SELECT e.id,e.recorded_at,e.snapshot,e.snapshot_sha256,a.recorded_at AS approved_at FROM public.own_payroll_receipt_event e JOIN public.own_payroll_receipt_event a ON a.batch_id=e.id AND a.command='approve' AND a.tenant_id=e.tenant_id AND a.source_binding_id=e.source_binding_id WHERE e.tenant_id=(ctx->>'tenantId')::uuid AND e.source_binding_id=(ctx->>'sourceBindingId')::uuid AND e.command='prepare' AND(NOT((e.body->'params') ? 'contracts') OR(e.body#>'{params,contracts}') ? target::text) AND NOT EXISTS(SELECT 1 FROM public.own_payroll_receipt_event w WHERE w.batch_id=e.id AND w.command='withdraw') ORDER BY e.recorded_at DESC,e.id LOOP
+  SELECT jsonb_agg(jsonb_build_object('batchId',ev.id,'preparedAt',ev.recorded_at,'approvedAt',ev.approved_at,'params',(ev.snapshot->'params')-'filters'-'types'-'contracts','record',r.value,'source',s.value-'employeeCount'-'populationCount'-'selectedCount','signatureState','pending','paymentDateBasis','declared','payrollPosted',false,'paymentExecuted',false) ORDER BY r.value->>'sourceGroupId') INTO mine FROM jsonb_array_elements(ev.snapshot->'records') r JOIN LATERAL jsonb_array_elements(ev.snapshot->'sources') s ON s.value->>'id'=r.value->>'sourceGroupId' WHERE r.value->>'contractId'=target::text AND r.value->>'personId'=person::text;
+  IF mine IS NULL THEN CONTINUE;END IF;
+  IF ev.snapshot_sha256 IS DISTINCT FROM public.own_run_hash_v1(ev.snapshot) OR ev.snapshot->>'sourceVersion' IS DISTINCT FROM public.own_receipt_source_version_v1(ctx,ev.snapshot->'params') THEN CONTINUE;END IF;
+  items:=items||mine;
+ END LOOP;$b$]];
+ pairs text[][]; fn text; expected text; step int;
  def text; before text; after text; changed jsonb := '{}'::jsonb; f record; k text; pass int := 0; touched int; cnt int; i int;
 BEGIN
- IF to_regprocedure(fn) IS NULL THEN RAISE EXCEPTION 'M304_FUNCTION_MISSING';END IF;
- SELECT pg_get_functiondef(p.oid),encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') INTO def,before FROM pg_proc p WHERE p.oid=to_regprocedure(fn);
- IF position('/* 304' IN def)>0 OR to_regprocedure('public.own_receipt_month_v1(jsonb,text)') IS NOT NULL THEN RAISE EXCEPTION 'M304_ALREADY_INSTALLED';END IF;
- FOR i IN 1..array_length(pairs,1) LOOP
-  cnt:=(length(def)-length(replace(def,pairs[i][1],'')))/length(pairs[i][1]);
-  IF cnt<>1 THEN RAISE EXCEPTION 'M304_NEEDLE %: % veces',i,cnt;END IF;
-  def:=replace(def,pairs[i][1],pairs[i][2]);
+ IF to_regprocedure(fn_command) IS NULL OR to_regprocedure(fn_self) IS NULL THEN RAISE EXCEPTION 'M304_FUNCTION_MISSING';END IF;
+ IF position('/* 304' IN pg_get_functiondef(to_regprocedure(fn_command)))>0 OR position('-- 304:' IN pg_get_functiondef(to_regprocedure(fn_self)))>0 OR to_regprocedure('public.own_receipt_month_v1(jsonb,text)') IS NOT NULL THEN RAISE EXCEPTION 'M304_ALREADY_INSTALLED';END IF;
+ FOR step IN 1..2 LOOP
+  IF step=1 THEN fn:=fn_command;pairs:=command_pairs;expected:=before_command;ELSE fn:=fn_self;pairs:=self_pairs;expected:=before_self;END IF;
+  SELECT pg_get_functiondef(p.oid),encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') INTO def,before FROM pg_proc p WHERE p.oid=to_regprocedure(fn);
+  IF before<>expected THEN RAISE EXCEPTION 'M304_UNEXPECTED_BEFORE % %',fn,before;END IF;
+  FOR i IN 1..array_length(pairs,1) LOOP
+   cnt:=(length(def)-length(replace(def,pairs[i][1],'')))/length(pairs[i][1]);
+   IF cnt<>1 THEN RAISE EXCEPTION 'M304_NEEDLE % %: % veces',fn,i,cnt;END IF;
+   def:=replace(def,pairs[i][1],pairs[i][2]);
+  END LOOP;
+  EXECUTE def;
+  SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') INTO after FROM pg_proc p WHERE p.oid=to_regprocedure(fn);
+  changed:=changed||jsonb_build_object(before,after);
  END LOOP;
- EXECUTE def;
- SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') INTO after FROM pg_proc p WHERE p.oid=to_regprocedure(fn);
- changed:=changed||jsonb_build_object(before,after);
  LOOP
   pass:=pass+1; touched:=0;
   IF pass>12 THEN RAISE EXCEPTION 'M304_PIN_CHAIN_TOO_LONG';END IF;
@@ -58,7 +93,7 @@ BEGIN
   END LOOP;
   EXIT WHEN touched=0;
  END LOOP;
- RAISE NOTICE 'M304 presupuesto de recibos por bytes guardados: % funciones cambiadas',(SELECT count(*) FROM jsonb_object_keys(changed));
+ RAISE NOTICE 'M304 recibos de un mes entero: % funciones cambiadas',(SELECT count(*) FROM jsonb_object_keys(changed));
 END
 $m304$;
 
