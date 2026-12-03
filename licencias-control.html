@@ -932,11 +932,11 @@
               <span class="scope-symbol" aria-hidden="true">!</span>
               <div>
                 <strong>Para qué sirve y para qué no</strong>
-                <p>El cálculo es orientativo: no muestra el saldo disponible, no aprueba licencias y no reemplaza el acto administrativo. Las horas realmente trabajadas todavía no se pueden calcular con los datos de GRH.</p>
+                <p>El cálculo es orientativo: no muestra el saldo disponible, no aprueba licencias y no reemplaza el acto administrativo. Las horas realmente trabajadas todavía no se pueden calcular con los datos históricos del sistema anterior (GRH).</p>
               </div>
             </div>
 
-            <div data-mc-tabs='[{"id":"resumen","label":"Resumen","hint":"Qué está vigente","sel":"#overallPanel,#legalPanel"},{"id":"persona","label":"Consultar una persona","hint":"Días por legajo","sel":"#previewPanel","hash":"preview previewPanel"},{"id":"reglas","label":"Reglas de licencias","hint":"Qué se puede calcular","sel":"#matrixPanel"},{"id":"motivos","label":"Motivos de GRH","hint":"Su regla relacionada","sel":"#mappingPanel"},{"id":"normas","label":"Normas","hint":"Leyes de respaldo","sel":"#sourcesPanel"},{"id":"limites","label":"Datos y límites","hint":"Qué falta revisar","sel":"#readinessPanel,#limitationsPanel"}]' data-mc-tabs-key="mc.licencias.tab" data-mc-tabs-label="Secciones de Licencias"></div>
+            <div data-mc-tabs='[{"id":"resumen","label":"Resumen","hint":"Qué está vigente","sel":"#overallPanel,#legalPanel"},{"id":"persona","label":"Consultar una persona","hint":"Días por legajo","sel":"#previewPanel","hash":"preview previewPanel"},{"id":"reglas","label":"Reglas de licencias","hint":"Qué se puede calcular","sel":"#matrixPanel"},{"id":"motivos","label":"Motivos del sistema anterior","hint":"Su regla relacionada","sel":"#mappingPanel"},{"id":"normas","label":"Normas","hint":"Leyes de respaldo","sel":"#sourcesPanel"},{"id":"limites","label":"Datos y límites","hint":"Qué falta revisar","sel":"#readinessPanel,#limitationsPanel"}]' data-mc-tabs-key="mc.licencias.tab" data-mc-tabs-label="Secciones de Licencias"></div>
 
             <section class="section" id="overallPanel" aria-labelledby="overallHeading">
               <div class="section-head">
@@ -958,7 +958,7 @@
                 <div class="overview-card overview-facts" aria-label="Trazabilidad principal">
                   <div class="fact-row"><span>Vigencia legal al</span><strong id="legalAsOf">No informada</strong></div>
                   <div class="fact-row"><span>Perfil municipal</span><strong id="municipalProfile">No informado</strong></div>
-                  <div class="fact-row"><span>Fuente GRH</span><strong id="grhCutoff">No informada</strong></div>
+                  <div class="fact-row"><span>Sistema anterior (GRH)</span><strong id="grhCutoff">No informada</strong></div>
                 </div>
               </div>
             </section>
@@ -1051,8 +1051,8 @@
                 <div class="section-title-wrap">
                   <span class="section-index" aria-hidden="true">05</span>
                   <div>
-                    <h2 id="mappingHeading">Motivos de GRH y su regla</h2>
-                    <p>Cada motivo que se usa en GRH, con la regla de licencias que le corresponde. Los que no coinciden quedan a la vista para corregirlos.</p>
+                    <h2 id="mappingHeading">Motivos del sistema anterior (GRH) y su regla</h2>
+                    <p>Cada motivo incorporado del sistema anterior (GRH), con la regla de licencias que le corresponde. Los que no coinciden quedan a la vista para corregirlos.</p>
                   </div>
                 </div>
                 <span class="status-pill is-neutral" id="mappingSummary">Sin mapeos</span>
@@ -1071,7 +1071,7 @@
                   <tbody id="mappingTableBody" data-mc-pager="8" data-mc-pager-noun="motivos"></tbody>
                 </table>
               </div>
-              <div class="empty-inline" id="mappingEmpty" hidden>No hay un catálogo de mapeos publicado. Los motivos GRH no deben asociarse automáticamente.</div>
+              <div class="empty-inline" id="mappingEmpty" hidden>No hay un catálogo de mapeos publicado. Los motivos del sistema anterior no deben asociarse automáticamente.</div>
             </section>
 
             <section class="section" id="readinessPanel" aria-labelledby="readinessHeading">
@@ -1121,7 +1121,7 @@
                   <div class="field">
                     <label for="asOfInput">Año de evaluación</label>
                     <input id="asOfInput" name="year" type="number" min="1990" step="1" inputmode="numeric" maxlength="4" autocomplete="off" required placeholder="AAAA" aria-describedby="evaluationYearHelp">
-                    <span class="field-help" id="evaluationYearHelp">El rango disponible se ajusta al corte real de la fuente GRH.</span>
+                    <span class="field-help" id="evaluationYearHelp">El rango disponible se ajusta a la fecha de corte de los datos del sistema anterior (GRH).</span>
                   </div>
 
                   <div class="form-actions">
@@ -1197,7 +1197,7 @@
               <div class="limitations-grid" id="limitationsList">
                 <article class="limitation-card is-critical">
                   <h3>Horas trabajadas: no calculables</h3>
-                  <p>La evidencia GRH disponible no representa un control horario vigente y completo. No se infieren horas efectivas, presentismo ni jornadas perdidas.</p>
+                  <p>La evidencia histórica disponible no representa un control horario vigente y completo. No se infieren horas efectivas, presentismo ni jornadas perdidas.</p>
                 </article>
                 <article class="limitation-card">
                   <h3>Ausencia no equivale a licencia aprobada</h3>
@@ -1209,7 +1209,7 @@
             <aside class="action-strip" aria-label="Continuidad del flujo">
               <div>
                 <h2>Separar norma, evento y decisión mejora el control</h2>
-                <p>Usá Ausentismo para analizar los eventos GRH y el Asistente para explicar una regla con sus límites y fuentes.</p>
+                <p>Usá Ausentismo para analizar los eventos históricos y el Asistente para explicar una regla con sus límites y fuentes.</p>
               </div>
               <div class="action-links">
                 <a class="button-secondary" href="ausentismo-control.html">Abrir Ausentismo</a>
@@ -2313,7 +2313,7 @@
         var maximumYear = Number(el.asOfInput.max || new Date().getFullYear());
         var supportedYears = text(el.asOfInput.dataset.supportedYears, '').split(',').filter(Boolean).map(Number);
         if (!/^\d{4}$/.test(year) || Number(year) < minimumYear || Number(year) > maximumYear || supportedYears.length && supportedYears.indexOf(Number(year)) < 0) {
-          el.previewError.textContent = supportedYears.length ? 'La política normativa disponible sólo permite evaluar ' + supportedYears.join(', ') + '.' : 'Ingresá un año entre ' + minimumYear + ' y ' + maximumYear + ', según el corte GRH.';
+          el.previewError.textContent = supportedYears.length ? 'La política normativa disponible sólo permite evaluar ' + supportedYears.join(', ') + '.' : 'Ingresá un año entre ' + minimumYear + ' y ' + maximumYear + ', según la fecha de corte de los datos históricos.';
           el.previewError.hidden = false;
           el.previewIntro.hidden = true;
           return null;
