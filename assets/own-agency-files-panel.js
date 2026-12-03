@@ -29,8 +29,8 @@ const money = cents => { const n = BigInt(cents), abs = n < 0n ? -n : n; return 
 export const OWN_AGENCY_FILE_CHOICES = Object.freeze([
   ['osep', 'OSEP · archivo mensual (206 posiciones)'],
   ['seguro', 'Seguro Mutual · archivo mensual (121 posiciones)'],
-  ...Object.entries(OWN_AGENCY_AMOUNT_FILES).map(([code, label]) => ['amount:' + code, label + ' · legajo e importe (18 posiciones)']),
-  ...Object.entries(OWN_AGENCY_DEDICATION_FILES).map(([code, label]) => ['dedication:' + code, label + ' · DNI y porcentaje (13 posiciones)']),
+  ...Object.entries(OWN_AGENCY_AMOUNT_FILES).map(([code, label]) => ['amount:' + code, label + ' · constancia de lo liquidado (18 posiciones, no se manda)']),
+  ...Object.entries(OWN_AGENCY_DEDICATION_FILES).map(([code, label]) => ['dedication:' + code, label + ' · constancia de lo liquidado (13 posiciones, no se manda)']),
 ]);
 /** «12, 345 ; 7» → ['12','345','7']. Lanza un error claro si algo no es un número de legajo. */
 export function ownAgencyLegajoList(text) {
@@ -46,7 +46,8 @@ export function mountOwnAgencyFiles(host, { fetchImpl = (...args) => globalThis.
   if (document.head && !document.querySelector('link[data-own-agency-css]')) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./own-agency-files-panel.css', import.meta.url).href; link.dataset.ownAgencyCss = 'true'; document.head.append(link); }
   const d = SEGURO_MUTUAL_121_DEFAULTS;
   host.innerHTML = `<header class="rc-panel-head"><p class="rc-eyebrow">Descargar · mes cerrado en MuniControl</p><h2>OSEP y Seguro Mutual</h2>
-  <p>Archivos que la oficina manda todos los meses a OSEP y a la Caja de Seguro Mutual, armados desde un mes cerrado en MuniControl, sin pasar por GRH. También los archivos chicos de arraigo, garantía, mayor dedicación y full time.</p>
+  <p>Archivos que la oficina manda todos los meses a OSEP y a la Caja de Seguro Mutual, armados desde un mes cerrado en MuniControl, sin pasar por GRH.</p>
+  <p class="rc-explanation">Arraigo (97), garantía (195), mayor dedicación (44) y full time (95) son otra cosa: esos archivos no se mandan a nadie. Son los que la oficina armaba para <strong>cargar</strong> la novedad en GRH; en MuniControl ese dato entra por Cargar novedades y por Mayor dedicación y Full Time. Acá salen sólo como constancia de lo que quedó liquidado, con el mismo diseño.</p>
   <p class="rc-explanation">${OWN_AGENCY_STANCE.text} Antes de mandarlo por primera vez, comparalo con el último que salió de GRH.</p></header>
   <div class="rc-filter"><label>Mes cerrado<input type="month" min="1900-01" max="2099-12" data-ag-period></label>
   <button type="button" class="rc-button" data-ag-load>Buscar cierres propios</button>

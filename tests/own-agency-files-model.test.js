@@ -187,6 +187,8 @@ test('legajo e importe 18: arraigo y garantía con lo que quedó liquidado, sin 
  assert.deepEqual([...ownLegajoImporteFile(source,{concept:'195',jurisdiction:'55'}).lines],['000000150000099.90']);
  const none=ownLegajoImporteFile(source,{concept:'97',jurisdiction:'55'});assert.equal(none.canExport,false);assert.deepEqual(none.review,[]);assert.equal(none.name,null);
  assert.match(Object.fromEntries(guarantee.control.notes)['Qué contiene'],/quedó liquidado en el cierre.*No es la planilla de cálculo/);
+ // No va a ningún organismo: es el diseño con que se cargaba la novedad en GRH; acá es constancia de lo liquidado.
+ assert.match(Object.fromEntries(guarantee.control.notes)['Para qué sirve'],/no se manda a ningún organismo.*Cargar novedades.*constancia/);
  assert.throws(()=>ownLegajoImporteFile(source,{concept:'678',jurisdiction:'all'}),/97 o 195/);
 });
 

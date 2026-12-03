@@ -3,8 +3,8 @@
 // Arma, con el mismo diseño que la oficina manda hoy, estos archivos:
 //   · OSEP 206 (uno por jurisdicción)                      → payroll-osep-206-generator.js
 //   · Seguro Mutual 121 (uno por jurisdicción)             → payroll-seguro-mutual-121.js
-//   · Legajo e importe 18: Arraigo (97) y Garantía (195)   → payroll-simple-fixed-files.js
-//   · Mayor dedicación (44) y Full Time (95), 13 posiciones → payroll-simple-fixed-files.js
+//   · Legajo e importe 18: Arraigo (97) y Garantía (195)   → payroll-simple-fixed-files.js (constancia; ver OWN_AGENCY_LOAD_FILE_NOTE)
+//   · Mayor dedicación (44) y Full Time (95), 13 posiciones → payroll-simple-fixed-files.js (constancia)
 // MuniControl arma y descarga; NO presenta nada: el archivo lo manda la oficina, como hoy.
 //
 // De dónde sale cada dato:
@@ -70,6 +70,10 @@ export const OWN_AGENCY_SEGURO_COLUMNS = Object.freeze([
 export const OWN_AGENCY_SEGURO_RETROACTIVE = Object.freeze(['666', '667', '668']);
 export const OWN_AGENCY_AMOUNT_FILES = Object.freeze({ '97': 'Incentivo arraigo (97)', '195': 'Garantía provincial (195)' });
 export const OWN_AGENCY_DEDICATION_FILES = Object.freeze({ '44': 'Mayor dedicación (44)', '95': 'Full Time (95)' });
+// Los archivos de 18 y de 13 posiciones no van a ningún organismo: son el diseño con que la oficina CARGABA la novedad en
+// GRH (formatos de importación 9 y 4). En GRH el importe o el porcentaje vive en la novedad; la liquidación sólo lo copia.
+// Por eso acá son una constancia de lo liquidado y no la fuente del dato.
+export const OWN_AGENCY_LOAD_FILE_NOTE = 'Este archivo no se manda a ningún organismo. Tiene el diseño con que la oficina cargaba la novedad en GRH. En MuniControl el dato entra por Cargar novedades (97 y 195) o por Mayor dedicación y Full Time (44 y 95); este archivo es la constancia de lo que quedó liquidado y no reemplaza esa carga.';
 
 const MONEY_CODES = new Set([...OWN_AGENCY_OSEP_COLUMNS.flatMap(c => c.codes), ...OWN_AGENCY_SEGURO_COLUMNS.map(c => c.code), ...OWN_AGENCY_SEGURO_RETROACTIVE,
   ...Object.keys(OWN_AGENCY_AMOUNT_FILES), ...Object.keys(OWN_AGENCY_DEDICATION_FILES)]);
@@ -424,7 +428,8 @@ export function ownLegajoImporteFile(source, options) {
     header: ['LEGAJO', 'APELLIDO Y NOMBRE', 'IMPORTE ' + concept], rows: rows.map(row => [row.legajo, row.p.person.name ?? '', { cents: row.cents }]),
     totals: totalCents ? ['TOTAL', String(rows.length) + ' legajos', { cents: totalCents }] : null,
     notes: sourceNotes(source, [['Archivo', file.name ?? 'no generado'], ['Jurisdicción', scopeLabel(scope)],
-      ['Qué contiene', 'El importe del concepto ' + concept + ' que quedó liquidado en el cierre, por legajo. No es la planilla de cálculo: el cálculo de ' + OWN_AGENCY_AMOUNT_FILES[concept].toLowerCase() + ' se sigue haciendo fuera de este archivo.']]) };
+      ['Qué contiene', 'El importe del concepto ' + concept + ' que quedó liquidado en el cierre, por legajo. No es la planilla de cálculo: el cálculo de ' + OWN_AGENCY_AMOUNT_FILES[concept].toLowerCase() + ' se sigue haciendo fuera de este archivo.'],
+      ['Para qué sirve', OWN_AGENCY_LOAD_FILE_NOTE]]) };
   return result(source, file, { kind: 'legajo-importe', concept, jurisdiction: scope, review, totalCents, people: rows.length, control });
 }
 
@@ -455,6 +460,7 @@ export function ownDedicationFile(source, options) {
     header: ['LEGAJO', 'DNI', 'APELLIDO Y NOMBRE', 'PORCENTAJE'], rows: rows.map(row => [row.p.legajo, row.dni, row.p.person.name ?? '', { cents: row.hundredths }]),
     totals: rows.length ? ['TOTAL', '', String(rows.length) + ' personas', ''] : null,
     notes: sourceNotes(source, [['Archivo', file.name ?? 'no generado'], ['Jurisdicción', scopeLabel(scope)],
-      ['Qué contiene', 'El porcentaje del concepto ' + concept + ' que quedó guardado en el cierre, por DNI. Un solo archivo para todas las secretarías (hoy la oficina arma uno por secretaría).']]) };
+      ['Qué contiene', 'El porcentaje del concepto ' + concept + ' que quedó guardado en el cierre, por DNI. Un solo archivo para todas las secretarías (hoy la oficina arma uno por secretaría).'],
+      ['Para qué sirve', OWN_AGENCY_LOAD_FILE_NOTE]]) };
   return result(source, file, { kind: 'dedication', concept, jurisdiction: scope, review, totalCents: null, people: rows.length, control });
 }

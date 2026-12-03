@@ -8,6 +8,8 @@ Desde Liquidaciones → **OSEP y Seguro Mutual** la oficina descarga el archivo 
 - **Lo manda la oficina.** MuniControl lo arma y lo descarga; no presenta nada ante OSEP ni ante la Caja.
 - Que el diseño coincida **no es una aceptación de OSEP**: ningún archivo armado por MuniControl fue presentado todavía.
 
+Los cuatro archivos chicos son de otra naturaleza y la pantalla lo dice: **no se mandan a ningún organismo**. Arraigo (97) y garantía (195), de 18 posiciones, y mayor dedicación (44) y full time (95), de 13, son los archivos con que la oficina *cargaba* la novedad en GRH (formatos de importación 9 «RETRO» y 4 «MAYOR y FULL»; GRH no tiene ninguna definición de salida para ellos). En GRH el importe o el porcentaje vive en la novedad y la liquidación lo copia (fórmulas `I[97]`, `I[195]`, `U[44]`, `N[95]`). En MuniControl ese dato entra por Cargar novedades y por Mayor dedicación y Full Time; lo que se descarga acá es una constancia de lo liquidado con el mismo diseño, no la fuente del dato.
+
 Por eso el escritor (`assets/payroll-osep-206-generator.js`) ya no dice `PREPARATION_ONLY` ni `officialSubmissionAllowed`: dice `activation: 'OFFICE_DOWNLOAD'`, `submittedBy: 'office'`, `municontrolSubmits: false` y `homologated: false`.
 
 La descarga **no usa el adaptador de este documento** (`assets/own-osep-report-model.js`, que sigue sin pantalla y conserva sus rótulos de revisión). Usa `assets/own-agency-files-model.js`, que lee los cierres como «Archivos para entidades» (censo, cada cierre de a uno, padrón propio) y aplica estas reglas, distintas de las de abajo:
