@@ -11,6 +11,8 @@
 // Un campo con data-mc-reason-default="off" queda como está; con data-mc-reason="module" el texto lo pone la pantalla y
 // aquí sólo se completa, si sigue vacío, al enviar.
 
+import {pageWithdrawn} from './page-privacy.js';
+
 export const REASON_KINDS = Object.freeze({
   approve: {noun: 'Aprobación', reason: 'Revisado: coincide con la documentación del período.', frequent: ['Revisado contra la documentación respaldatoria: sin diferencias.', 'Revisado contra el período anterior: los cambios son los esperados.', 'Aprobado según lo dispuesto por la autoridad competente.']},
   reject: {noun: 'Rechazo', reason: 'No coincide con la documentación del período; se devuelve para corregir.', frequent: ['Faltan datos o documentación respaldatoria.', 'Los importes o cantidades no coinciden con la documentación.', 'Corresponde a otro período o a otro alcance.', 'Se volverá a preparar con los datos corregidos.']},
@@ -179,6 +181,8 @@ function paintWidget(field, st) {
   const label = labelOf(field), hidden = !!(field.hidden || label?.hidden); if (w.hidden !== hidden) w.hidden = hidden;
 }
 function refresh(field, st, {force = false} = {}) {
+  // Con los datos retirados por la pestaña oculta (page-privacy.js) no se vuelve a escribir nada en el campo: lo vaciado queda vacío.
+  if (pageWithdrawn()) { paintWidget(field, st); return; }
   const asked = force, kind = fieldKind(field, st); if (kind !== st.kind) { st.kind = kind; force = true; }
   if (st.mode === 'module' && !field.value.trim() && !asked) { paintWidget(field, st); return; }
   const value = compose(field, st);
