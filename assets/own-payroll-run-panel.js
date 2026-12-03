@@ -20,6 +20,7 @@ import {OWN_RUN_COMMAND_VERSION} from './own-payroll-run-model.js';
 import {ownRunSourceReview,ownSourceReviewRows,ownSourceReviewCsv,OWN_SOURCE_ISSUES} from './own-payroll-source-review.js';
 import {OWN_PAYROLL_READINESS_FILTERS,OWN_PAYROLL_READINESS_ROSTER_URL,ownPayrollReadiness,ownPayrollReadinessUnavailable,ownPayrollReadinessAllowsNew,ownPayrollReadinessAllowsPreparation,ownPayrollReadinessUnchanged} from './own-payroll-readiness-model.js';
 import {countWords} from './count-words.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const endpoint='/api/internal-own-payroll-run';
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const labelDate=value=>new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'short'}).format(new Date(value));
@@ -109,7 +110,7 @@ export function mountOwnPayrollRun(host,{onReview,shown=()=>true}={}) {
   let readiness=ownPayrollReadinessUnavailable(),readinessAccessKey=null,readinessRosterScope=null,suspendedPreparation=null,departmentPlan=null,programDefinition=null,programData=null,rosterRows=null,computeBlocked=null,coverageMemo=null,coveredPlan=null;
   let sourceReview=null,sourcePage=1;
   let recaptureSource=null,recaptureOriginalDate=null;
-  const live=()=>active&&!stopped&&!document.hidden&&host.isConnected;
+  const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected;
   const can=required=>live()&&hasOwnRunAccess(access?.caps,required);
   const canPrepare=()=>can(OWN_RUN_PREPARE)&&boot?.canCalculate===true;
   const canSelect=()=>canPrepare()&&readinessAccessKey===access?.key&&ownPayrollReadinessAllowsPreparation(readiness);
@@ -626,15 +627,15 @@ export function mountOwnPayrollRun(host,{onReview,shown=()=>true}={}) {
   for(const field of ['period','date','type','kind','codes'])$(field).addEventListener('change',()=>{if(attempt)return;$('confirm').checked=false;if(field==='kind')renderKind();controls();});
   $('confirm').addEventListener('change',controls);$('search').addEventListener('input',()=>{page=1;renderRows();});$('prev').addEventListener('click',()=>{page--;renderRows();});$('next').addEventListener('click',()=>{page++;renderRows();});
   const task=event=>{active=event.detail?.id==='calculo'&&shown();if(active)refresh();else suspend('Se retiraron los datos al cambiar de tarea. Abrí Calcular para verificar el acceso otra vez.');};
-  const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Al volver se verificará el acceso antes de continuar.',{preservePreparation:true});else{if(!stopped&&host.isConnected&&typeof host.closest==='function'&&!host.closest('[hidden]')&&shown())active=true;if(live())refresh({metadataOnly:true});else controls();}};
+  const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Al tocar «Volver a cargar» se verificará el acceso antes de continuar.'),{preservePreparation:true});else{if(!stopped&&host.isConnected&&typeof host.closest==='function'&&!host.closest('[hidden]')&&shown())active=true;if(live())refresh({metadataOnly:true});else controls();}};
   const capability=event=>{stopSessionPoll();const caps=ownRunEventCapabilities(event.detail?.tenantCapabilities);if(!access)return;
     if(!hasOwnRunAccess(caps,OWN_RUN_READ)||hasOwnRunAccess(access.caps,OWN_RUN_NOMINAL)&&!hasOwnRunAccess(caps,OWN_RUN_NOMINAL))suspend('Se retiraron los datos por un cambio de permisos. Actualizá el acceso antes de continuar.');
     else{queuedPreparation=null;access.caps=new Set([...access.caps].filter(c=>caps.has(c)));if(!canPrepare())picker.close();$('confirm').checked=false;controls();}
   };
-  document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capability);
+  document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capability);
   document.getElementById('logoutButton')?.addEventListener('click',()=>suspend('Sesión cerrada. Se retiraron los datos.'));
   const poll=setInterval(()=>{if(live()&&!busy&&access)return pollSession();},60000);
-  window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capability);},{once:true});
+  window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capability);},{once:true});
   controls();return {refresh,
     // Pantalla secundaria plegada: sólo consulta cuando la persona la abre, y suelta todo al plegarla.
     show(){if(stopped||active)return;active=true;refresh();},

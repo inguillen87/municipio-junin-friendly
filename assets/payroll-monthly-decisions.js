@@ -4,6 +4,7 @@ import {monthlyDecisionAccess, monthlyDecisionAllowed, sameMonthlyDecisionAccess
 
 import {conceptText} from './code-name-help.js';
 import {costCenterText} from './grh-cost-centers.js';
+import {pageWithdrawn} from './page-privacy.js';
 const API='/api/internal-payroll-novelties?version=2';
 const el=(tag,text,id)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(id)node.id='monthlyDecision'+id;return node;};
 const button=(text,id)=>{const n=el('button',text,id);n.type='button';n.className='button';return n;};
@@ -53,7 +54,7 @@ export function mountMonthlyDecisions(host,{request,renderList,onLockChange,onCh
   host.append(title,intro,filters,pager,selection,decisions,review,stopButton,retry,note,result);
 
   const locked=()=>comparing||running||Boolean(pending);
-  const usable=()=>access&&monthlyDecisionAllowed(access)&&!document.hidden;
+  const usable=()=>access&&monthlyDecisionAllowed(access)&&!pageWithdrawn();
   const idle=()=>usable()&&!locked()&&!externalLocked();
   const visibleBatches=()=>batches.filter(b=>(state.value==='all'||b.status===state.value)
     && `${b.id} ${b.periodMonth} ${types[b.payrollType]}`.toLocaleLowerCase('es-AR').includes(search.value.trim().toLocaleLowerCase('es-AR')));
@@ -82,7 +83,7 @@ export function mountMonthlyDecisions(host,{request,renderList,onLockChange,onCh
   function clear(){epoch++;stop=true;access=null;batches=[];selected.clear();invalidate();results=[];result.replaceChildren();note.textContent='';search.value='';state.value='all';page=1;update();onLockChange();}
   async function fresh(expected,generation){
     const payload=await request(API+'&resource=bootstrap'),freshAccess=monthlyDecisionAccess(payload);
-    if(generation!==epoch||document.hidden)throw Error('La revisión dejó de estar vigente. Volvé a consultar.');
+    if(generation!==epoch||pageWithdrawn())throw Error('La revisión dejó de estar vigente. Volvé a consultar.');
     if(!sameMonthlyDecisionAccess(expected,freshAccess)||!monthlyDecisionAllowed(freshAccess,action.value)){
       onAccessInvalidated();throw Error('El acceso cambió. Actualizá la consulta y revisá de nuevo.');
     }
@@ -122,7 +123,7 @@ export function mountMonthlyDecisions(host,{request,renderList,onLockChange,onCh
         if(!before||!now||before.version!==now.version||before.status!==now.status)throw Error('Cambió un lote seleccionado. Actualizá la consulta y elegilo nuevamente.');}
       const fullRows=ids.reduce((n,id)=>n+current.batches.find(b=>b.id===id).rowCount,0);
       if(fullRows>MONTHLY_DECISION_LIMITS.rows)throw Error(`La selección tiene ${fullRows} filas y supera las 5.000 de esta revisión conjunta. No se omitió ninguna fila ni se envió una decisión.`);
-      const items=[];for(const id of ids){items.push(await detail(id));if(generation!==epoch||document.hidden)throw Error('La revisión dejó de estar vigente.');}
+      const items=[];for(const id of ids){items.push(await detail(id));if(generation!==epoch||pageWithdrawn())throw Error('La revisión dejó de estar vigente.');}
       await fresh(expected,generation);
       if(command!==action.value||rejectReason!==reason.value||ids.join('|')!==[...selected].join('|'))throw Error('La selección o decisión cambió. Compará nuevamente.');
       plan=monthlyDecisionPlan(items,command,rejectReason,expected);showPlan(plan);say('Revisión completa, sin escrituras. Abrí los lotes y sus filas; confirmá después de revisar.');
@@ -148,9 +149,9 @@ export function mountMonthlyDecisions(host,{request,renderList,onLockChange,onCh
       if(stop||generation!==epoch)return;
       if(!monthlyDecisionUnchanged(original,current))throw Error('La selección cambió desde la revisión. No se envió ninguna decisión. Revisá nuevamente.');
       for(const b of original.batches){
-        if(stop||generation!==epoch||document.hidden)break;
+        if(stop||generation!==epoch||pageWithdrawn())break;
         await fresh(original.access,generation);const latest=await detail(b.id);
-        if(stop||generation!==epoch||document.hidden)break;
+        if(stop||generation!==epoch||pageWithdrawn())break;
         if(!sameNoveltyDecision(b,latest,original.command))throw Error('Cambió un lote antes de enviarlo. Se conservaron las decisiones confirmadas y se detuvo el resto.');
         const sealed={batch:b,access:original.access,attempt:monthlyDecisionAttempt(original,b,crypto.randomUUID()),uncertain:false};pending=sealed;
         try{await sendOriginal(sealed);if(generation===epoch){results.find(r=>r.id===b.id).status='Confirmado';selected.delete(b.id);}}
@@ -168,7 +169,7 @@ export function mountMonthlyDecisions(host,{request,renderList,onLockChange,onCh
     const generation=epoch;running=true;stop=true;update();onLockChange();
     try{
       await fresh(sealed.access,generation);const current=await detail(sealed.batch.id);
-      if(generation!==epoch||document.hidden)throw Error('La consulta dejó de estar vigente.');
+      if(generation!==epoch||pageWithdrawn())throw Error('La consulta dejó de estar vigente.');
       if(['contractVersion','sourceMode','periodMonth','payrollType','rowCount'].some(k=>current[k]!==sealed.batch[k]))throw Error('El lote consultado no corresponde al envío original.');
       await sendOriginal(sealed);
       if(generation===epoch){const r=results.find(r=>r.id===sealed.batch.id);if(r)r.status='Confirmado';selected.delete(sealed.batch.id);say('Confirmado el envío original. Los demás lotes siguen sin enviar; requieren otra selección y revisión.');}

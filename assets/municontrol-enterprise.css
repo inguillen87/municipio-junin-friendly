@@ -316,3 +316,25 @@ dialog::backdrop { background: rgba(8, 40, 58, .42); animation: mc-page-in .18s 
 @media (prefers-reduced-motion: reduce) {
   dialog[open], dialog::backdrop, :is([role="status"], [aria-live="polite"], output):not(:empty) { animation: none; }
 }
+
+/* Aviso de privacidad de la pestaña oculta (assets/page-privacy.js): aparece sólo si la pestaña estuvo oculta más del
+   plazo y se retiraron los datos. Queda arriba y a la vista hasta que la persona toca «Volver a cargar». */
+.mc-page-privacy {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid #d9b45a;
+  border-radius: var(--mc-radius);
+  background: #fff7df;
+  color: #3d2f05;
+  box-shadow: var(--mc-shadow-soft);
+}
+.mc-page-privacy p { flex: 1 1 280px; margin: 0; font-weight: 600; }
+.mc-page-privacy button { min-height: 44px; }
+dialog .mc-page-privacy { position: static; }

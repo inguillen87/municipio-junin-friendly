@@ -14,6 +14,7 @@ import {capture} from './fixtures/own-payroll-run-synthetic.js';
 import {ownRunHash} from '../lib/internal-own-payroll-run.js';
 import {annulDetail,annulReceipt,afterAnnul} from './fixtures/own-payroll-annulment-synthetic.js';
 import {ownRecaptureContext,ownRecaptureEvents} from '../assets/own-payroll-recapture-model.js';
+import {hidePageBeyondLimit,hidePageBriefly,returnAndReload,elapseHiddenLimit} from './helpers/page-privacy.js';
 
 class Element{
  constructor(tag='div'){this.tagName=tag.toLowerCase();this.children=[];this.parentElement=null;this.attributes={};this.listeners=new Map();this.hidden=false;this.disabled=false;this.checked=false;this.selected=false;this.open=false;this._value=undefined;this._text='';this.isConnected=true;this.dataset=new Proxy({}, {set:(target,key,value)=>{target[key]=String(value);this.attributes['data-'+String(key).replace(/[A-Z]/g,c=>'-'+c.toLowerCase())]=String(value);return true;}});}
@@ -139,8 +140,8 @@ test('consulta y reintento existentes conservan clave y cuerpo aunque el padrón
  const before=h.requests.filter(r=>r.url.startsWith('/api/internal-data?resource=nativeroster')).length;await h.submit();const posts=h.requests.filter(r=>r.method==='POST');assert.equal(posts.length,2);assert.equal(posts[1].key,first.key);assert.equal(posts[1].body,first.body);assert.equal(h.requests.filter(r=>r.url.startsWith('/api/internal-data?resource=nativeroster')).length,before);
  await h.q('revise').emit('click');await h.idle();assert.equal(h.q('recover').hidden,true);assert.equal(h.q('send').disabled,true);assert.equal(h.q('readiness-link').href,'/personal?adopcion=pendientes#legajos');
 });
-test('respuesta tardía después de ocultar la página no restituye datos ni preparación',async t=>{
- const h=harness(t);await h.start();let resolve;h.state.hold={url:'/api/internal-own-payroll-program?resource=bootstrap',wait:new Promise(r=>{resolve=r;})};const pending=h.refresh();await settle();h.document.hidden=true;h.event('visibilitychange');resolve();await pending;
+test('ocultar la pestaña con una lectura en curso no la corta; vencido el plazo se retiran datos y preparación',async t=>{
+ const h=harness(t);await h.start();let resolve;h.state.hold={url:'/api/internal-own-payroll-program?resource=bootstrap',wait:new Promise(r=>{resolve=r;})};const pending=h.refresh();await settle();assert.equal(hidePageBeyondLimit(h.document,h.event),false,'con la lectura en curso no se retira');resolve();await pending;elapseHiddenLimit(h.document);
  assert.equal(h.q('fields').disabled,true);assert.match(h.q('readiness-facts').textContent,/sin verificar/);assert.equal(h.q('readiness-link').hidden,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
 });
 test('otra sesión o permiso retirado no recupera la habilitación de preparar',async t=>{
@@ -150,42 +151,42 @@ test('otra sesión o permiso retirado no recupera la habilitación de preparar',
 
 test('volver visible revalida sólo GET y restaura fecha y reparticiones del borrador después del permiso fresco',async t=>{
  const h=harness(t);await h.start();await h.prepare();h.q('kind').value='departments';await h.q('kind').emit('change');assert.ok(h.q('codes').options.length);h.q('codes').options[0].selected=true;const selected=h.q('codes').selectedOptions.map(o=>o.value),before=h.requests.length;h.q('confirm').checked=true;
- h.document.hidden=true;h.event('visibilitychange');assert.equal(h.q('result').hidden,true);assert.equal(h.q('history').children.length,0);assert.equal(h.q('date').value,'');assert.equal(h.q('readiness-check').disabled,true);
- h.document.hidden=false;h.event('visibilitychange');await h.idle();
+ hidePageBeyondLimit(h.document,h.event);assert.equal(h.q('result').hidden,true);assert.equal(h.q('history').children.length,0);assert.equal(h.q('date').value,'');assert.equal(h.q('readiness-check').disabled,true);
+ returnAndReload(h.document,h.event);await h.idle();
  assert.equal(h.q('fields').disabled,false);assert.equal(h.q('readiness-check').disabled,false);assert.equal(h.q('period').value,'2026-10');assert.equal(h.q('date').value,'2026-10-31');assert.equal(h.q('kind').value,'departments');assert.deepEqual(h.q('codes').selectedOptions.map(o=>o.value),selected);assert.equal(h.q('confirm').checked,false);assert.equal(h.q('send').disabled,true);
  const reads=h.requests.slice(before);assert.equal(reads.filter(r=>r.url==='/api/internal-auth').length,2);assert.ok(reads.some(r=>r.url.startsWith('/api/internal-data?resource=nativeroster')));assert.ok(reads.every(r=>r.method==='GET'));assert.ok(reads.every(r=>!r.url.includes('resource=attempt')&&!r.url.includes('resource=detail')));
 });
 test('un envío incierto conserva cuerpo y clave al volver visible y nunca se reintenta automáticamente',async t=>{
  const h=harness(t);await h.start();await h.prepare();await h.submit();const first=h.requests.find(r=>r.method==='POST');assert.ok(first);const count=h.requests.length;
- h.document.hidden=true;h.event('visibilitychange');h.state.roster=ownRoster(0);h.state.program=bootstrap();h.document.hidden=false;h.event('visibilitychange');await h.idle();
+ hidePageBeyondLimit(h.document,h.event);h.state.roster=ownRoster(0);h.state.program=bootstrap();returnAndReload(h.document,h.event);await h.idle();
  const automatic=h.requests.slice(count);assert.ok(automatic.every(r=>r.method==='GET'));assert.ok(automatic.every(r=>!r.url.includes('resource=attempt')&&!r.url.includes('resource=detail')));assert.equal(h.requests.filter(r=>r.method==='POST').length,1);assert.equal(h.q('recover').disabled,false);assert.equal(h.q('fields').disabled,true);
  await h.submit();const posts=h.requests.filter(r=>r.method==='POST');assert.equal(posts.length,2);assert.equal(posts[1].key,first.key);assert.equal(posts[1].body,first.body);
 });
 test('fallo de acceso al regresar deja alternativa manual y restaura el borrador sólo tras otra respuesta autorizada',async t=>{
- const h=harness(t);await h.start();await h.prepare();h.document.hidden=true;h.event('visibilitychange');h.state.authFailure=503;h.document.hidden=false;h.event('visibilitychange');await h.idle();
+ const h=harness(t);await h.start();await h.prepare();hidePageBeyondLimit(h.document,h.event);h.state.authFailure=503;returnAndReload(h.document,h.event);await h.idle();
  assert.equal(h.q('fields').disabled,true);assert.equal(h.q('readiness-check').disabled,true);assert.equal(h.q('refresh').disabled,false);assert.match(h.q('readiness-facts').textContent,/sin verificar/);assert.equal(h.q('date').value,'');
  h.state.authFailure=null;await h.q('refresh').emit('click');await h.idle();assert.equal(h.q('fields').disabled,false);assert.equal(h.q('date').value,'2026-10-31');assert.equal(h.q('confirm').checked,false);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
 });
 test('otra cuenta o permiso nominal retirado no restaura el borrador de la sesión anterior',async t=>{
- const h=harness(t);await h.start();await h.prepare();h.document.hidden=true;h.event('visibilitychange');h.state.sessionId=uid(31);h.document.hidden=false;h.event('visibilitychange');await h.idle();
+ const h=harness(t);await h.start();await h.prepare();hidePageBeyondLimit(h.document,h.event);h.state.sessionId=uid(31);returnAndReload(h.document,h.event);await h.idle();
  assert.equal(h.q('date').value,'');assert.equal(h.q('confirm').checked,false);assert.equal(h.q('chips').children.length,0);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
- await h.prepare();h.document.hidden=true;h.event('visibilitychange');h.state.caps=h.state.caps.filter(c=>c!=='payroll.calculation.nominal.read');h.document.hidden=false;h.event('visibilitychange');await h.idle();assert.equal(h.q('fields').disabled,true);assert.equal(h.q('date').value,'');assert.equal(h.q('download').disabled,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
+ await h.prepare();hidePageBeyondLimit(h.document,h.event);h.state.caps=h.state.caps.filter(c=>c!=='payroll.calculation.nominal.read');returnAndReload(h.document,h.event);await h.idle();assert.equal(h.q('fields').disabled,true);assert.equal(h.q('date').value,'');assert.equal(h.q('download').disabled,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
 });
 test('respuesta anterior al ocultamiento no sobrescribe una revalidación nueva ni publica datos fuera de la tarea',async t=>{
- const h=harness(t);await h.start();await h.prepare();let release;h.state.hold={url:'/api/internal-auth',wait:new Promise(resolve=>{release=resolve;})};const prior=h.refresh();await settle();h.document.hidden=true;h.event('visibilitychange');h.document.hidden=false;h.event('visibilitychange');release();await prior;await h.idle();
+ const h=harness(t);await h.start();await h.prepare();let release;h.state.hold={url:'/api/internal-auth',wait:new Promise(resolve=>{release=resolve;})};const prior=h.refresh();await settle();hidePageBeyondLimit(h.document,h.event);returnAndReload(h.document,h.event);release();await prior;await h.idle();
  assert.equal(h.q('fields').disabled,false);assert.equal(h.q('date').value,'2026-10-31');assert.equal(h.q('confirm').checked,false);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
- const before=h.requests.length;h.event('taskchange',{id:'recibos'});h.document.hidden=true;h.event('visibilitychange');h.document.hidden=false;h.event('visibilitychange');await settle();assert.equal(h.requests.length,before);assert.equal(h.q('result').hidden,true);
+ const before=h.requests.length;h.event('taskchange',{id:'recibos'});hidePageBeyondLimit(h.document,h.event);returnAndReload(h.document,h.event);await settle();assert.equal(h.requests.length,before);assert.equal(h.q('result').hidden,true);
 });
 
 test('un código retirado del catálogo fresco impide restaurar una parte de la selección anterior',async t=>{
  const h=harness(t);await h.start();await h.prepare();h.q('kind').value='departments';await h.q('kind').emit('change');assert.ok(h.q('codes').options.length);const removed=h.q('codes').options[0].value;h.q('codes').options[0].selected=true;
- h.document.hidden=true;h.event('visibilitychange');h.state.catalogItems=h.state.catalogItems.filter(item=>item.kind!=='sectors'||item.code!==removed);h.document.hidden=false;h.event('visibilitychange');await h.idle();
+ hidePageBeyondLimit(h.document,h.event);h.state.catalogItems=h.state.catalogItems.filter(item=>item.kind!=='sectors'||item.code!==removed);returnAndReload(h.document,h.event);await h.idle();
  assert.equal(h.q('date').value,'2026-10-31');assert.equal(h.q('kind').value,'departments');assert.equal(h.q('codes').selectedOptions.length,0);assert.equal(h.q('confirm').checked,false);assert.equal(h.q('send').disabled,true);assert.match(h.q('status').textContent,/selección anterior cambió/);assert.match(h.q('status').textContent,/No se seleccionó una parte/);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
 });
 
 test('una preparación encolada mientras está oculta no provoca lectura nominal automática al regresar',async t=>{
- const h=harness(t);await h.start();await h.prepare();h.document.hidden=true;h.event('visibilitychange');const accessKey=JSON.stringify([h.state.sessionId,'synthetic-readiness@example.invalid',roster(1).scope.tenantId,'QA']);assert.equal(h.queuePreparation({kind:'consolidated',liquidationDate:null,key:uid(61),accessKey}),true);const before=h.requests.length;
- h.document.hidden=false;h.event('visibilitychange');await h.idle();const automatic=h.requests.slice(before);assert.ok(automatic.length>0);assert.ok(automatic.every(r=>r.method==='GET'));assert.ok(automatic.every(r=>!r.url.includes('resource=attempt')&&!r.url.includes('resource=detail')));assert.ok(automatic.every(r=>!r.url.includes('internal-own-payroll-annulment')&&!r.url.includes('internal-own-payroll-liquidation')));assert.equal(h.requests.filter(r=>r.method==='POST').length,0);assert.equal(h.q('date').value,'2026-10-31');assert.equal(h.q('confirm').checked,false);
+ const h=harness(t);await h.start();await h.prepare();hidePageBeyondLimit(h.document,h.event);const accessKey=JSON.stringify([h.state.sessionId,'synthetic-readiness@example.invalid',roster(1).scope.tenantId,'QA']);assert.equal(h.queuePreparation({kind:'consolidated',liquidationDate:null,key:uid(61),accessKey}),true);const before=h.requests.length;
+ returnAndReload(h.document,h.event);await h.idle();const automatic=h.requests.slice(before);assert.ok(automatic.length>0);assert.ok(automatic.every(r=>r.method==='GET'));assert.ok(automatic.every(r=>!r.url.includes('resource=attempt')&&!r.url.includes('resource=detail')));assert.ok(automatic.every(r=>!r.url.includes('internal-own-payroll-annulment')&&!r.url.includes('internal-own-payroll-liquidation')));assert.equal(h.requests.filter(r=>r.method==='POST').length,0);assert.equal(h.q('date').value,'2026-10-31');assert.equal(h.q('confirm').checked,false);
 });
 
 
@@ -213,13 +214,13 @@ test('aprobación posterior conserva borrador completo y exige revisión manual 
 });
 
 test('borrador sin programa se retira al ocultar; sólo vuelve tras padrón y acceso completos frescos',async t=>{
- const h=harness(t);h.state.program=bootstrap();await h.start();await h.prepare();h.q('kind').value='departments';await h.q('kind').emit('change');h.q('codes').options[0].selected=true;const code=h.q('codes').options[0].value;h.document.hidden=true;h.event('visibilitychange');assert.equal(h.q('chips').children.length,0);assert.equal(h.q('date').value,'');assert.equal(h.q('fields').disabled,true);h.document.hidden=false;h.event('visibilitychange');await h.idle();
+ const h=harness(t);h.state.program=bootstrap();await h.start();await h.prepare();h.q('kind').value='departments';await h.q('kind').emit('change');h.q('codes').options[0].selected=true;const code=h.q('codes').options[0].value;hidePageBeyondLimit(h.document,h.event);assert.equal(h.q('chips').children.length,0);assert.equal(h.q('date').value,'');assert.equal(h.q('fields').disabled,true);returnAndReload(h.document,h.event);await h.idle();
  assert.equal(h.q('date').value,'2026-10-31');assert.deepEqual(h.q('codes').selectedOptions.map(o=>o.value),[code]);assert.equal(h.q('fields').disabled,false);assert.equal(h.q('confirm').disabled,true);assert.equal(h.q('confirm').checked,false);assert.equal(h.q('send').disabled,true);
  h.state.roster={...ownRoster(851),complete:false};await h.refresh();assert.equal(h.q('fields').disabled,true);assert.match(h.q('readiness-facts').textContent,/sin verificar/);await h.submit();assert.equal(h.q('recover').hidden,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
 });
 
 test('cuenta distinta y revocación parcial retiran borrador y picker aun sin programa',async t=>{
- const h=harness(t);h.state.program=bootstrap();await h.start();await h.prepare();h.document.hidden=true;h.event('visibilitychange');h.state.sessionId=uid(31);h.document.hidden=false;h.event('visibilitychange');await h.idle();assert.equal(h.q('date').value,'');assert.equal(h.q('confirm').checked,false);assert.equal(h.q('send').disabled,true);
+ const h=harness(t);h.state.program=bootstrap();await h.start();await h.prepare();hidePageBeyondLimit(h.document,h.event);h.state.sessionId=uid(31);returnAndReload(h.document,h.event);await h.idle();assert.equal(h.q('date').value,'');assert.equal(h.q('confirm').checked,false);assert.equal(h.q('send').disabled,true);
  assert.equal(h.q('fields').disabled,false);h.event('municontrol:capabilities-ready',{tenantCapabilities:h.state.caps.filter(c=>c!=='payroll.calculation.prepare')});assert.equal(h.q('fields').disabled,true);await h.q('picker').emit('click');assert.equal(h.document.body.querySelector('dialog').open,false);await h.submit();assert.equal(h.requests.filter(r=>r.method==='POST').length,0);
 });
 
@@ -271,8 +272,8 @@ test('contexto de recaptura adulterado o receptor sin preparar no habilita una c
 
 test('la referencia se conserva al ocultar para la misma cuenta y se retira sólo con una decisión explícita de otro alcance',async t=>{
  const h=harness(t),context=recordedRecapture(h);h.queuePreparation(context);await h.start();
- h.document.hidden=true;h.event('visibilitychange');assert.equal(h.q('recapture').hidden,true);assert.equal(h.q('chips').children.length,0);
- h.document.hidden=false;h.event('visibilitychange');await h.idle();assert.equal(h.q('recapture').hidden,false);assert.ok(h.q('recapture-summary').textContent.includes(context.source.eventId));assert.equal(h.q('confirm').checked,false);
+ hidePageBeyondLimit(h.document,h.event);assert.equal(h.q('recapture').hidden,true);assert.equal(h.q('chips').children.length,0);
+ returnAndReload(h.document,h.event);await h.idle();assert.equal(h.q('recapture').hidden,false);assert.ok(h.q('recapture-summary').textContent.includes(context.source.eventId));assert.equal(h.q('confirm').checked,false);
  await h.q('recapture-clear').emit('click');assert.equal(h.q('recapture').hidden,true);assert.equal(h.q('period').disabled,false);assert.equal(h.q('kind').disabled,false);assert.equal(h.q('picker').disabled,false);assert.equal(h.q('confirm').checked,false);assert.equal(h.requests.some(request=>request.method==='POST'),false);
 });
 
@@ -293,9 +294,9 @@ for(const[label,change]of[['cuenta',s=>s.sessionId=uid(31)],['permiso',s=>s.caps
   const h=harness(t);h.state.program=bootstrap();await h.start();const d=await searchOwnPicker(h,'5001'),row=d.querySelector('[data-picker-results] input');row.checked=true;await row.emit('change');change(h.state);await d.querySelector('[data-picker-apply]').emit('click');assert.equal(d.open,false);assert.equal(h.q('chips').children.length,0);assert.equal(h.q('fields').disabled,true);assert.equal(h.requests.some(r=>r.method==='POST'),false);
 });
 
-for(const mode of['hidden','account','closed'])test('respuesta tardía tras '+mode+'no restituye nombres',async t=>{const h=harness(t);h.state.program=bootstrap();await h.start();let resolve;h.state.hold={url:'/api/internal-data?resource=nativeroster&schema=2&search=&status=all&jurisdiction=&organization=&sector=&agreement=',wait:new Promise(r=>resolve=r)};
+for(const mode of['hidden','account','closed'])test((mode==='hidden'?'pestaña oculta más del plazo tras la búsqueda: ':'respuesta tardía tras '+mode+' ')+'no restituye nombres',async t=>{const h=harness(t);h.state.program=bootstrap();await h.start();let resolve;h.state.hold={url:'/api/internal-data?resource=nativeroster&schema=2&search=&status=all&jurisdiction=&organization=&sector=&agreement=',wait:new Promise(r=>resolve=r)};
   h.q('kind').value='contracts';await h.q('kind').emit('change');await h.q('picker').emit('click');const d=h.document.body.querySelector('dialog');d.querySelector('#ownRunPickerSearch').value='5001';await d.querySelector('[data-picker-form]').emit('submit');for(let i=0;i<20&&!h.requests.at(-1)?.url.includes('nativeroster');i++)await settle();
-  if(mode==='hidden'){h.document.hidden=true;h.event('visibilitychange');}else if(mode==='closed')await d.querySelector('[data-picker-close]').emit('click');else h.state.sessionId=uid(31);resolve();await settleOwnPicker(d);await settle();assert.equal(d.open,false);assert.equal(d.querySelector('[data-picker-results]').children.length,0);assert.equal(h.q('chips').children.length,0);assert.equal(h.requests.some(r=>r.method==='POST'),false);
+  if(mode==='hidden'){hidePageBeyondLimit(h.document,h.event);}else if(mode==='closed')await d.querySelector('[data-picker-close]').emit('click');else h.state.sessionId=uid(31);resolve();await settleOwnPicker(d);await settle();if(mode==='hidden')elapseHiddenLimit(h.document);assert.equal(d.open,false);assert.equal(d.querySelector('[data-picker-results]').children.length,0);assert.equal(h.q('chips').children.length,0);assert.equal(h.requests.some(r=>r.method==='POST'),false);
 });
 
 test('fallo del padrón nativo no deriva al histórico ni muestra recuperación de un cálculo inexistente',async t=>{
@@ -371,12 +372,14 @@ for(const mode of['hidden','taskchange','pagehide','logout'])test('captured old 
  const h=harness(t);await h.start();const d=await selectedPicker(h),held=holdOneAuth(h),poll=h.poll();
  try{
   await waitUntil(()=>held.entered);
-  if(mode==='hidden'){h.document.hidden=true;h.event('visibilitychange');}
+  // Con el control de sesión en curso, ocultar la pestaña no retira: se retira cuando termina y vence el plazo.
+  if(mode==='hidden'){hidePageBeyondLimit(h.document,h.event);}
   else if(mode==='taskchange')h.event('taskchange',{id:'decisiones'});
   else if(mode==='pagehide')h.windowEvent('pagehide');
   else await h.logout();
-  assert.equal(d.open,false);assert.equal(d.querySelector('[data-picker-results]').children.length,0);
+  if(mode!=='hidden'){assert.equal(d.open,false);assert.equal(d.querySelector('[data-picker-results]').children.length,0);}
  }finally{held.release();await poll;await h.idle();await settle();}
+ if(mode==='hidden')elapseHiddenLimit(h.document);
  assert.equal(d.open,false);assert.equal(h.q('chips').children.length,0);assert.equal(h.q('fields').disabled,true);noPollPost(h);assert.equal(h.pendingTimers(),0);
  if(mode==='pagehide')assert.equal(h.intervalCount(),0);
 });

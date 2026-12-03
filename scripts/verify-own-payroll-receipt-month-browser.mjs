@@ -56,21 +56,24 @@ try{
  await s.m('consult').click();await s.said('Faltan conservar '+COUNT+' recibos de '+COUNT);
  check((await s.m('summary').innerText()).includes(COUNT+' recibos en 1 cierre vigente')&&await s.m('prepare').isDisabled(),'The month reports every closed payslip and requires a reason before keeping anything');
  await s.m('reason').fill('Emisión exclusivamente sintética del mes entero');check(await s.m('prepare').isEnabled()&&(await s.m('prepare').innerText()).includes(COUNT+' recibos'),'A valid reason enables keeping exactly what is missing');
- await s.m('prepare').click();await s.page.waitForFunction(()=>/Parte \d+ de \d+/.test(document.querySelector('[data-month-status]').textContent));
+ // The service answers «busy» to the first preview: the screen waits and repeats the same request by itself.
+ busyPreviews=1;await s.m('prepare').click();
+ await s.said('todavía está terminando otra operación de recibos');check(/intento 1/.test(await s.m('status').innerText())&&/todavía está terminando/.test(await s.q('status').innerText()),'A busy service is explained and retried automatically, without a manual retry');
+ await s.page.waitForFunction(()=>/Parte \d+ de \d+/.test(document.querySelector('[data-month-status]').textContent));
  check(await s.m('progress').isVisible(),'Progress «Parte N de M» and a progress bar are shown while the parts are prepared');
  await s.page.waitForFunction(()=>/conservada\. Llevamos/.test(document.querySelector('[data-month-status]').textContent));
- await s.page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
- await s.page.waitForFunction(()=>/Se interrumpió la operación del mes/.test(document.querySelector('[data-month-status]').textContent));
- const keptBefore=covered().length;check(keptBefore>0&&keptBefore<COUNT&&!await s.m('view').isVisible()&&/Se retiraron los datos al ocultar la página/.test(await s.q('status').innerText()),'Hiding the tab withdraws the data, stops the run and keeps what was already conserved');
- await s.page.waitForTimeout(300);const settled=covered().length;
- await s.page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});await s.q('issuerProfile').waitFor({state:'visible'});await s.idle();
- await s.q('period').fill(period);await s.idle();await s.q('type-monthly').check();await s.idle();
- await s.m('consult').click();await s.said('Faltan conservar '+(COUNT-settled)+' recibos de '+COUNT);
- check((await s.m('parts').locator('li').count())===service.emissions.size,'After returning, the month shows the parts already conserved and what is still missing');
- // The service answers «busy» to the next preview: the screen waits and repeats the same request by itself.
- busyPreviews=1;await s.m('reason').fill('Emisión exclusivamente sintética del mes entero');await s.m('prepare').click();
- await s.said('todavía está terminando otra operación de recibos');check(/intento 1/.test(await s.m('status').innerText())&&/todavía está terminando/.test(await s.q('status').innerText()),'A busy service is explained and retried automatically, without a manual retry');
+ // Hiding the tab (even past the privacy limit) does not stop the run: it is an operation in progress (page-privacy.js).
+ await s.page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
+ check(await s.page.evaluate(()=>window.MuniControlPagePrivacy.withdrawn())===false,'Hiding the tab during the run withdraws nothing while it is in progress');
  await s.page.waitForFunction(count=>new RegExp('El mes tiene sus '+count+' recibos conservados').test(document.querySelector('[data-month-status]').textContent),COUNT,{timeout:60000});await s.idle();
+ check(covered().length===COUNT&&await s.m('view').isVisible(),'With the tab hidden the whole month is still conserved and shown');
+ // Once the run is over the limit counts from there; past it the nominal data are withdrawn and «Volver a cargar» is offered.
+ await s.page.evaluate(()=>window.MuniControlPagePrivacy.configure({hiddenMs:0}));
+ check(!await s.m('view').isVisible()&&/por seguridad se retiraron los datos/.test(await s.q('status').innerText()),'Past the limit, after the run, the data are withdrawn');
+ await s.page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});await s.q('issuerProfile').waitFor({state:'visible'});await s.idle();
+ await s.q('period').fill(period);await s.idle();await s.q('type-monthly').check();await s.idle();
+ await s.m('consult').click();await s.page.waitForFunction(()=>/Faltan conservar: 0/.test(document.querySelector('[data-month-summary]')?.textContent??''));await s.idle();
+ check((await s.m('parts').locator('li').count())===service.emissions.size,'After «Volver a cargar», the month shows every conserved part');
  const all=covered();check(all.length===COUNT&&new Set(all).size===COUNT,'Every payslip of the month is conserved exactly once across the parts');
  check([...service.emissions.values()].every(e=>e.snapshot.recordCount<=LIMIT)&&service.emissions.size>=Math.ceil(COUNT/LIMIT),'No part exceeds the cap of a set; the month needed several parts');
  check(/Faltan conservar: 0/.test(await s.m('summary').innerText())&&await s.m('prepare').isDisabled(),'A complete month offers nothing else to keep');

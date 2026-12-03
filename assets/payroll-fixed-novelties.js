@@ -11,6 +11,7 @@ import {createEmployeePicker} from './employee-picker.js';
 import {FIXED_CONCEPT_OPTIONS,FIXED_INSTRUMENT_OPTIONS,fixedConceptCode,fixedConceptGuess,fixedConceptHint,fixedConceptIsOwn,fixedConceptName,fixedConceptOption,fixedDayText} from './payroll-fixed-concepts.js';
 import {costCenterCode,costCenterDatalist,costCenterHint,costCenterText} from './grh-cost-centers.js';
 import {fixedGroupEligible,fixedGroupDraft,fixedCorrectionGroupDraft,fixedReviewGroupEligible,fixedReviewGroupDraft,fixedGroupReceipt,fixedGroupUnchanged,FIXED_GROUP_CHUNK_SIZE,fixedGroupChunks} from './payroll-fixed-groups-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const ENDPOINT='/api/internal-payroll-fixed-novelties';
 const GROUP_ENDPOINT='/api/internal-payroll-fixed-groups';
@@ -66,7 +67,7 @@ export function mountFixedNovelties(shell,onLock=()=>{}){
   const host=shell.querySelector('[data-fixed-host]');let mounted=false,externalBusy=false,busy=false,stopped=false,seq=0,controller=null,reportedLock=false;
   let bootstrap=null,data=null,detail=null,editor=null,attempt=null,outerKey=null,access=new Set(),page=1,directoryCache=null;
   const groupIds=new Set(),reviewGroupIds=new Set();
-  const $=s=>host.querySelector(s),available=()=>!stopped&&shell.isConnected&&shell.open&&!document.hidden;
+  const $=s=>host.querySelector(s),available=()=>!stopped&&shell.isConnected&&shell.open&&!pageWithdrawn();
   const can=cap=>fixedCapability(bootstrap,access,cap);
   const allowedPrepare=()=>can('payroll.fixed.prepare')&&fixedActorReady(bootstrap);
   const allowedReview=()=>can('payroll.fixed.approve')&&fixedActorReady(bootstrap);
@@ -1091,8 +1092,8 @@ export function mountFixedNovelties(shell,onLock=()=>{}){
   // setAccess consults when the permission arrives, so the section never stays open and empty.
   let openedWithoutAccess=false,consultWhenFree=false;
   shell.addEventListener('toggle',()=>{if(shell.open){mount();if(!hasRead(access))openedWithoutAccess=true;else if(!data&&!editor&&!busy)consultOnOpen();else if(editor?.kind==='bulkPropose'&&!busy)refresh();}else if(editor?.kind==='bulkPropose'){deny();}else if(groupIds.size||reviewGroupIds.size||isGroupKind(editor?.kind)||isGroupKind(attempt?.command)){deny();}else if(busy&&!attempt){seq++;controller?.abort();busy=false;controls();}});
-  const groupVisibility=()=>{if(!document.hidden&&editor?.kind==='bulkPropose'){restoreAfterAccess();return;}if(document.hidden&&(editor?.kind==='bulkPropose'||groupIds.size||reviewGroupIds.size||isGroupKind(editor?.kind)||isGroupKind(attempt?.command)))deny();};
-  document.addEventListener('visibilitychange',groupVisibility);
+  const groupVisibility=()=>{if(!pageWithdrawn()&&editor?.kind==='bulkPropose'){restoreAfterAccess();return;}if(pageWithdrawn()&&(editor?.kind==='bulkPropose'||groupIds.size||reviewGroupIds.size||isGroupKind(editor?.kind)||isGroupKind(attempt?.command)))deny();};
+  document.addEventListener(PAGE_PRIVACY_EVENT,groupVisibility);
   function acceptDirectoryGate(detail){const current=new Set(detail?.tenantCapabilities||[]);directoryAllowed=current.has('workforce.employee.read');if(!directoryAllowed)picker?.close();groupGateAllowed=current.has('payroll.fixed.prepare');reviewGroupGateAllowed=current.has('payroll.fixed.approve');
     const lostEditor=isGroupKind(editor?.kind)&&!(editor.kind==='reviewGroup'?reviewGroupGateAllowed:groupGateAllowed),lostAttempt=isGroupKind(attempt?.command)&&!(attempt.command==='reviewGroup'?reviewGroupGateAllowed:groupGateAllowed);
     if(!groupGateAllowed&&groupIds.size||!reviewGroupGateAllowed&&reviewGroupIds.size||lostEditor||lostAttempt){seq++;controller?.abort();busy=false;}
@@ -1103,7 +1104,7 @@ export function mountFixedNovelties(shell,onLock=()=>{}){
   Promise.resolve(globalThis.MuniControlCapabilityGate?.ready).then(result=>{if(!stopped&&!directoryGateSeen)acceptDirectoryGate(result);}).catch(()=>{});
   const warnPending=event=>{if(attempt){event.preventDefault();event.returnValue='';}};
   window.addEventListener('beforeunload',warnPending);
-  window.addEventListener('pagehide',()=>{stopped=true;clearAll();document.removeEventListener('visibilitychange',groupVisibility);document.removeEventListener('municontrol:capabilities-ready',capabilityChange);window.removeEventListener('beforeunload',warnPending);});
+  window.addEventListener('pagehide',()=>{stopped=true;clearAll();document.removeEventListener(PAGE_PRIVACY_EVENT,groupVisibility);document.removeEventListener('municontrol:capabilities-ready',capabilityChange);window.removeEventListener('beforeunload',warnPending);});
   // Volvió el acceso después de haber retirado lo consultado: se recupera el registro (y se revisa el borrador o el
   // envío pendiente, como hace «Actualizar registro»). Si la pantalla todavía está ocupada, se hace apenas se libera.
   function restoreAfterAccess(){if((restoreOnAccess||consultWhenFree)&&mounted&&shell.open&&!data&&!busy&&!externalBusy&&hasRead(access)&&available()){consultWhenFree=false;refresh();}}

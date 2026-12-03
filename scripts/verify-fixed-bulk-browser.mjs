@@ -214,11 +214,11 @@ const scenarios = [
       await h.status(/1 propuesta guardada de 3\./);
       await h.page.evaluate(() => {
         Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
-        document.dispatchEvent(new Event('visibilitychange'));
+        ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);
       });
       assert.equal(await h.select('preview-result').isHidden(), true, 'se retiran los datos consultados');
       gate.abort = true; gate.release.resolve(); await bounded(gate.done.promise, 'envío interrumpido');
-      await h.page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+      await h.page.evaluate(() => { delete document.hidden; ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
       await h.status(/1 propuesta guardada de 3\..*La carga está detenida/); await h.idle();
       assert.equal(h.posts.length, 2, 'volver a la pestaña no reenvía automáticamente');
       assert.equal(await h.select('retry').isEnabled(), true);

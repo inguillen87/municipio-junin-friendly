@@ -54,7 +54,7 @@ const FUNCTIONS = ['text', 'finiteNumber', 'nonNegativeNumber', 'normalizeBoolea
   'startEmployeeOperation', 'finishEmployeeOperation', 'invalidateEmployeeOperation', 'cancelEmployeeQuery',
   'employeeUnavailableReason', 'ensureEmployeeOperationCurrent', 'employeeHttpFailure',
   'requestEmployeeDirectory', 'renderEmployeesNotice', 'retireDirectoryFacets', 'withdrawEmployeeDirectory',
-  'employeeVisibilityChanged', 'resumeEmployeeDirectory', 'employeeCapabilitiesChanged', 'loadEmployees', 'statusDisplay', 'crosswalkDisplay',
+  'pageWithdrawn', 'employeeVisibilityChanged', 'resumeEmployeeDirectory', 'employeeCapabilitiesChanged', 'loadEmployees', 'statusDisplay', 'crosswalkDisplay',
   'controlStateLabel', 'appendCell', 'detailButton', 'renderEmployees', 'renderEmployeesError', 'applyFilters', 'showView'];
 const BINDINGS = [
   line('let searchTimer = null;'),
@@ -144,7 +144,10 @@ function harness() {
   };
   class Event { constructor(type) { this.type = type; } }
   class CustomEvent extends Event { constructor(type, init) { super(type); this.detail = init?.detail; } }
+  // Privacidad de la pestaña oculta (assets/page-privacy.js): en estas pruebas document.hidden=true representa a la
+  // pestaña que quedó oculta MÁS del plazo, cuando el módulo informa el retiro (ocultarla menos no retira nada).
   const window = {
+    MuniControlPagePrivacy: { withdrawn: () => document.hidden === true },
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     dispatchEvent: event => events.push(event.type),
     location: { hash: '' }, history: { pushState() {} }, scrollTo() {},
@@ -189,7 +192,8 @@ test('la fuente fija el plazo, el botón accesible, Buscar explícito y separa l
   assert.match(html, /els\.cancelEmployeeQuery\.addEventListener\('click', cancelEmployeeQuery\);/);
   assert.match(html, /els\.employeeFilters\.addEventListener\('submit', function \(event\) \{ event\.preventDefault\(\); window\.clearTimeout\(searchTimer\); applyFilters\(true\); \}\);/);
   assert.ok(html.indexOf("els.logoutButton.addEventListener('click', function () { withdrawEmployeeDirectory('session'); });") < html.indexOf("els.logoutButton.addEventListener('click', logout);"));
-  assert.match(html, /document\.addEventListener\('visibilitychange',employeeVisibilityChanged\);/);
+  assert.match(html, /document\.addEventListener\('municontrol:page-privacy',employeeVisibilityChanged\);/);
+  assert.doesNotMatch(html, /addEventListener\('visibilitychange'/, 'ocultar la pestaña no retira la lista: sólo el retiro por plazo');
   assert.match(html, /document\.addEventListener\('municontrol:capabilities-ready',employeeCapabilitiesChanged\);/);
   assert.doesNotMatch(functionSource('requestJSON'), /EMPLOYEE_QUERY_DEADLINE_MS|employeeOperation/);
   assert.doesNotMatch(functionSource('loadEmployees'), /requestJSON\(/);

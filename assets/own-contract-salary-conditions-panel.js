@@ -3,6 +3,7 @@ import {conditionsDraft,conditionsView,conditionsCsv,conditionsFile,conditionsPr
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
 import {previousPeriod,periodName,carryForward,carrySummary,carryAvailable} from './period-carry-forward.js';
 import {mountOwnContractSalaryNative} from './own-contract-salary-conditions-native-panel.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const endpoint='/api/internal-own-contract-salary-conditions',node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const states={pending:'Pendiente de revisión',approved:'Aprobada',rejected:'Rechazada'},capsFor=command=>[...SALARY_CONDITIONS_READ,command==='propose'?'payroll.parameter.prepare':'payroll.parameter.approve'];
 const frozen=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(frozen);Object.freeze(v);}return v;};
@@ -33,7 +34,7 @@ export function mountOwnContractSalaryConditionsLegacy(container){
  container.append(host);const $=key=>host.querySelector('[data-conditions-'+key+']');
  let active=false,stopped=false,busy=false,seq=0,controller=null,access=null,boot=null,draft=null,detail=null,prepared=null,attempt=null,receipt=null,notFound=false,page=1,diffPage=1,changes=[],comparisonSubjects=new Map(),openRows=new Set();
  const visibilityGate=container.closest('details[data-salary-conditions-legacy]');
- const live=()=>active&&!stopped&&!document.hidden&&host.isConnected&&(!visibilityGate||visibilityGate.open),can=required=>live()&&required.every(c=>access?.caps.has(c));
+ const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected&&(!visibilityGate||visibilityGate.open),can=required=>live()&&required.every(c=>access?.caps.has(c));
  const status=(message,state='neutral')=>{$('status').textContent=message;$('status').dataset.state=state;};
  function controls(){
   $('access').disabled=busy||!live();$('access').hidden=!!access;$('target').disabled=busy||!!attempt||!can(SALARY_CONDITIONS_READ);
@@ -142,9 +143,9 @@ export function mountOwnContractSalaryConditionsLegacy(container){
  $('back').addEventListener('click',()=>{if(attempt||busy)return;invalidate();$('target').scrollIntoView({block:'start'});});$('diff-prev').addEventListener('click',()=>{diffPage--;diffRows();});$('diff-next').addEventListener('click',()=>{diffPage++;diffRows();});$('confirm').addEventListener('change',controls);$('send').addEventListener('click',send);$('retry').addEventListener('click',send);$('recover').addEventListener('click',recover);
  $('new').addEventListener('click',()=>{if(!receipt)return;attempt=null;clearViews();status('Elegí el período para iniciar otra preparación.');controls();});$('login').addEventListener('click',()=>location.assign('/acceso?next='+encodeURIComponent(location.pathname+location.hash)));
  const task=e=>{const next=e.detail?.id==='condiciones';if(active&&!next){active=false;suspend('Se retiró la vista al cambiar de tarea. El intento conserva su contenido original.');}else if(next&&!active){active=true;perform(async valid=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);if(valid())status(attempt?'Hay un envío pendiente. Consultá el mismo intento.':'Acceso verificado. Elegí el período.');});}};
- const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Verificá el acceso para consultar.');else controls();},capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async()=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);});};
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Verificá el acceso para consultar.'));else controls();},capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async()=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);});};
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  visibilityGate?.addEventListener('toggle',()=>{if(!visibilityGate.open)suspend('Se retiró la vista al cerrar esta sección. El intento conserva su contenido original.');else if(live())perform(async valid=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);if(valid())status(attempt?'Hay un envío pendiente. Consultá el mismo intento.':'Acceso verificado. Elegí el período.');});});
  const poll=setInterval(()=>{if(live()&&access&&!busy)perform(async()=>{await session(attempt?capsFor(attempt.body.command):prepared?capsFor(prepared.command):SALARY_CONDITIONS_READ);});},20000);
- window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');attempt=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();
+ window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');attempt=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();
 }

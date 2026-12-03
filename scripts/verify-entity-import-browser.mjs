@@ -275,8 +275,8 @@ export async function runEntityImportVerification() {
 
     // Ocultar retira la fuente y el DOM; sólo queda el borrador en memoria, con su cuenta, autoridad e identidades.
     const idle = () => page.waitForFunction(() => document.querySelector('#qa').getAttribute('aria-busy') === 'false');
-    const hide = () => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
-    const show = async () => { await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await $('refresh').click(); await idle(); await $('content').waitFor({ state: 'visible' }); };
+    const hide = () => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
+    const show = async () => { await page.evaluate(() => { delete document.hidden; ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); }); await $('refresh').click(); await idle(); await $('content').waitFor({ state: 'visible' }); };
     const clearDraft = async () => { await page.evaluate(() => window.qaPanel.deny()); await show(); };
     const loadDraft = async (text = 'LEGAJO\tIMPORTE\tNOMBRE\n46\t100,01\tFUENTE SINTETICA CINCO\n47\t0\tFUENTE SINTETICA SEIS') => {
       await $('period').fill('2026-10'); await $('type').selectOption('supplementary');

@@ -3,6 +3,7 @@ import { createPayrollComparison, comparisonView, comparisonDocument, comparison
   comparisonTypeLabel, comparisonClosureLabel, comparisonMoney } from './payroll-comparison-model.js';
 import { saveReport } from './report-document.js';
 import { civilDate } from './civil-date.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const node = (tag, text, cls) => {
   const el = document.createElement(tag);
@@ -63,7 +64,7 @@ export function mountPayrollComparison(host) {
   let catalog = [], model = null, operation = null, sequence = 0;
   const filters = () => ({ group: $('[data-pc-group]').value, change: $('[data-pc-change]').value,
     search: $('[data-pc-search]').value, sort: $('[data-pc-sort]').value });
-  const active = () => host.isConnected && !host.closest('[role="tabpanel"]')?.hidden && document.visibilityState !== 'hidden';
+  const active = () => host.isConnected && !host.closest('[role="tabpanel"]')?.hidden && !pageWithdrawn();
   function controls() {
     const busy = operation !== null;
     host.setAttribute('aria-busy', String(busy));
@@ -253,7 +254,7 @@ export function mountPayrollComparison(host) {
     }
   }
   document.addEventListener('taskchange', leaveTask);
-  document.addEventListener('visibilitychange', leaveTask);
+  document.addEventListener(PAGE_PRIVACY_EVENT, leaveTask);
   window.addEventListener('pagehide', () => { cancel(); clearResult(); resetCatalog(); });
   controls();
 }

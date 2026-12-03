@@ -16,12 +16,14 @@ test('la consulta automática sólo sale si nadie consultó desde que se pidió,
  assert.match(source,/else if\(task\.load&&!task\.loaded&&period\?\.value&&\(!task\.type\|\|type\?\.value\)\)\{const button=enabled\(task\.root,task\.load\);if\(button\)\{task\.loaded=true;button\.click\(\);\}else if\(retries-->0\)setTimeout\(preload,700\);\}/);
 });
 
-test('sólo abrir la tarea, volver a la pestaña o un cambio hecho por la persona vuelven a pedir la consulta automática',()=>{
+test('sólo abrir la tarea, «Volver a cargar» después de un retiro por privacidad o un cambio hecho por la persona vuelven a pedir la consulta automática',()=>{
  const resets=[...source.matchAll(/task\.loaded=false/g)].length;
  assert.equal(resets,3);
  assert.match(source,/addEventListener\('change',event=>\{if\(!event\.isTrusted\)return;task\.loaded=false;schedule\(\);\}\)/);
  assert.match(source,/document\.addEventListener\('taskchange',event=>\{if\(event\.detail\?\.id!==workspaceHost\.dataset\.activeTask\)return;for\(const task of Object\.values\(periodTasks\)\)task\.loaded=false;schedule\(\);\}\)/);
- assert.match(source,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(!document\.hidden\)\{for\(const task of Object\.values\(periodTasks\)\)task\.loaded=false;schedule\(\);\}\}\)/);
+ // Volver a la pestaña ya no recarga: sólo «Volver a cargar» después de un retiro por privacidad (page-privacy.js).
+ assert.match(source,/document\.addEventListener\(PAGE_PRIVACY_EVENT,\(\)=>\{if\(!pageWithdrawn\(\)\)\{for\(const task of Object\.values\(periodTasks\)\)task\.loaded=false;schedule\(\);\}\}\)/);
+ assert.doesNotMatch(source,/addEventListener\('visibilitychange'/);
 });
 
 test('cada tarea con consulta automática declara su botón, y Recibos sigue sin recibir clics desde la navegación',()=>{

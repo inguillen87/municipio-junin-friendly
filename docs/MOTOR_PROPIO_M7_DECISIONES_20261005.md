@@ -1,5 +1,7 @@
 # Módulo 7 · decisiones sobre el cálculo propio
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Este incremento enlaza el resultado técnico de C2 con decisiones administrativas por legajo. El módulo7 histórico de SQL109 mantiene `payroll_calculated=false`: no acredita este circuito. Se usa el resultado calculado y congelado de SQL123, sin llamar a GRH ni delegarle el motor.
 
 ## Circuito implementado

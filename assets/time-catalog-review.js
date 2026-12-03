@@ -5,6 +5,7 @@ import {TimeCatalogEditor} from './time-catalog-editor.js';
 import {restoreBulkAssignmentAttempt} from './time-catalog-bulk-assignment.js';
 import {restoreAssignmentDecisionAttempt} from './time-catalog-bulk-decision.js';
 import {TimeCatalogBulkDecisionUi} from './time-catalog-bulk-decision-ui.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const model = new TimeCatalogReviewSession(), byId = id => document.getElementById(id);
 const nodes = Object.fromEntries(['refresh', 'message', 'workspace', 'countCalendar', 'countShift', 'countRules', 'countAssignments', 'countSubmitted',
@@ -45,7 +46,7 @@ function wipe(text) {
 }
 class StaleRead extends Error {}
 async function request(query = null, attempt = null, directoryUrl = null) {
-  if (document.hidden) throw new StaleRead();
+  if (pageWithdrawn()) throw new StaleRead();
   const generation = model.generation, controller = new AbortController(); active.add(controller);
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
@@ -54,9 +55,9 @@ async function request(query = null, attempt = null, directoryUrl = null) {
       headers: {Accept: 'application/json', 'Cache-Control': 'no-store', ...(attempt ? {'Content-Type': 'application/json', 'Idempotency-Key': attempt.key} : {})},
       ...(attempt ? {body: attempt.body} : {}),
     });
-    if (generation !== model.generation || document.hidden) throw new StaleRead();
+    if (generation !== model.generation || pageWithdrawn()) throw new StaleRead();
     let payload; try { payload = await response.json(); } catch { throw new Error('La respuesta no pudo confirmarse.'); }
-    if (generation !== model.generation || document.hidden) throw new StaleRead();
+    if (generation !== model.generation || pageWithdrawn()) throw new StaleRead();
     if ([401, 403].includes(response.status) || payload?.code === 'TIME_CATALOG_SCOPE_CHANGED') {
       // Una cuenta sin el permiso no es una sesión vencida: se dice qué falta y a quién pedirlo.
       const missing = response.status === 403 && payload?.code === 'TIME_CATALOG_FORBIDDEN';
@@ -72,7 +73,7 @@ async function request(query = null, attempt = null, directoryUrl = null) {
     if (!timeCatalogExact(payload, ['ok', 'data']) || payload.ok !== true) throw new Error('La respuesta no pudo verificarse.');
     return payload.data;
   } catch (e) {
-    if (e instanceof StaleRead || generation !== model.generation || document.hidden) throw new StaleRead();
+    if (e instanceof StaleRead || generation !== model.generation || pageWithdrawn()) throw new StaleRead();
     if (['TypeError', 'AbortError'].includes(e.name)) throw new Error('No se confirmó la respuesta. Si enviaste una decisión, conservá el mismo intento.');
     throw e;
   } finally { clearTimeout(timer); active.delete(controller); }
@@ -131,7 +132,7 @@ async function readList() {
 }
 async function refresh() {
   if (model.pending) { nodes.detail.showModal(); controls(); return; }
-  if (busy || document.hidden) return;
+  if (busy || pageWithdrawn()) return;
   const generation = model.generation;
   busy = true; controls(); notice('Verificando acceso y catálogo…');
   try {
@@ -206,7 +207,7 @@ function renderDetail() {
   updateDecision(); notice('', false, true); controls();
 }
 async function openDetail(id) {
-  if (busy || model.pending || document.hidden) return;
+  if (busy || model.pending || pageWithdrawn()) return;
   const generation = model.generation;
   focusBeforeDetail = document.activeElement; busy = true; controls();
   try { model.detail(await request({resource: 'detail', id}), id); renderDetail(); nodes.detail.showModal(); nodes.closeDetail.focus(); }
@@ -214,7 +215,7 @@ async function openDetail(id) {
   finally { if (generation === model.generation) { busy = false; controls(); } }
 }
 async function sendPending() {
-  if (busy || document.hidden) return;
+  if (busy || pageWithdrawn()) return;
   const generation = model.generation;
   busy = true; controls(); notice('Verificando el acceso antes del envío…', false, true);
   try {
@@ -225,7 +226,7 @@ async function sendPending() {
     // A historical replay can be older than current state. Do not enable a new
     // decision based on that receipt; obtain a fresh detail first.
     nodes.decision.hidden = true; model.bootstrap(await request({resource:'bootstrap'})); renderSummary(); await readList();
-    if(generation===model.generation&&!document.hidden)notice(outcome.historical ? 'Se recuperó el acuse original. Consultá la versión actual antes de otra decisión.' : 'Operación registrada. No genera cálculos ni liquidaciones.', false, true);
+    if(generation===model.generation&&!pageWithdrawn())notice(outcome.historical ? 'Se recuperó el acuse original. Consultá la versión actual antes de otra decisión.' : 'Operación registrada. No genera cálculos ni liquidaciones.', false, true);
   } catch (e) {
     if (!(e instanceof StaleRead)) {
       if (!model.scope) wipe(e.message);
@@ -246,7 +247,7 @@ nodes.next.addEventListener('click', () => { if (busy || model.pending || !model
 nodes.closeDetail.addEventListener('click', () => nodes.detail.close());
 nodes.readCurrent.addEventListener('click', () => { if (model.selected) openDetail(model.selected.id); });
 function openEditor(editing) {
-  if (busy || model.pending || bulkAttempt || !model.permissions.canPropose || document.hidden) return;
+  if (busy || model.pending || bulkAttempt || !model.permissions.canPropose || pageWithdrawn()) return;
   if (editing && !model.editPayload) return;
   const kind = editing ? model.selected.kind : nodes.newKind.value;
   if (kind === 'assignment' && !model.permissions.canReadAssignments) return;
@@ -287,10 +288,10 @@ async function sendBulkAssignments(review,generation){
   };
   try{
     model.bootstrap(await request({resource:'bootstrap'}));
-    if(model.scope!==review.scope||generation!==model.generation||document.hidden)throw new StaleRead();
+    if(model.scope!==review.scope||generation!==model.generation||pageWithdrawn())throw new StaleRead();
     for(const row of states){
       if(bulkStop)throw Error('Se detuvieron los próximos envíos. Los borradores ya registrados se conservan; revisá el resultado completo.');
-      if(generation!==model.generation||document.hidden)throw new StaleRead();
+      if(generation!==model.generation||pageWithdrawn())throw new StaleRead();
       model.bootstrap(await request({resource:'bootstrap'}));
       if(model.scope!==review.scope)throw new StaleRead();
       for(const dep of Object.values(review.plan.dependencies)){
@@ -313,18 +314,18 @@ async function sendBulkAssignments(review,generation){
   }finally{bulkSending=false;}
 }
 nodes.editorForm.addEventListener('submit',async e=>{
-  e.preventDefault();if(busy || model.pending || bulkAttempt || document.hidden)return;
+  e.preventDefault();if(busy || model.pending || bulkAttempt || pageWithdrawn())return;
   const generation=model.generation;busy=true;controls();
   try {
     if(editor.multiple){
-      const plan=await editor.bulkPlan();if(generation!==model.generation||document.hidden)return;
+      const plan=await editor.bulkPlan();if(generation!==model.generation||pageWithdrawn())return;
       const review={plan,reasonCode:nodes.editorReasonCode.value,reason:nodes.editorReason.value,scope:model.scope};
       timeCatalogCommand({command:'create_draft',kind:'assignment',id:null,expectedVersion:0,payload:plan.entries[0].payload,reasonCode:review.reasonCode,reason:review.reason,scopeVersion:review.scope,manualValidationConfirmed:false});
       if(!bulkReview){bulkReview=review;renderBulkReview(review);return;}
       if(JSON.stringify(review)!==JSON.stringify(bulkReview)||!nodes.bulkConfirmed.checked){clearBulkReview();throw Error('Revisá y confirmá otra vez el conjunto completo.');}
       await sendBulkAssignments(review,generation);return;
     }
-    const payload=await editor.payload(); if(generation!==model.generation || document.hidden) return;
+    const payload=await editor.payload(); if(generation!==model.generation || pageWithdrawn()) return;
     model.prepareDraft(editor.kind,payload,nodes.editorReasonCode.value,nodes.editorReason.value,crypto.randomUUID(),Boolean(editor.original));
     nodes.editorDialog.close(); renderDetail();nodes.detail.showModal();busy=false;await sendPending();
   } catch(error) { if(generation===model.generation)editorNotice(error.message); }
@@ -333,7 +334,7 @@ nodes.editorForm.addEventListener('submit',async e=>{
 nodes.detail.addEventListener('close', () => { if (focusBeforeDetail?.isConnected) focusBeforeDetail.focus(); });
 nodes.command.addEventListener('change', updateDecision);
 nodes.decision.addEventListener('submit', e => {
-  e.preventDefault(); if (busy || model.pending || document.hidden) return;
+  e.preventDefault(); if (busy || model.pending || pageWithdrawn()) return;
   try {
     if (/[\u0000-\u001f\u007f]/.test(nodes.reason.value)) throw new Error('Escribí el fundamento en una sola línea, sin saltos ni tabulaciones.');
     model.prepare(nodes.command.value, nodes.reasonCode.value, nodes.reason.value, nodes.command.value === 'approve' && nodes.approval.checked, crypto.randomUUID());
@@ -342,7 +343,7 @@ nodes.decision.addEventListener('submit', e => {
 });
 nodes.retry.addEventListener('click', sendPending);
 nodes.consultAttempt.addEventListener('click', async () => {
-  if (busy || !model.pending || document.hidden) return;
+  if (busy || !model.pending || pageWithdrawn()) return;
   const generation = model.generation;
   busy = true; controls();
   try {
@@ -357,12 +358,12 @@ nodes.consultAttempt.addEventListener('click', async () => {
   } catch (e) { if (!(e instanceof StaleRead)) { if (!model.scope) wipe(e.message); else notice(e.message, true, true); } }
   finally { if (generation === model.generation) { busy = false; controls(); } }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) wipe('Se retiraron los datos al ocultar la pantalla. Verificá el acceso para volver a consultar. Si había un envío en curso, consultá su estado.'); });
+document.addEventListener(PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn()) wipe(pageWithdrawnMessage('Verificá el acceso para volver a consultar. Si había un envío en curso, consultá su estado.')); });
 window.addEventListener('pagehide', () => wipe('La pantalla se cerró. Volvé a verificar el acceso.'));
 // Read-only access checks also withdraw an idle open detail on revocation.
 // An unavailable check closes the view; it never resends a command.
 setInterval(async () => {
-  if (busy || document.hidden || !model.scope) return;
+  if (busy || pageWithdrawn() || !model.scope) return;
   try { model.bootstrap(await request({resource: 'bootstrap'})); }
   catch (e) { if (!(e instanceof StaleRead)) wipe('No se pudo renovar la verificación del acceso. Se retiraron los datos; consultá nuevamente.'); }
 }, 30000);

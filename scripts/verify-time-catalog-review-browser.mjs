@@ -161,7 +161,7 @@ try {
   assert.equal(await page.locator('#workspace').isVisible(), false); assert.equal(await page.locator('#configuration').innerText(), ''); checks.push('pagehide withdraws all in-memory rendered detail');
   await another.close(); await page.bringToFront(); await page.locator('#refresh').click(); await page.locator('#workspace').waitFor({state: 'visible'});
   await filter('rule_profile'); await page.locator('#records button').first().click(); await page.locator('#detail').waitFor({state: 'visible'});
-  await page.evaluate(() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
   assert.equal(await page.locator('#workspace').isVisible(), false); assert.equal(await page.locator('#configuration').innerText(), '');
   await page.evaluate(() => { delete document.hidden; }); checks.push('simulated visibilitychange clears detail and controls; physical acceptance separate');
   await page.locator('#refresh').click(); await page.locator('#workspace').waitFor({state: 'visible'});

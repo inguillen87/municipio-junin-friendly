@@ -67,9 +67,9 @@ test('the tools section holds the 88/90 helper (folded unless an attempt or a ch
   assert.match(navigation, /nodes:\[parameters,advancedFormula\]/, 'until Parámetros opens, the laboratory stays where it was');
 });
 
-test('returning to the page checks the catalogue access by itself; a denial, a revocation or a logout never do', () => {
-  assert.match(catalog, /const hide=\(\)=>\{if\(document\.hidden\)\{if\(!withdrawn\.current\)away\.current=true;withdraw\(\);\}else\{due\.current=true;returning\(\);\}\};/);
-  assert.match(catalog, /function returning\(\)\{if\(!due\.current\|\|!away\.current\|\|lock\.current\|\|!live\.current\|\|document\.hidden\|\|revokedNow\.current\)return;due\.current=false;recheck\.current\?\.\(true\);\}/, 'once per return, when nothing else is running');
+test('«Volver a cargar» after a privacy withdrawal checks the catalogue access by itself; a denial, a revocation or a logout never do', () => {
+  assert.match(catalog, /const hide=\(\)=>\{if\(pageWithdrawn\(\)\)\{if\(!withdrawn\.current\)away\.current=true;withdraw\(\);\}else\{due\.current=true;returning\(\);\}\};/);
+  assert.match(catalog, /function returning\(\)\{if\(!due\.current\|\|!away\.current\|\|lock\.current\|\|!live\.current\|\|pageWithdrawn\(\)\|\|revokedNow\.current\)return;due\.current=false;recheck\.current\?\.\(true\);\}/, 'once per return, when nothing else is running');
   assert.match(catalog, /\}finally\{lock\.current=false;if\(live\.current\)setBusy\(false\);returning\(\);\}\}/, 'an operation that was still running when the person came back does not swallow the check');
   assert.match(catalog, /const logout=\(\)=>\{away\.current=false;withdraw\(\);live\.current=false;\};/);
   assert.match(catalog, /useEffect\(\(\)=>\{if\(revoked\)\{away\.current=false;withdraw\(\);\}\},\[revoked\]\);/);

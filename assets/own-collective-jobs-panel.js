@@ -1,5 +1,6 @@
 import { readOwnPayrollResponse } from './own-payroll-response.js';
 import { COLLECTIVE_JOBS_ENDPOINT as endpoint, collectiveJobSnapshot, readCompleteCollectiveComparison, collectiveJobStatusText } from './own-collective-jobs-client.js';
+import {pageWithdrawn} from './page-privacy.js';
 
 const node = (tag, text) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; };
 const phases = { preparing: 'En revisión', prepared: 'Lista para confirmar', running: 'En curso', paused: 'Pausada', complete: 'Completa', cancelled: 'Detenida' };
@@ -36,7 +37,7 @@ export function mountCollectiveJobs(container, options, config) {
  container.append(host); const $ = key => host.querySelector(`[${attr(key)}]`);
  let loaded = null, job = null, comparison = null, busy = false, sequence = 0, controller = null, pendingFile = false;
  let createKey = null, createUncertain = false, page = 1, jobs = new Map(), nextCursor = null;
- const live = () => isVisible() && !document.hidden && host.isConnected;
+ const live = () => isVisible() && !pageWithdrawn() && host.isConnected;
  const status = (message, kind = 'neutral') => { $('status').textContent = message; $('status').dataset.state = kind; };
  const visibleJob = () => live() && job !== null;
  function controls() {

@@ -6,6 +6,7 @@ import {salaryFileExport} from '../../assets/native-salary-file-model.js';
 import NativeSalaryFile from './NativeSalaryFileLoader.jsx';
 import NativeSalarySourceScales from './NativeSalarySourceScaleLoader.jsx';
 import Definition,{salaryDefinitionTitle as display} from './NativeSalaryDefinition.jsx';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from '../../assets/page-privacy-shim.js';
 // «Valores del mes» se descarga aparte para no engordar la carga inicial. Si no llega, la tabla completa sigue disponible.
 function NativeSalaryMonthView(props){
  const [Component,setComponent]=useState(null),[failed,setFailed]=useState(false);
@@ -79,11 +80,11 @@ export default function NativeSalaryCatalog({request=salaryRequest,revoked=false
  function suspend(){epoch.current++;ownerController.current?.suspend();scope.current=null;setBoot(null);setSelected(null);setConfirm(null);setRetry(false);setOwnerPublishedId(null);setRowAction(null);}
  function erase(){suspend();setDraft(null);setForm(blank());setEditing(null);setReason('');setQuery('');}
  latestRefresh.current=refresh;
- useEffect(()=>{if(!document.hidden&&!revoked)latestRefresh.current?.();},[]);
- useEffect(()=>{alive.current=true;const hide=()=>{if(document.hidden){suspend();setNotice('Consulta retirada al ocultar la página; se actualiza al volver. Tu borrador se conserva.');}else if(!scope.current&&!lock.current&&!pending.current)latestRefresh.current?.();},logout=()=>{erase();setNotice('La sesión terminó. No se muestran datos anteriores.');};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',logout);document.getElementById('logoutButton')?.addEventListener('click',logout);return()=>{alive.current=false;epoch.current++;document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',logout);document.getElementById('logoutButton')?.removeEventListener('click',logout);};},[]);
+ useEffect(()=>{if(!pageWithdrawn()&&!revoked)latestRefresh.current?.();},[]);
+ useEffect(()=>{alive.current=true;const hide=()=>{if(pageWithdrawn()){suspend();setNotice(pageWithdrawnMessage('Al tocar «Volver a cargar» se consulta de nuevo. Tu borrador se conserva.'));}else if(!scope.current&&!lock.current&&!pending.current)latestRefresh.current?.();},logout=()=>{erase();setNotice('La sesión terminó. No se muestran datos anteriores.');};document.addEventListener(PAGE_PRIVACY_EVENT,hide);window.addEventListener('pagehide',logout);document.getElementById('logoutButton')?.addEventListener('click',logout);return()=>{alive.current=false;epoch.current++;document.removeEventListener(PAGE_PRIVACY_EVENT,hide);window.removeEventListener('pagehide',logout);document.getElementById('logoutButton')?.removeEventListener('click',logout);};},[]);
  useEffect(()=>{if(revoked){erase();setNotice('El permiso cambió. Consultá con la cuenta original para recuperar un envío pendiente.');}},[revoked]);
  useEffect(()=>{if(confirm)dialog.current?.showModal();else dialog.current?.close();},[confirm]);
- const live=seq=>alive.current&&seq===epoch.current&&!document.hidden&&!revoked;
+ const live=seq=>alive.current&&seq===epoch.current&&!pageWithdrawn()&&!revoked;
  // Authority is fetched by the owner workspace. No owner flag is accepted from
  // React props or from the ordinary salary permissions DTO.
  ownerBridge.current={isLive:()=>live(epoch.current)&&!!boot&&!lock.current&&!pending.current&&!busy&&!hasPending&&!draft&&!confirm,onPublished:async result=>{const seq=epoch.current;try{const b=await fresh(seq);if(!live(seq))return;if(b.catalog.version!==result.receipt.catalogVersion||b.catalog.revision!==result.receipt.revision||b.catalog.items.length!==result.receipt.total||salarySerialized(b.catalog.items)!==salarySerialized(result.preview.proposal.items))throw Error('OWNER_SALARY_CONSUMER_CHANGED');setSelected(b.proposals.find(p=>p.id===result.receipt.proposalId)??null);setOwnerPublishedId(result.receipt.proposalId);setNotice('Decisión del propietario confirmada. Se consultó el maestro salarial completo; no se calcularon haberes.');}catch(error){if(alive.current&&seq===epoch.current){if([401,403].includes(error.status))erase();setNotice('La decisión está confirmada, pero no se pudo actualizar la consulta. Volvé a consultar el maestro completo.');}}}};

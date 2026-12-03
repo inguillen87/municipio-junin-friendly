@@ -77,6 +77,8 @@ const shellFiles = [
   'assets/own-payroll-response.js',
   'assets/own-payroll-liquidation-read.js',
   'assets/count-words.js',
+  'assets/page-privacy.js',
+  'assets/page-privacy-shim.js',
   'assets/own-payroll-close-read.js',
   'assets/own-payroll-read-pool.js',
   'assets/own-contract-salary-conditions-workspace.js',

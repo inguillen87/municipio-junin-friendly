@@ -4,6 +4,7 @@ import {MONTHLY_CORRECTION_FIELDS,monthlyCorrectionPatch,monthlyCorrectionBootst
 import {attachConceptHelp,attachCostCenterHelp,conceptText} from './code-name-help.js';
 import {costCenterText} from './grh-cost-centers.js';
 import {pesosToCents,centsToPesosText} from './money-entry.js';
+import {pageWithdrawn} from './page-privacy.js';
 const API='/api/internal-payroll-monthly-correction';
 const el=(tag,text,id)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(id)n.id='monthlyCorrection'+id;return n;};
 const button=(text,id)=>{const n=el('button',text,id);n.type='button';n.className='button';return n;};
@@ -51,7 +52,7 @@ export function mountMonthlyCorrection(host,{request,onLockChange,onChanged,onAc
  const retry=button('Recuperar comprobante del envío original','Retry');retry.hidden=true;
  const note=el('p',undefined,'Message');note.setAttribute('role','status');note.setAttribute('aria-live','polite');
  host.append(title,intro,controls,pager,list,selection,fields,reasonField,decisionField,compare,review,retry,note,el('p','Este circuito corrige novedades administrativas. No calcula, anula, confirma ni paga haberes.'));
- const allowed=()=>access&&access.capabilities.includes('payroll.novelty.read')&&access.capabilities.includes('payroll.novelty.nominal.read')&&!document.hidden;
+ const allowed=()=>access&&access.capabilities.includes('payroll.novelty.read')&&access.capabilities.includes('payroll.novelty.nominal.read')&&!pageWithdrawn();
  const locked=()=>working||Boolean(pending),idle=()=>allowed()&&data&&!locked()&&!externalLocked();
  const canWrite=cmd=>cmd==='propose'?data?.permissions.canPropose:data?.permissions.canReview;
  const say=text=>{if(allowed())note.textContent=text;};

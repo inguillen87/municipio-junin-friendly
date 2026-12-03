@@ -1,5 +1,7 @@
 # Transferencias varias desde recibos propios
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Este adaptador prepara el diseño observado de 167 posiciones a partir de una emisión propia aprobada y vigente, sus cierres originales completos y las cuentas propias aprobadas. No consulta GRH ni usa cuentas históricas como motor. En el panel de Salida bancaria, la opción **Transferencias varias · revisión TXT de 167 posiciones** permite revisar y descargar TXT, Excel y CSV con el mismo circuito de autoridad y revalidación de fuentes.
 
 La descarga se identifica como **revisión**. El diseño fue contrastado localmente campo por campo; falta acreditar el servicio receptor y su admisión. No se habilita el generador bancario oficial anterior, no se completa el significado del «tipo 1», no hay transmisión y no se ejecutan pagos.

@@ -137,13 +137,13 @@ try {
   await page.evaluate(() => document.documentElement.setAttribute('data-mc-capability-state', 'ready'));
   await load(syntheticVarFile([syntheticVarRecord()]));
   await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', {configurable:true,value:'hidden'});
-    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'visibilityState', {configurable:true,value:'hidden'});Object.defineProperty(document, 'hidden', {configurable:true,value:true});
+    ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);
   });
   ok(!await $('result').isVisible() && await $('file').inputValue() === '' && await $('export-observations').isDisabled(), 'Hiding page removes private file and verified download');
   await $('export-observations').dispatchEvent('click');
   ok(downloads.length === priorDownloads, 'Hidden-page click cannot produce bytes');
-  await page.evaluate(() => {delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(() => {delete document.visibilityState;delete document.hidden;((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   await page.evaluate(() => {
     const original = File.prototype.arrayBuffer;
     File.prototype.arrayBuffer = function () {

@@ -5,6 +5,7 @@ import {bankReportReconciliation,bankControlNotes,assertBankReportUnchanged} fro
 import {bankControlPackage} from './payroll-bank-control-package.js';
 import {chartSlot, drawChart} from './mc-chart-loader.js';
 import {renderBankReview} from './payroll-bank-review-panel.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const API = '/api/internal-payroll-bank-report';
 const PAGE_SIZE = 50;
@@ -41,7 +42,7 @@ export function mountPayrollBankGenerator(host) {
     </section>`;
   const $ = selector => host.querySelector(selector), status = $('[data-pbg-status]'), result = $('[data-pbg-result]');
   let catalog = null, data = null, reconciliation = null, busy = false, generation = 0, controller = null, page = 1, when = null, suspended = false;
-  const available = () => !suspended && host.isConnected && !host.closest('[hidden]') && document.visibilityState !== 'hidden';
+  const available = () => !suspended && host.isConnected && !host.closest('[hidden]') && !pageWithdrawn();
   const filters = () => ({ bank: $('[data-pbg-bank]').value, jurisdiction: $('[data-pbg-jurisdiction]').value, account: $('[data-pbg-account]').value, issues: $('[data-pbg-issues]').value, search: $('[data-pbg-search]').value });
   const view = () => bankReportFilter(data, filters());
   function controls() {
@@ -182,7 +183,7 @@ export function mountPayrollBankGenerator(host) {
   }));
   function hidden() { if (available()) return; cancel(); clearResult(); controls(); status.textContent = 'Generá nuevamente la planilla para continuar.'; }
   document.addEventListener('taskchange', () => { if (available() && !catalog && !busy) consultCatalog(); else hidden(); });
-  document.addEventListener('visibilitychange', hidden);
+  document.addEventListener(PAGE_PRIVACY_EVENT, hidden);
   document.addEventListener('municontrol:capabilities-ready', () => { if (!catalog && !data && !busy) return; cancel(); clearResult(); catalog = null; $('[data-pbg-dataset]').replaceChildren(new Option('Actualizá las liquidaciones disponibles', '')); controls(); status.textContent = 'El acceso se actualizó. Consultá nuevamente las liquidaciones.'; });
   window.addEventListener('pagehide', () => { suspended = true; hidden(); });
   window.addEventListener('pageshow', event => { if (event.persisted) { suspended = false; cancel(); clearResult(); catalog = null; controls(); } });

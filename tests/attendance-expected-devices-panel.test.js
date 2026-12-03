@@ -7,6 +7,8 @@ import vm from 'node:vm';
 import { mountAttendanceExpectedDevices } from '../assets/attendance-expected-devices-panel.js';
 import { EXPECTED_DEVICES_VERSION, EXPECTED_DEVICES_CAPABILITIES, expectedDevicesStable } from '../assets/attendance-expected-devices-model.js';
 import { PayrollPanelElement as Element, payrollPanelEvents as events } from './fixtures/payroll-panel-dom.js';
+import { pagePrivacy } from '../assets/page-privacy.js';
+import { hidePageBeyondLimit, hidePageBriefly, elapseHiddenLimit } from './helpers/page-privacy.js';
 
 const id = number => 'bbbbbbbb-0000-4000-8000-' + String(number).padStart(12, '0');
 const hash = value => createHash('sha256').update(expectedDevicesStable(value)).digest('hex');
@@ -102,7 +104,7 @@ function harness(t, initial = {}) {
     await state.mutateResponse?.(payload, parsed.searchParams.get('resource') || 'command');
     return new Response(JSON.stringify({ ok: true, data: payload }), { status });
   };
-  const mounted = mountAttendanceExpectedDevices(root, { document: doc, window: win, fetch, createKey: () => id(keyNumber++) });
+  const mounted = mountAttendanceExpectedDevices(root, { document: doc, window: win, fetch: (...args) => pagePrivacy(doc).track(fetch(...args)), createKey: () => id(keyNumber++) });
   const q = key => { const result = root.querySelector('[data-aed-' + key + ']'); assert.ok(result, key); return result; };
   const clicks = key => q(key).emit('click');
   const edit = async (key, value, event = 'change') => { q(key).value = value; await q(key).emit(event); };
@@ -304,14 +306,19 @@ test('cross-scope catalog response is rejected before any contract labels are ex
   assert.equal(h.posts().length, 0);
 });
 
-test('hidden page discards a late catalog response and removes all authorized labels', async t => {
+test('hiding the tab does not discard an in-flight catalog response; past the limit all authorized labels are withdrawn', async t => {
   const h = harness(t); await h.start();
   await h.edit('valid-from', '2026-11-01'); await h.edit('valid-until', '2026-11-30');
+  assert.equal(hidePageBriefly(h.doc, h.docEvents.dispatch), false); assert.equal(h.q('workspace').hidden, false);
+  assert.equal(h.q('valid-from').value, '2026-11-01', 'ocultar un rato conserva lo cargado');
   let release, entered;
   const began = new Promise(resolve => { entered = resolve; });
   h.state.holdChoices = async () => { entered(); await new Promise(resolve => { release = resolve; }); };
   const pending = h.clicks('choices'); await began;
-  h.doc.hidden = true; h.docEvents.dispatch('visibilitychange'); release(); await pending; await settle();
+  assert.equal(hidePageBeyondLimit(h.doc, h.docEvents.dispatch), false, 'con la consulta en curso no se retira');
+  release(); await pending; await settle();
+  assert.equal(h.q('workspace').hidden, false, 'la respuesta en curso se muestra');
+  elapseHiddenLimit(h.doc);
   assert.equal(h.q('workspace').hidden, true); assert.equal(h.q('comparison').hidden, true);
   assert.equal(h.q('valid-from').value, ''); assert.doesNotMatch(h.root.textContent, /Contrato exclusivamente sintético/);
   assert.equal(h.posts().length, 0);

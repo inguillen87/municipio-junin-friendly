@@ -1,5 +1,6 @@
 import {changeUuid,changeProposalInput,changeReviewInput,changeDiff,validateChangeBootstrap,validateChangeProposal,validateChangeReceipt} from './native-employment-change-model.js';
 import {reviewedChangeAttempt,assertChangeAttemptFresh,assertChangeAttemptReceipt} from './native-employment-change-review.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const API='/api/internal-employment-changes',contexts=new Map(),active=new Set();
 const fields=[['agreementCode','Convenio','agreements','agreementName'],['categoryCode','Categoría','categories','categoryName'],['organizationId','Sector','organizations','organizationName'],['sectorCode','Repartición','sectors','sectorName'],['jobTitle','Cargo o función',null,null]];
@@ -13,7 +14,7 @@ const errorText=e=>e.code==='ACTOR_CHANGED'?'Cambió la cuenta o el ámbito del 
 if(typeof window!=='undefined'){
  window.addEventListener('beforeunload',event=>{if([...contexts.values()].some(c=>c.pending?.uncertain||c.pending?.sending)){event.preventDefault();event.returnValue='';}});
  window.addEventListener('pagehide',()=>{for(const close of [...active])close();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const close of [...active])close();});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())for(const close of [...active])close();});
  document.getElementById('logoutButton')?.addEventListener('click',()=>{for(const close of [...active])close();});
 }
 

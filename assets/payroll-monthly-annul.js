@@ -3,6 +3,7 @@ import {monthlyAnnulBootstrap,monthlyAnnulDetail,monthlyAnnulPlan,monthlyAnnulRe
 import {conceptText} from './code-name-help.js';
 import {costCenterText} from './grh-cost-centers.js';
 import {centsToPesosText} from './money-entry.js';
+import {pageWithdrawn} from './page-privacy.js';
 const API='/api/internal-payroll-monthly-annul';
 const el=(tag,text,id)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(id)node.id='monthlyAnnul'+id;return node;};
 const button=(text,id)=>{const n=el('button',text,id);n.type='button';n.className='button';return n;};
@@ -33,7 +34,7 @@ export function mountMonthlyAnnul(host,{request,onLockChange,onChanged,onAccessI
  const retry=button('Recuperar comprobante del envío original','Retry');retry.hidden=true;
  const note=el('p',undefined,'Message');note.setAttribute('role','status');note.setAttribute('aria-live','polite');
  host.append(title,intro,controls,pager,list,selection,reasonField,decisionField,compare,review,retry,note);
- const allowed=()=>access&&access.capabilities.includes('payroll.novelty.read')&&access.capabilities.includes('payroll.novelty.nominal.read')&&!document.hidden;
+ const allowed=()=>access&&access.capabilities.includes('payroll.novelty.read')&&access.capabilities.includes('payroll.novelty.nominal.read')&&!pageWithdrawn();
  const locked=()=>working||Boolean(pending);const idle=()=>allowed()&&data&&!locked()&&!externalLocked();
  const canWrite=command=>command==='propose'?data?.permissions.canPropose:data?.permissions.canReview;
  const say=text=>{if(allowed())note.textContent=text;};

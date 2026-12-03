@@ -2,6 +2,7 @@ import {openReadingSource} from './document-reader-source.js';
 import {readRasterPage} from './document-ocr-client.js';
 import {certificateInputFile} from './family-schooling-photo.js';
 import {schoolingReading,schoolingReadingSelection,SCHOOL_READING_FIELDS} from './family-schooling-reading-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const button=text=>{const e=node('button',text);e.type='button';e.className='fs-button';return e;};
 // El lector ya entrega sus errores en palabras de usuario. Cuando lo que falló es la lectura misma (archivo dañado o navegador
@@ -17,7 +18,7 @@ export function mountSchoolingReading({host,input,fields,context,raster,onApplie
  output.dataset.fsReadingOutput='';output.hidden=true;page.dataset.fsReadingPage='';pageLabel.append(page);view.className='fs-reading-source';proposals.className='fs-reading-proposals';text.dataset.fsReadingText='';textDetails.append(textTitle,text);
  pageLabel.className='fs-reading-page';textDetails.className='fs-reading-transcript';output.append(pageLabel,view,ocr,textDetails,proposals,apply);details.append(summary,note,start,cancel,status,output);host.append(details);
  let source=null,selected=null,reading=null,baseline=null,seq=0,abort=null,busy=false,dead=false,target=null,file=null,canvas=null,choices=[];
- const state=()=>context(),allowed=()=>!dead&&host.isConnected&&!document.hidden&&state()?.allowed===true;
+ const state=()=>context(),allowed=()=>!dead&&host.isConnected&&!pageWithdrawn()&&state()?.allowed===true;
  const values=()=>Object.fromEntries(Object.keys(SCHOOL_READING_FIELDS).map(k=>[k,fields[k].value]));
  const valid=token=>allowed()&&token===seq&&target===state().key&&file===input.files[0];
  function controls(){start.disabled=!allowed()||busy;cancel.hidden=!source&&!busy;cancel.disabled=dead;page.disabled=!allowed()||busy;ocr.hidden=!selected||selected.method==='native';ocr.disabled=!allowed()||busy||!canvas;apply.disabled=!allowed()||busy||!reading||!choices.some(c=>c.input.checked);}
@@ -61,6 +62,6 @@ export function mountSchoolingReading({host,input,fields,context,raster,onApplie
   catch(error){status.textContent=error.message;}
  });
  const changed=()=>clear('El archivo o su vista cambiaron. Leelo nuevamente antes de usar campos.');input.addEventListener('change',changed);cancel.addEventListener('click',()=>clear('Lectura cancelada. El archivo y los campos manuales se conservan.'));
- const hidden=()=>{if(document.hidden)clear('Se retiró la lectura al ocultar la página. Leé el archivo nuevamente para continuar.');};document.addEventListener('visibilitychange',hidden);
- controls();return{clear,update(){if(source||busy){if(!allowed()||target!==state().key||file!==input.files[0])clear('La carga o el permiso cambiaron. Se retiró la lectura; los datos manuales se conservan.');}controls();},destroy(){if(dead)return;clear('');dead=true;input.removeEventListener('change',changed);document.removeEventListener('visibilitychange',hidden);details.remove();}};
+ const hidden=()=>{if(pageWithdrawn())clear(pageWithdrawnMessage('Leé el archivo nuevamente para continuar.'));};document.addEventListener(PAGE_PRIVACY_EVENT,hidden);
+ controls();return{clear,update(){if(source||busy){if(!allowed()||target!==state().key||file!==input.files[0])clear('La carga o el permiso cambiaron. Se retiró la lectura; los datos manuales se conservan.');}controls();},destroy(){if(dead)return;clear('');dead=true;input.removeEventListener('change',changed);document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);details.remove();}};
 }

@@ -1,6 +1,7 @@
 import {referenceCode,referenceMethod,percentage,periodWindow,insights,recordCsv,verifyExport} from './clock-dashboard-model.js';
 import {createClockXlsx} from './clock-dashboard-export.js';
 import {clockCodeSummary} from './workday-quick-analysis.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const root=document.getElementById('clockOperations');
 if(root){
  const $=key=>document.getElementById('clock'+key),text=(key,value)=>{$(key).textContent=String(value??'—')},num=v=>new Intl.NumberFormat('es-AR').format(Number(v)||0);
@@ -136,7 +137,7 @@ if(root){
  function unmapped(){if(busy())return;state.identity='unmapped';$('Identity').value='unmapped';tab('records');load(true)}
  function search(){if(busy())return;state.search=$('Search').value.trim();state.identity=$('Identity').value;load(true)}
  function autoRefresh(){
-  if(document.hidden||!state.started||state.denied||state.page!==1||busy())return;
+  if(document.hidden||pageWithdrawn()||!state.started||state.denied||state.page!==1||busy())return;
   // Preserve focus, unsent filters and an open evidence detail while reading.
   if(root.contains(document.activeElement)||root.querySelector('details[open]')||root.querySelector('#wdPersonScope:not([hidden])'))return;
   load(true);
@@ -153,8 +154,10 @@ if(root){
  root.querySelectorAll('[data-clock-tab]').forEach(b=>{b.addEventListener('click',()=>selectTab(b.dataset.clockTab));b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const names=['workdays','overview','records','issues'],i=names.indexOf(state.tab);selectTab(e.key==='Home'?names[0]:e.key==='End'?names.at(-1):names[(i+(e.key==='ArrowRight'?1:names.length-1))%names.length],true)})});
  $('SeeUnlinked').addEventListener('click',unmapped);$('ClearHour').addEventListener('click',()=>{if(busy())return;state.hour=null;load(true)});$('SearchApply').addEventListener('click',search);$('Identity').addEventListener('change',search);$('Search').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});$('Previous').addEventListener('click',()=>{if(!busy()&&state.page>1){state.page--;load()}});$('Next').addEventListener('click',()=>{if(!busy()&&state.page<(state.data?.pagination.pages||0)){state.page++;load()}});$('Export').addEventListener('click',exportPage);$('ExportAll').addEventListener('click',()=>exportAll('csv'));$('ExportXlsx').addEventListener('click',()=>exportAll('xlsx'));$('CancelExport').addEventListener('click',()=>state.exportController?.abort());$('Print').addEventListener('click',()=>{if(!busy()&&state.data)window.print()});
  document.addEventListener('mc:attendance-ready',start);document.addEventListener('mc:attendance-site',e=>{const site=String(e.detail?.site||'').toLowerCase();if(!/^[a-z0-9][a-z0-9._-]{1,95}$/.test(site)||busy())return;state.site=site;state.from=state.to=state.search='';state.identity='all';state.hour=null;$('Search').value='';tab('workdays');if(!state.started)start();else load(true);globalThis.mcSectionTabsReveal?.(root);root.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){state.generation++;state.controller?.abort();state.exportController?.abort();state.loading=false;controls()}
+ /* Pestaña oculta: sólo se pausa el seguimiento automático; no se corta ni se borra nada. El retiro por privacidad llega por PAGE_PRIVACY_EVENT (page-privacy.js). */
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh();});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{
+  if(pageWithdrawn()){state.generation++;state.controller?.abort();state.exportController?.abort();state.loading=false;controls()}
   else autoRefresh();
  });
  document.getElementById('logoutButton')?.addEventListener('click',stop);window.addEventListener('pagehide',stop);

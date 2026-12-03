@@ -3,6 +3,7 @@ import {SALARY_NATIVE_FIELDS} from './own-contract-salary-conditions-native-mode
 import {salaryNativeBootstrap,salaryNativeHistory,salaryNativeDraft,salaryNativeDetail,salaryNativeReceipt,prepareSalaryNative,decideSalaryNative} from './own-contract-salary-conditions-native-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
 import {periodName} from './period-carry-forward.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const endpoint='/api/internal-own-contract-salary-conditions-native',legacyEndpoint='/api/internal-own-contract-salary-conditions';
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -34,7 +35,7 @@ export function mountOwnContractSalaryNative(container){
  <div class="salary-native-actions"><label class="salary-native-check" data-salary-native-confirm-row hidden><input type="checkbox" data-salary-native-confirm><span data-salary-native-confirm-text>Revisé los contratos seleccionados, el período, los valores y las constancias.</span></label><button type="button" data-salary-native-send hidden>Registrar propuesta</button><button type="button" data-salary-native-recover hidden>Consultar el mismo intento</button><button type="button" data-salary-native-retry hidden>Reintentar el mismo envío</button><button type="button" data-salary-native-new hidden>Iniciar otra preparación</button></div><p data-salary-native-receipt role="status" hidden></p>`;
  container.append(host);const $=key=>host.querySelector('[data-salary-native-'+key+']');
  let active=false,stopped=false,busy=false,seq=0,controller=null,access=null,catalog=null,history=null,boot=null,draft=null,detail=null,prepared=null,attempt=null,receipt=null,notFound=false,page=1;
- const selected=new Set(),live=()=>active&&!stopped&&!document.hidden&&host.isConnected,can=required=>live()&&required.every(c=>access?.caps.has(c));
+ const selected=new Set(),live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected,can=required=>live()&&required.every(c=>access?.caps.has(c));
  const status=(text,kind='neutral')=>{$('status').textContent=text;$('status').dataset.state=kind;};
  const tidy=input=>{const text=input.value.normalize('NFC').replace(/[\u0000-\u001f\u007f]+/g,' ').trim();input.value=text;return text;};
  function controls(){
@@ -114,8 +115,8 @@ export function mountOwnContractSalaryNative(container){
  $('back').addEventListener('click',invalidate);$('confirm').addEventListener('change',controls);$('send').addEventListener('click',send);$('retry').addEventListener('click',send);$('recover').addEventListener('click',recover);
  $('new').addEventListener('click',()=>{if(!receipt)return;attempt=null;clearViews();status('Elegí el período para otra preparación.');controls();});$('login').addEventListener('click',()=>location.assign('/acceso?next='+encodeURIComponent(location.pathname+location.hash)));
  const task=e=>{const next=e.detail?.id==='condiciones';if(active&&!next){active=false;suspend('Se retiró la vista al cambiar de tarea. El intento conserva su contenido original.');}else if(next&&!active){active=true;perform(async valid=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);if(valid())status(attempt?'Hay un envío pendiente. Consultá el mismo intento.':'Acceso verificado. Elegí el período.');});}};
- const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Verificá el acceso para consultar.');else controls();},capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async()=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);});};
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Verificá el acceso para consultar.'));else controls();},capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async()=>{await session(attempt?capsFor(attempt.body.command):SALARY_CONDITIONS_READ);});};
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  const poll=setInterval(()=>{if(live()&&access&&!busy)perform(async()=>{await session(attempt?capsFor(attempt.body.command):prepared?capsFor(prepared.command):SALARY_CONDITIONS_READ);});},20000);
- window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');attempt=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();
+ window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');attempt=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();
 }

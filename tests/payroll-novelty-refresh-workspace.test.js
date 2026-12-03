@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {privacyGlobals} from './helpers/page-privacy.js';
 const source=fs.readFileSync(new URL('../assets/payroll-novelty-workbench.js',import.meta.url),'utf8');
 const ownSource=fs.readFileSync(new URL('../assets/own-payroll-novelties-panel.js',import.meta.url),'utf8');
 function functionSource(name,text=source){
@@ -14,7 +15,7 @@ const checkerCaps=['payroll.novelty.read','payroll.novelty.nominal.read','payrol
 const sealed=()=>Object.freeze({attempt:Object.freeze({key:'synthetic-original-key',body:Object.freeze({command:'submit',rows:Object.freeze([Object.freeze({rowOrdinal:1})])})})});
 function setup(){
  const calls=[],messages=[],reference={open:false},state={busy:'false'};
- const context={pendingWrite:null,monthlyDecisions:null,monthlyAnnul:null,monthlyCorrection:null,bootstrapState:{principal:{capabilities:[]},batches:[]},readBlocked:false,document:{hidden:false,body:{dataset:state}},
+ const context={...privacyGlobals(()=>context.document),pendingWrite:null,monthlyDecisions:null,monthlyAnnul:null,monthlyCorrection:null,bootstrapState:{principal:{capabilities:[]},batches:[]},readBlocked:false,document:{hidden:false,body:{dataset:state}},
   byId:id=>{assert.equal(id,'noveltyReferenceWorkspace');return reference;},loadBootstrap:()=>{calls.push('legacy-read');return'legacy';},
   ownBulkNovelties:{hasPending:()=>false,refresh:()=>{calls.push('own-read');return'own';}},showMessage:(...value)=>messages.push(value),
   fetch:()=>{throw Error('Unexpected network/write in focal VM');}};

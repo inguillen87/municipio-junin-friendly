@@ -1,5 +1,6 @@
 // Shared, lazy chart slots. A screen asks for a slot, then draws into it; ECharts (assets/mc-charts.js) and its CSS
 // are fetched only the first time a chart is actually drawn. Failures leave the existing tables and figures intact.
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 let chartsModule = null;
 const cssHref = new URL('./mc-charts.css', import.meta.url).href;
 function ensureCss() {
@@ -40,7 +41,7 @@ function retireDraw(host, draw) {
  if (openZoom?.source === draw) closeChartZoom();
 }
 function sourceIsCurrent(slot, draw) {
- if (!draw || document.hidden || draw.contextRevision !== contextRevision || sourceDraws.get(slot.host) !== draw
+ if (!draw || pageWithdrawn() || draw.contextRevision !== contextRevision || sourceDraws.get(slot.host) !== draw
   || !slot.figure.isConnected || !slot.host.isConnected || !slot.figure.contains(slot.host)
   || !draw.mounted || draw.mounted.chart.isDisposed() || !slot.host.querySelector('canvas,svg')
   || slot.host.closest('[hidden],[aria-hidden="true"],[inert]')) return false;
@@ -133,7 +134,7 @@ export function openChartZoom(slot) {
 }
 
 if (typeof document !== 'undefined') {
- document.addEventListener('visibilitychange', () => { if (document.hidden) closeChartZoom(); });
+ document.addEventListener(PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn()) closeChartZoom(); });
  document.addEventListener('municontrol:capabilities-ready', () => { contextRevision++; closeChartZoom(); });
  document.addEventListener('taskchange', closeChartZoom);
  window.addEventListener('pagehide', closeChartZoom);

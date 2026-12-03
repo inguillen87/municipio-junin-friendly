@@ -11,6 +11,7 @@ import {ownRunHash} from '../lib/internal-own-payroll-run.js';
 import {reportCensusFixture,reopenEvent,liquidationDetailFor,fiscalCensusFor,withIdentityToken} from './fixtures/own-payroll-report-census-synthetic.js';
 import {fiscalCoverageFixture} from './fixtures/own-f931-fiscal-coverage-synthetic.js';
 import {PayrollPanelElement as Element,payrollPanelEvents as events} from './fixtures/payroll-panel-dom.js';
+import {hidePageBeyondLimit,hidePageBriefly,returnAndReload,elapseHiddenLimit} from './helpers/page-privacy.js';
 const settle=()=>new Promise(r=>setImmediate(r)),flush=async()=>{for(let i=0;i<12;i++)await settle();};
 const ACTIVE=Object.freeze({version:'own-f931-history-admission.v1',activated:true,sourceCommit:'4dc2c19b7549e07e1cad52b16924d25f87ea5589',epoch:'201',target:{major:18,projectId:'wild-cake-87689498',branchId:'br-plain-dawn-ac8crb1h',endpointId:'ep-falling-rain-aca27ph1',database:'neondb',role:'neondb_owner'},protocol:'1'.repeat(32),mode:'install_fresh',custodyRunSha256:'d'.repeat(64),capacityPostflightSha256:'a'.repeat(64),ledgerProjectionSha256:'b'.repeat(64),facades:{census:'5'.repeat(64),groupFull:'2'.repeat(64),liquidationDetailFull:'8'.repeat(64)},durableProofSha256:'c'.repeat(64)});
 const auth=caps=>({ok:true,authenticated:true,sessionVersion:2,user:{id:'f931-synthetic',email:'f931@example.invalid'},access:{context:'tenant',tenant:{id:'aaaaaaaa-0000-4000-8000-000000000001',roleKey:'test'},tenantCapabilities:[...caps]},expiresAt:'2099-01-01T00:00:00Z'});
@@ -197,14 +198,25 @@ for(const kind of ['401','403','changed-account','revoked-capability']){
  });
 }
 
-for(const terminal of ['visibilitychange','pagehide']){
+test('hiding the tab during a session poll does not cut it; past the limit the review is withdrawn and «Volver a cargar» asks for access',async t=>{
+ const h=harness(t,{admission:ACTIVE});await h.start();h.state.fiscal=await fiscalCensusFor(h.state.receipts[0],h.state.captures);await h.q('form').emit('submit');await h.complete();
+ let release;h.state.authOverride=reply=>new Promise(resolve=>{release=()=>resolve(reply(200,auth(OWN_CLOSE_NOMINAL)));});h.tickPoll();await flush();const pending=h.requests.at(-1);h.state.authOverride=null;
+ try{
+  assert.equal(hidePageBeyondLimit(document,h.events.dispatch),false,'con el control en curso no se retira');assert.equal(pending.signal.aborted,false);assert.equal(h.q('view').hidden,false);
+  release();await flush();assert.equal(h.q('view').hidden,false,'el control termina y la revisión sigue');
+  elapseHiddenLimit(document);assert.equal(h.q('view').hidden,true);assert.equal(h.q('csv').disabled,true);
+  returnAndReload(document,h.events.dispatch);assert.equal(h.q('target').disabled,true);assert.equal(h.q('access').hidden,false);
+ }finally{release?.();await flush();}
+});
+
+for(const terminal of ['pagehide']){
  test('a late successful poll cannot restore or write a review retired by '+terminal,async t=>{
   const h=harness(t,{admission:ACTIVE});await h.start();h.state.fiscal=await fiscalCensusFor(h.state.receipts[0],h.state.captures);await h.q('form').emit('submit');await h.complete();
   let release;h.state.authOverride=reply=>new Promise(resolve=>{release=()=>resolve(reply(200,auth(OWN_CLOSE_NOMINAL)));});h.tickPoll();await flush();const pending=h.requests.at(-1);h.state.authOverride=null;
   try{
-   if(terminal==='visibilitychange'){document.hidden=true;h.events.dispatch('visibilitychange');}else h.windowEvents.dispatch('pagehide');assert.equal(pending.signal.aborted,true);assert.equal(h.q('view').hidden,true);assert.equal(h.q('csv').disabled,true);
+   if(terminal==='visibilitychange'){hidePageBeyondLimit(document,h.events.dispatch);}else h.windowEvents.dispatch('pagehide');assert.equal(pending.signal.aborted,true);assert.equal(h.q('view').hidden,true);assert.equal(h.q('csv').disabled,true);
    const login=h.q('login');let hidden=login.hidden,writes=0;Object.defineProperty(login,'hidden',{configurable:true,get:()=>hidden,set(value){writes++;hidden=value;}});release();await flush();assert.equal(writes,0,'retired callbacks cannot write even login state');assert.equal(h.q('view').hidden,true);assert.equal(h.q('fields').children.length,0);assert.equal(h.q('contract-rows').children.length,0);
-   if(terminal==='visibilitychange'){document.hidden=false;h.events.dispatch('visibilitychange');assert.equal(h.q('target').disabled,true);assert.equal(h.q('access').hidden,false);}
+   if(terminal==='visibilitychange'){returnAndReload(document,h.events.dispatch);assert.equal(h.q('target').disabled,true);assert.equal(h.q('access').hidden,false);}
   }finally{release?.();await flush();}
  });
 }

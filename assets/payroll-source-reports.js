@@ -5,6 +5,7 @@ import { mountEntityExport } from './payroll-entity-export-panel.js';
 import {payrollSourceReport,sourceReportDocument,formatSalaryAmount,sourceReportCatalog,sourceReportTypeLabel} from './payroll-source-report-model.js';
 import {saveReport} from './report-document.js';
 import {civilDate,civilMonthLabel} from './civil-date.js';
+import {pageWithdrawn} from './page-privacy.js';
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const dateLabel=value=>civilDate(value).split('-').reverse().join('/');
 export function mountSourceReports(host){
@@ -93,7 +94,7 @@ export function mountSourceReports(host){
   host.querySelectorAll('[data-format]').forEach(b=>b.disabled=true);status.textContent='Verificando acceso y versión antes de descargar…';
   try{
    const fresh=await request(original.datasetId);
-   if(seq!==version||document.hidden||host.closest('[hidden]')){status.textContent='Descarga cancelada: cambió la vista. Volvé a descargar el filtro actual.';return}
+   if(seq!==version||pageWithdrawn()||host.closest('[hidden]')){status.textContent='Descarga cancelada: cambió la vista. Volvé a descargar el filtro actual.';return}
    if(!fresh.found||fresh.reportHash!==original.reportHash||fresh.payloadHash!==original.payloadHash||fresh.datasetId!==original.datasetId||['date','type','sourceLabel','closureStatus','statementCount','lineCount'].some(k=>fresh[k]!==original[k]))throw Error('La fuente cambió. Volvé a consultar antes de descargar.');
    const filename=saveReport(sourceReportDocument(fresh,filter),b.dataset.format);status.textContent='Archivo generado: '+filename;
   }catch(err){clear();status.textContent=err.message}finally{busy=false;host.querySelectorAll('[data-format]').forEach(b=>b.disabled=false)}

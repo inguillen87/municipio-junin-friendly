@@ -1,5 +1,6 @@
 import {assertClockSourceDashboard,clockSourceStatus} from './clock-source-model.js';
 import {attendancePointLabel} from './attendance-point-label.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const root=document.getElementById('clockSourceArchive');if(root)mountClockSource(root);
 export function mountClockSource(panel){
  if(panel.dataset.mounted)return;panel.dataset.mounted='true';
@@ -26,7 +27,7 @@ export function mountClockSource(panel){
   footer.textContent='Archivo consultado: '+date(v.sourceCheckedAt)+'. Acceso e inventario revalidados: '+date(v.coreCheckedAt)+'. Son consultas separadas; no acreditan conexión permanente.';
  }
  async function read(){
-  if(!state.active||state.denied||state.busy||document.hidden)return;
+  if(!state.active||state.denied||state.busy||pageWithdrawn())return;
   const gen=++state.generation,c=new AbortController();state.controller?.abort();state.controller=c;state.busy=true;error.hidden=true;clear();status.textContent='Consultando archivo autorizado…';controls();
   try{
    const response=await fetch('/api/internal-clock-source',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.any([c.signal,AbortSignal.timeout(20000)])});
@@ -45,7 +46,7 @@ export function mountClockSource(panel){
  function start(){if(state.active||state.denied)return;state.active=true;panel.hidden=false;controls();}
  button.addEventListener('click',()=>void read());document.addEventListener('mc:attendance-ready',start);
  document.getElementById('logoutButton')?.addEventListener('click',stop);window.addEventListener('pagehide',stop);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){state.generation++;state.controller?.abort();state.busy=false;clear();status.textContent='Volvé a consultar para obtener el estado actual.';controls();}});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn()){state.generation++;state.controller?.abort();state.busy=false;clear();status.textContent=pageWithdrawnMessage('Volvé a consultar para obtener el estado actual.');controls();}});
  document.addEventListener('municontrol:capabilities-ready',e=>{if(e.detail?.tenantCapabilities&&!new Set(e.detail.tenantCapabilities).has('attendance.read')){state.denied=true;stop();}});
  new MutationObserver(()=>{if(['denied','checking'].includes(document.documentElement.dataset.mcCapabilityState)){state.denied=true;stop();}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-mc-capability-state']});
  controls();if(document.getElementById('appShell')?.hidden===false)start();

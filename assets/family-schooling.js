@@ -5,6 +5,7 @@ import { schoolingXlsx } from './family-schooling-export.js';
 import {certificateInputFile,mountCertificatePhoto} from './family-schooling-photo.js';
 import {mountSchoolingReview} from './family-schooling-review.js';
 import {mountSchoolingReading} from './family-schooling-reading.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const ENDPOINT = '/api/internal-family-certificates';
 const FAMILY_ENDPOINT = '/api/internal-family-members';
@@ -132,7 +133,7 @@ export function mountSchoolingReport(host) {
     host.querySelectorAll(selector).forEach(element => element.setAttribute('role', role));
   }
   let data = null, queriedAt = null, page = 1, busy = false, generation = 0, controller = null, destroyed = false, readAllowed = true, review = null;
-  const available = () => !destroyed && host.isConnected && !host.closest('[hidden]') && !document.hidden;
+  const available = () => !destroyed && host.isConnected && !host.closest('[hidden]') && !pageWithdrawn();
   const view = () => schoolingFilter(data, { search: $('[data-fs-search]').value, status: $('[data-fs-filter]').value });
   function controls() {
     host.setAttribute('aria-busy', String(busy));
@@ -244,7 +245,7 @@ export function mountSchoolingReport(host) {
     status.textContent = 'La consulta se canceló al salir del reporte. Consultá nuevamente para continuar.';
   }
   document.addEventListener('taskchange', cancelHiddenRequest);
-  document.addEventListener('visibilitychange', cancelHiddenRequest);
+  document.addEventListener(PAGE_PRIVACY_EVENT, cancelHiddenRequest);
   document.addEventListener('municontrol:capabilities-ready', accessChanged);
   return { consult, stop };
 }

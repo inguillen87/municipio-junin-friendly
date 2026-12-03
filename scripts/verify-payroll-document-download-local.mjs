@@ -64,7 +64,7 @@ try{
   if(action==='cancel')await box.getByRole('button',{name:'Cancelar preparación',exact:true}).click();
   if(action==='change-ranges')await page.locator('[name=toNumber]').fill('3');
   if(action==='revoke')await page.evaluate(()=>document.dispatchEvent(new CustomEvent('municontrol:capabilities-ready',{detail:{tenantCapabilities:[]}})));
-  if(action==='hide')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
+  if(action==='hide')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   if(action==='destroy')await page.evaluate(()=>batchUi.destroy());
   fixture.state.wait=null;releases.forEach(r=>r());await page.waitForTimeout(100);assert.equal(downloads.length,before);
   if(action==='cancel'){assert.match(await status.innerText(),/cancelada/);assert.equal(await box.getByRole('button',{name:'Preparar y descargar PDF conjunto'}).isEnabled(),true);}else assert.equal(await box.count(),0);

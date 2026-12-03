@@ -9,6 +9,7 @@ import * as tardiness from '../assets/attendance-tardiness-model.js';
 import {preparteXlsx} from '../assets/attendance-preparte-export.js';
 import {appendPreparteRows} from '../assets/payroll-novelty-sheet-model.js';
 import {correctionPreparte} from './fixtures/preparte-correction-synthetic.js';
+import {privacyGlobals,PAGE_PRIVACY_EVENT} from './helpers/page-privacy.js';
 
 async function panel(count=60){
   const sourceData=await correctionPreparte(count),requests=[],transfers=[],downloads=[],confirms=[],listeners=new Map();
@@ -52,7 +53,7 @@ async function panel(count=60){
     return new Response(JSON.stringify(result),{headers:{'Content-Type':'application/json'}});
   };
   const source=fs.readFileSync('assets/attendance-preparte-panel.js','utf8');
-  const context={...model,...tardiness,preparteXlsx,document,fetch,Map,Set,URLSearchParams,AbortSignal,Blob,setTimeout,
+  const context={...model,...tardiness,...privacyGlobals(()=>document),preparteXlsx,document,fetch,Map,Set,URLSearchParams,AbortSignal,Blob,setTimeout,
     URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL(){}},window:{confirm:message=>{confirms.push(message);return state.confirm;}}};
   vm.createContext(context);vm.runInContext(source.replace(/^import .*;\r?\n/gm,'').replace('export function mountAttendancePreparte','function mountAttendancePreparte'),context);
   const controller=context.mountAttendancePreparte(host,{canUse:()=>state.allowed,period:()=>state.period,payrollType:()=>state.payrollType,
@@ -69,7 +70,7 @@ async function panel(count=60){
     q('reference').value='Listado sintético de Personal, versión 1';q('reference').emit('input');q('reviewed').checked=true;q('reviewed').emit('change');
   }
   return{host,q,state,document,controller,requests,transfers,downloads,confirms,sourceData,selectAll,field,edit,
-    focused:()=>focused,visibility:()=>listeners.get('visibilitychange')?.(),
+    focused:()=>focused,visibility:()=>listeners.get(PAGE_PRIVACY_EVENT)?.(),
     hold:()=>{let release;state.hold=new Promise(resolve=>{release=resolve;});return()=>{state.hold=null;release();};}};
 }
 

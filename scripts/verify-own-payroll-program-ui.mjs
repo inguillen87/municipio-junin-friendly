@@ -228,8 +228,8 @@ try{
  check(result.programVersion===beforeCalculation.program.version&&result.requestProgramVersion===beforeCalculation.program.version,'saved own run is linked to the exact newly approved program');
  await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'reglas'});await settled();hold=true;await select('refresh').click();
  for(let i=0;i<100&&!held;i++)await new Promise(r=>setTimeout(r,50));assert.ok(held,'synthetic delayed read is held');
- await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});held();held=null;
- check(await select('content').isHidden(),'hidden page withdraws programs and proposals');await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));});
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});held();held=null;
+ check(await select('content').isHidden(),'hidden page withdraws programs and proposals');await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
  await page.waitForTimeout(100);check(await select('content').isHidden()&&!(await select('refresh').isDisabled()),'late read cannot repopulate and explicit refresh remains available');
  await select('refresh').click();await settled();expired=true;await select('refresh').click();await page.waitForFunction(()=>document.querySelector('.own-program').getAttribute('aria-busy')==='false');
  check(await select('content').isHidden()&&await select('login').isVisible(),'expired HTTP200 auth withdraws all private views');expired=false;

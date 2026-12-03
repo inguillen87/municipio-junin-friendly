@@ -1,5 +1,7 @@
 # M7 · consultar un legajo y continuar después de anular
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En Calcular y en Confirmar y anular, **Ver resumen** consulta el estado actual del contrato y muestra todos sus conceptos, remunerativos, no remunerativos, bruto, retenciones, neto y aportes patronales. Conserva exactamente los decimales del cálculo guardado. Búsqueda y página no recortan ese resumen. El resultado anulado/cancelado se identifica como histórico; sus valores no se borran ni se presentan como un nuevo neto vigente de cero.
 
 **Revisar confirmación y anulación** abre la misma corrida y, si estaba consultado un legajo, lo selecciona para la revisión. No registra una decisión. El operador elige la acción, el motivo y la confirmación expresa del alcance; se mantienen las autoridades y la separación de revisión existentes.
