@@ -20,7 +20,7 @@ if (!overlay) for (const asset of changedAssets) {
 fs.mkdirSync(out, { recursive: true });
 const checks = [], errors = [], calls = [], downloads = [];
 let mutate = null, responseError = null, hold = null;
-const browser = await chromium.launch({ headless: true, ...(process.env.MUTUAL_RETENTIONS_BROWSER_CHANNEL ? { channel: process.env.MUTUAL_RETENTIONS_BROWSER_CHANNEL } : {}) });
+const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], ...(process.env.MUTUAL_RETENTIONS_BROWSER_CHANNEL ? { channel: process.env.MUTUAL_RETENTIONS_BROWSER_CHANNEL } : {}) });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, locale: 'es-AR', acceptDownloads: true, serviceWorkers: 'block' });
   await context.route('**/*', async route => {
@@ -69,11 +69,12 @@ try {
       document.activeElement?.blur(); await document.fonts.ready; window.scrollTo({ top: window.scrollY + document.querySelector(target).getBoundingClientRect().top - 85, behavior: 'instant' });
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }, selector);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'PAGE_OVERFLOW');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'PAGE_OVERFLOW');
     await page.screenshot({ path: path.join(out, name + '.png') });
   }
   await page.goto(origin + '/reportes-rrhh.html#resumen-mensual');
-  await panel.locator('[data-ms-catalog]').waitFor(); assert.deepEqual(calls.filter(call => call.resource).map(call => call.resource + ':' + call.method), ['catalog:GET']); // 0b89ec09: only the catalog on entry
+  await panel.locator('[data-ms-catalog]').waitFor(); // El botón aparece antes de que salga la lectura del catálogo: se espera esa lectura (como mucho 5 s) antes de comparar.
+  for (let i = 0; i < 50 && !calls.some(call => call.resource); i++) await page.waitForTimeout(100); assert.deepEqual(calls.filter(call => call.resource).map(call => call.resource + ':' + call.method), ['catalog:GET']); // 0b89ec09: only the catalog on entry
   await available(); await open(); assert.equal(await panel.locator('[data-mr-code]:checked').count(), 0); assert.equal(await panel.locator('[data-mr-export="xlsx"]').isDisabled(), true);
   checks.push('explicit source consultation; no monthly read on mount and no mutual concepts autoselected');
   await preset(); assert.equal(await panel.locator('[data-mr-code]:checked').count(), 10);
