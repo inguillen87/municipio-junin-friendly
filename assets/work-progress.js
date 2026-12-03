@@ -151,7 +151,7 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
 
  function makeBusy(button){
   if(state.buttons.has(button)||!button.isConnected||button.closest('[data-work-free]'))return;
-  state.buttons.set(button,{since:state.lastClick?.at??now(),release:markButtonWorking(button)});ensureTicker();
+  state.buttons.set(button,{since:state.lastClick?.at??now(),release:markButtonWorking(button),requests:new Set(),last:now()});ensureTicker();
  }
  function release(button){const b=state.buttons.get(button);if(!b)return;b.release();state.buttons.delete(button);const e=state.strips.get(button);if(e)end(e,true);}
  function regionHasStrip(region){for(const e of state.strips.values())if(!e.controller.ended&&region&&region.contains(e.controller.element))return true;return false;}
@@ -159,7 +159,10 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
  function tick(){
   const t=now(),quiet=quietFor(),calm=quiet>=700&&!workFresh();
   for(const [button,b] of state.buttons){
-   if(!button.isConnected||(calm&&(!button.disabled||quiet>8000))){release(button);continue;}
+   // Cada botón espera sus propios pedidos (los que salieron al tocarlo y los que siguen en cadena), no los de otros:
+   // una consulta periódica de otra parte de la pantalla no lo deja trabado.
+   const own=b.requests.size?0:t-b.last,ownCalm=b.requests.size===0&&(!button.disabled||own>=700&&!workFresh());
+   if(!button.isConnected||(ownCalm&&(!button.disabled||own>8000))){release(button);continue;}
    if(t-b.since>=showAfter&&!button.closest('[data-work-own-progress]')){
     const region=regionOf(button);
     if(!regionHasStrip(region)){
@@ -188,15 +191,27 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
  // Un segundo clic sobre un botón que ya está trabajando no hace nada (captura: antes que el de la pantalla).
  win.addEventListener('click',event=>{
   const button=event.target?.closest?.(BUTTON_SELECTOR);if(!button)return;
-  if(button.dataset.mcWorking!==undefined){event.preventDefault();event.stopImmediatePropagation();return;}
+  if(button.dataset.mcWorking!==undefined){
+   // Sólo se frena mientras su propio pedido sigue en curso. Terminado (aunque la barra todavía se esté retirando), un
+   // nuevo clic es voluntario: por ejemplo «Reintentar» después de una respuesta perdida.
+   const b=state.buttons.get(button);if(b&&b.requests.size===0){release(button);}
+   else{event.preventDefault();event.stopImmediatePropagation();return;}
+  }
   if(!button.closest('[data-work-free]'))state.lastClick={button,at:now()};
  },true);
  doc.addEventListener(API_ACTIVITY_EVENT,event=>{
   const pending=Math.max(0,Number(event.detail?.pending)||0),grew=pending>state.pending;
   state.pending=pending;if(!pending)state.zeroSince=now();
+  const start=event.detail?.start,finish=event.detail?.end;
+  if(finish!==undefined)for(const b of state.buttons.values())if(b.requests.delete(finish))b.last=now();
+  if(start!==undefined){
+   const click=state.lastClick;if(click&&now()-click.at<800&&click.button.isConnected)makeBusy(click.button);
+   // Pedidos en cadena: los primeros 3 s después del clic, o mientras la pantalla tenga el botón deshabilitado (está
+   // trabajando). Un botón que abre una ficha y la deja cargando sus partes no queda trabado.
+   for(const [button,b] of state.buttons){const chained=b.requests.size||now()-b.last<1000;if((chained&&(now()-b.since<3000||button.disabled))||(click?.button===button&&now()-click.at<800)){b.requests.add(start);b.last=now();}}
+  }
   if(grew){
    state.lastApiStart=now();
-   const click=state.lastClick;if(click&&now()-click.at<800&&click.button.isConnected)makeBusy(click.button);
    queueMicrotask(()=>scanStatuses());
   }
   if(state.strips.size||state.buttons.size)ensureTicker();

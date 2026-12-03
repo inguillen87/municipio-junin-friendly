@@ -1,5 +1,6 @@
 // «Pendientes de aprobación»: one screen with everything waiting for a second person, each linked to its own review.
 // Read-only: it never approves, rejects or changes anything. Reads run two at a time to avoid lock contention.
+import {mountRunConfirmCards} from './run-confirm-cards.js';
 import { ownRunWorkspaceAccess } from './own-payroll-run-workspace-model.js';
 import { visibleApprovalSources, approvalTotals, APPROVAL_ELSEWHERE, lastClosedMonth, periodLabel, patientRead } from './approvals-inbox-model.js';
 
@@ -16,20 +17,20 @@ export function mountApprovalsInbox(host) {
     + '<p class="mc-approvals-sub" data-approvals-sub>Todo lo que espera la revisión de una segunda persona, en un solo lugar.</p></div>'
     + '<div class="mc-approvals-actions"><span class="mc-approvals-total" data-approvals-total hidden></span><button type="button" class="button" data-approvals-refresh>Actualizar</button></div></header>'
     + '<p class="mc-approvals-status" role="status" aria-live="polite" data-approvals-status></p>'
-    + '<div class="mc-approvals-grid" data-approvals-grid></div>'
+    + '<section data-approvals-runs hidden></section><div class="mc-approvals-grid" data-approvals-grid></div>'
     + '<details class="mc-approvals-others" data-approvals-others hidden><summary data-approvals-others-title></summary><div class="mc-approvals-grid" data-approvals-others-grid></div></details>'
     + '<details class="mc-approvals-empty" data-approvals-empty hidden><summary data-approvals-empty-title></summary><ul data-approvals-empty-list></ul></details>'
     + '<details class="mc-approvals-elsewhere"><summary>Otras aprobaciones que se revisan en su pantalla</summary><ul data-approvals-elsewhere></ul></details>';
   const $ = s => host.querySelector('[data-approvals-' + s + ']');
   $('elsewhere').replaceChildren(...APPROVAL_ELSEWHERE.map(x => { const li = el('li'); const a = el('a', null, x.title); a.href = x.href; li.append(a, document.createTextNode(' · ' + x.where)); return li; }));
-  let run = 0, controller = null, loadedAt = 0;
+  let run = 0, controller = null, loadedAt = 0, runCards = null;
 
   function card(source) {
     const c = el('article', 'mc-approval-card is-loading'); c.dataset.source = source.key;
     const top = el('div', 'mc-approval-top'); top.append(el('span', 'mc-approval-area', source.area), el('span', 'mc-approval-count', '…'));
     const h = el('h3', null, source.title + (source.period ? ' · ' + periodLabel(source.periodValue) : ''));
     const body = el('ul', 'mc-approval-items'); const foot = el('p', 'mc-approval-foot');
-    const link = el('a', 'mc-approval-link', 'Revisar'); link.href = source.href;
+    const link = el('a', 'mc-approval-link', 'Abrir'); link.href = source.href;
     c.append(top, h, body, foot, link); return c;
   }
   function fill(c, source, r) {
@@ -40,7 +41,10 @@ export function mountApprovalsInbox(host) {
     count.textContent = String(r.count); count.setAttribute('aria-label', r.count + (r.count === 1 ? ' pendiente' : ' pendientes'));
     body.replaceChildren(...r.items.map(i => { const li = el('li'); const what = el(i.href ? 'a' : 'span', 'what', i.what || 'Propuesta'); if (i.href) what.href = i.href; li.append(what); const meta = [i.who, i.when].filter(Boolean).join(' · '); if (meta) li.append(el('span', 'meta', meta)); return li; }));
     foot.textContent = r.count === 0 ? 'Nada esperando.' : r.note ? r.note : Number.isInteger(r.reviewable) ? (r.reviewable === r.count ? 'Podés revisarlos vos.' : r.reviewable === 0 ? 'Los revisa otra persona: no podés aprobar lo propio ni sin el permiso.' : r.reviewable + ' podés revisarlos vos; el resto, otra persona.') : 'Al abrirlos, el sistema te muestra cuáles podés aprobar.';
-    link.textContent = r.count > 0 ? 'Revisar (' + r.count + ')' : 'Abrir';
+    // «Ir a aprobar» lleva a la pantalla exacta donde se decide; si todo lo decide otra persona, sólo «Ver».
+    const mineCount = Number.isInteger(r.reviewable) ? r.reviewable : r.count;
+    link.textContent = r.count > 0 ? (mineCount > 0 ? 'Ir a aprobar (' + mineCount + ')' : 'Ver (' + r.count + ')') : 'Abrir';
+    link.classList.toggle('button', r.count > 0 && mineCount > 0); link.classList.toggle('primary', r.count > 0 && mineCount > 0);
   }
   async function getJson(url, signal) {
     const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal });
@@ -69,6 +73,8 @@ export function mountApprovalsInbox(host) {
     };
     await Promise.all([worker(), worker()]);
     if (mine !== run) return;
+    // Convenios calculados que esperan confirmación: después de los circuitos, para no competir con sus lecturas.
+    runCards = mountRunConfirmCards($('runs'), { caps }); runCards.load();
     // Waiting items first; modules with nothing pending fold into one line.
     const zero = sources.filter(s => results.find(r => r.key === s.key)?.count === 0);
     const order = r => r?.error ? 1 : r?.count > 0 ? 0 : 2;

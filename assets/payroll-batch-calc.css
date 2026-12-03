@@ -74,3 +74,15 @@
 .mc-batch-guide{min-height:44px;padding:8px 16px;border:1.5px solid #14766d;border-radius:999px;background:#eef7f5;color:#0f5a53;font:inherit;font-weight:600;cursor:pointer}
 .mc-batch-guide:hover{background:#dff0ec}.mc-batch-guide:focus-visible{outline:3px solid #14766d;outline-offset:2px}.mc-batch-guide:disabled{opacity:.55;cursor:default}
 @media (prefers-reduced-motion:no-preference){.mc-batch-guide{transition:background-color .15s ease,transform .15s ease}.mc-batch-guide:active{transform:scale(.97)}}
+/* Confirmar: resumen antes del botón, quién calculó y el detalle por persona. */
+.mc-batch-summary{margin:10px 0 4px}
+.mc-batch-when{margin:4px 0 8px;color:#33424f;font-variant-numeric:tabular-nums}
+.mc-batch-warn{margin:6px 0;padding:8px 10px;border-radius:8px;background:#fff6e0;color:#5b4210}
+.mc-batch-self{margin:8px 0;padding:10px 12px;border-left:4px solid #167468;border-radius:8px;background:#eef7f5;color:#153a4b;font-weight:600}
+.mc-batch-self[hidden],.mc-batch-summary[hidden]{display:none}
+.mc-batch-people summary{cursor:pointer;font-weight:600;color:#167468}
+.mc-batch-table{max-width:100%;overflow-x:auto;margin-top:6px}
+.mc-batch-table table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.mc-batch-table th,.mc-batch-table td{padding:5px 8px;border-bottom:1px solid #e3e9ec;text-align:right;white-space:nowrap}
+.mc-batch-table th:nth-child(-n+2),.mc-batch-table td:nth-child(-n+2){text-align:left}
+.mc-batch-table td:nth-child(2){white-space:normal;min-width:140px}

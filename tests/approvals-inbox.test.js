@@ -9,7 +9,7 @@ test('every source is a read-only GET to an existing API and links to its own re
   for (const s of APPROVAL_SOURCES) {
     const url = s.url({ period: '2026-10' });
     // El aviso de relojes lee la flota completa, que no lleva parámetros.
-    assert.match(url, s.key === 'clock-silence' ? /^\/api\/internal-clock-fleet$/ : /^\/api\/internal-[a-z-]+\?resource=(bootstrap|list|queue|pending)/, s.key);
+    assert.match(url, s.key === 'clock-silence' ? /^\/api\/internal-clock-fleet$/ : /^\/api\/internal-[a-z-]+\?resource=(bootstrap|list|queue|pending|history)/, s.key);
     assert.ok(fs.existsSync(new URL('../api/' + url.split('?')[0].slice(5) + '.js', import.meta.url)), 'api exists for ' + s.key);
     assert.match(s.href, /^\/(nomina|novedades|personal|acciones|relojes)/, s.key);
     assert.ok(s.caps.length > 0, s.key);

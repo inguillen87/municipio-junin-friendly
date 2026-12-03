@@ -65,5 +65,9 @@ export function menuShortcuts(query, limit = 6) {
   const q = normalizeMenuText(query); if (!q) return [];
   // Primero los atajos cuyo título contiene lo que se escribió tal cual («osep», «seguro mutual»); después, el orden de la lista.
   const found = MENU_SHORTCUTS.filter(s => matchesMenuQuery(s.label + ' ' + s.keywords, q)), titled = s => normalizeMenuText(s.label).includes(q);
-  return [...found.filter(titled), ...found.filter(s => !titled(s))].slice(0, limit);
+  const ranked = [...found.filter(titled), ...found.filter(s => !titled(s))];
+  // Un número solo es un legajo: «Abrir ficha del legajo N» (después de los atajos que lo nombran, como «931»).
+  const legajo = /^\s*(?:legajo\s+)?0*([1-9]\d{0,8})\s*$/i.exec(String(query ?? ''));
+  if (legajo) { const open = Object.freeze({label: 'Abrir ficha del legajo ' + legajo[1], href: '/personal?legajo=' + legajo[1], keywords: ''}); if (ranked.length) ranked.splice(Math.min(ranked.length, 1), 0, open); else ranked.unshift(open); }
+  return ranked.slice(0, limit);
 }

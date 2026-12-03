@@ -14,6 +14,27 @@ Pedido extra (coordinador): Novedades — «Tenés N cosas para aprobar», tarje
 - [x] tests/work-progress.test.js (8), tests/novelty-approver.test.js (2)
 - [x] scripts/verify-work-progress-browser.mjs (11), scripts/verify-novelty-roles-browser.mjs (5), verify-payroll-batch-calc-browser (23)
 
+## Segunda tanda (pedidos de Marcelo vía coordinador)
+- [x] Confirmar (Liquidar un convenio): resumen Personas/Bruto/Descuentos/Neto + fecha del cálculo + quién (vos/otra persona) + tabla plegable por persona; botón «Confirmar N personas · neto $X» (batch-confirm-model.js)
+- [x] Aviso a quien calculó: lo confirma otra persona, le aparece en su bandeja
+- [x] Mes en castellano con selector propio (month-select.js) en Liquidar un convenio y Aprobar todo; el mes se guarda al cambiarlo
+- [x] Enlace directo ?periodo&tipo&convenio&tarea=confirmar#calculo: abre Confirmar filtrado y busca solo
+- [x] Bandeja y Inicio: tarjetas «Confirmar CONVENIO · mes · neto $X» con «Ir a confirmar» (run-confirm-model/cards/home)
+- [x] Bandeja: «Ir a aprobar (N)» y circuitos nuevos Datos familiares y Encuadre del período
+- [ ] Diferencia contra GRH en Confirmar: no hay comparativo guardado (se calcula en el momento con lecturas pesadas); queda propuesto
+- [ ] Nombre de quien calculó: la API no lo expone (sólo «vos / otra persona» por allowedCommands); requiere cambio de servidor
+
+## Tercera tanda
+- [x] date-es.js + date-field.js/.css: campo común es-AR (dd/mm/aaaa, «noviembre de 2026», escribir con o sin barras, calendario, validación), sobre el input original (valor ISO intacto); se carga en todas las páginas (build)
+- [x] Buscador lateral: número → «Abrir ficha del legajo N» (/personal?legajo=N)
+- [x] tests/date-es.test.js (5), scripts/verify-date-field-browser.mjs (6); verify-native-employment-lifecycle ajustado (mide el campo visible): 13
+
+## Cuarta tanda (prioridad máxima)
+- [x] «Para aprobar (N)» fijo arriba en la barra lateral (approvals-drawer.js/.css) + aviso en Inicio; panel con todo lo pendiente (circuitos de Aprobar todo + convenios calculados), «Ver y aprobar» aprueba ahí mismo, «Aprobar todo lo que revisé», «Esperando a otra persona (N)»
+- [x] Menú de Liquidaciones en la secuencia del mes (1 Novedades del mes → 2 Familia y datos → 3 Calcular → 4 Confirmar → 5 Cerrar y recibos → 6 Banco y archivos) + «Configuración avanzada» plegada
+- [x] «Qué hacés acá» + siguiente paso como botón en cada paso
+- [x] verify-approvals-drawer-browser (5); verify-pending-bell-mount ajustado a 10 lecturas (dos circuitos nuevos): 13
+
 ## Pendiente
 - [ ] corrida de pruebas relacionadas (/tmp/wpr) y verificadores de navegador de pantallas tocadas tras build
 - [ ] barrido de privacidad y commit

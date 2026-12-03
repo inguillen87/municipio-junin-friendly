@@ -1,0 +1,65 @@
+/* «Para aprobar (N)»: fijo arriba en la barra lateral (tinta institucional, número en lima como la línea de marca) y el
+   panel lateral con todo lo pendiente. */
+.mc-approve-dock{position:sticky;top:0;z-index:5;display:grid;gap:4px;margin:6px 0 12px;padding:8px 0;background:inherit}
+.mc-approve-dock[hidden]{display:none}
+.mc-approve-open{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;border:1px solid rgba(196,233,99,.55);border-radius:12px;background:rgba(196,233,99,.12);color:#fff;font:inherit;font-weight:700;font-size:15px;text-align:left;cursor:pointer}
+.mc-approve-open:hover{background:rgba(196,233,99,.2)}
+.mc-approve-open:focus-visible,.mc-approve-waiting:focus-visible{outline:3px solid #c4e963;outline-offset:2px}
+.mc-approve-count{min-width:44px;padding:4px 10px;border-radius:10px;background:#c4e963;color:#153a4b;font-size:26px;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+.mc-approve-open[data-zero=true]{border-color:rgba(255,255,255,.22);background:transparent}
+.mc-approve-open[data-zero=true] .mc-approve-count{background:rgba(255,255,255,.14);color:#fff}
+.mc-approve-waiting{justify-self:start;min-height:32px;padding:2px 4px;border:0;background:none;color:#cfe0e5;font:inherit;font-size:13px;text-decoration:underline;text-decoration-color:rgba(105,211,197,.7);text-underline-offset:3px;cursor:pointer}
+.mc-approve-waiting[hidden]{display:none}
+.mc-approve-drawer{position:fixed;inset:0 0 0 auto;width:min(560px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0 0 24px;border:0;border-left:4px solid #167468;background:#fff;color:#153a4b;box-shadow:-12px 0 32px rgba(8,40,58,.2);overflow:auto}
+.mc-approve-drawer::backdrop{background:rgba(8,40,58,.42)}
+.mc-approve-drawer header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#153a4b;color:#fff}
+.mc-approve-drawer header h2{margin:0;font-size:20px;color:#fff}
+.mc-approve-close{min-width:44px;min-height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.mc-approve-status{margin:12px 20px 0;color:#33424f}
+.mc-approve-drawer section{padding:4px 20px 0}
+.mc-approve-drawer h3{margin:16px 0 8px;font-size:16px}
+.mc-approve-hint{margin:-4px 0 8px;color:#5b6b77;font-size:13.5px}
+.mc-approve-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mc-approve-row{padding:10px 12px;border:1px solid #dbe5e8;border-radius:10px;background:#fff;min-width:0}
+[data-mine] .mc-approve-row{border-left:4px solid #167468}
+[data-others] .mc-approve-row{border-left:4px solid #b7c3cc;background:#f7f9fa}
+.mc-approve-row.is-ok{opacity:.6}
+.mc-approve-row.is-error{border-color:#d38a5a}
+.mc-approve-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.mc-approve-kind{padding:1px 8px;border-radius:999px;background:#d9efea;color:#0f5e55;font-size:12px;font-weight:700}
+[data-others] .mc-approve-kind{background:#eceff2;color:#33424f}
+.mc-approve-what{min-width:0;overflow-wrap:anywhere;font-weight:600;font-variant-numeric:tabular-nums}
+.mc-approve-who{margin:6px 0 0;color:#5b6b77;font-size:13.5px}
+.mc-approve-detail{margin-top:8px}
+.mc-approve-detail>summary{display:inline-flex;align-items:center;min-height:40px;list-style:none;cursor:pointer}
+.mc-approve-detail>summary::-webkit-details-marker{display:none}
+.mc-approve-detail dl{display:grid;gap:4px;margin:10px 0}
+.mc-approve-detail dl div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px}
+.mc-approve-detail dt{color:#5b6b77}.mc-approve-detail dd{margin:0;overflow-wrap:anywhere}
+.mc-approve-check{display:flex;align-items:center;gap:8px;min-height:44px}
+.mc-approve-note{margin:6px 0 0;color:#33424f;font-size:13.5px}
+.mc-approve-empty{padding:10px 12px;border:1px dashed #cfd9dd;border-radius:10px;color:#5b6b77}
+.mc-approve-foot{position:sticky;bottom:0;padding:12px 0 4px;background:linear-gradient(rgba(255,255,255,0),#fff 30%)}
+.mc-approve-foot .button{width:100%}
+@media (prefers-reduced-motion:no-preference){.mc-approve-drawer[open]{animation:mc-approve-in .18s ease-out}}
+@keyframes mc-approve-in{from{transform:translateX(24px);opacity:.6}}
+#inicioParaAprobar,.mc-approve-callout{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;
+.mc-approve-callout[hidden]{display:none}
+.mc-approve-callout-text{flex:1 1 320px;min-width:0}
+.mc-approve-callout h2{margin:0 0 4px;font-size:20px;line-height:1.25;color:#fff}
+.mc-approve-callout p{margin:0 0 10px;color:#d3e4e8;max-width:62ch}
+.mc-approve-callout-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.mc-approve-callout-list li{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;background:rgba(255,255,255,.08);overflow-wrap:anywhere}
+.mc-approve-callout-list a{color:#fff;text-decoration:underline;text-decoration-color:#69d3c5;text-underline-offset:3px}
+.mc-approve-callout-list a:focus-visible{outline:2px solid #c4e963;outline-offset:2px}
+.mc-approve-callout-list b{min-width:24px;padding:1px 7px;border-radius:999px;background:#c4e963;color:#153a4b;text-align:center;font-variant-numeric:tabular-nums}
+.mc-approve-callout-list small{color:#b9cfd5}
+.mc-approve-callout .button{background:#c4e963;border-color:#c4e963;color:#153a4b;font-weight:700;white-space:normal}
+.mc-approve-callout .button:hover{background:#d4f07f}
+.mc-approve-callout .button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:520px){.mc-approve-callout{padding:16px}.mc-approve-callout .button{width:100%}}
+/* «Qué hacés acá» al comienzo de cada paso del mes, con el siguiente paso como botón. */
+.mc-task-intro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 14px;padding:10px 14px;border-left:4px solid #167468;border-radius:10px;background:#eef7f5;color:#153a4b}
+.mc-task-intro p{margin:0;flex:1 1 280px;min-width:0;font-weight:600;max-width:70ch}
+.mc-task-intro .button{white-space:normal}
+.mc-task-intro-end{color:#5b6b77;font-size:13.5px}
