@@ -87,7 +87,7 @@ try {
   }
   check(await reasonOf('module').inputValue() === '', 'si la pantalla propone su propio texto, no se le adelanta uno genérico');
   check(await box('salary').locator('.mc-reason-preview').innerText() === 'Aprobación de la versión 20 — Maestro salarial, período 2026-11. Revisado: coincide con la documentación del período.', 'el propuesto dice acción, versión, pantalla y período, y se muestra lo que se registra');
-  check(await box('salary').locator('label', {hasText: 'Motivo de la decisión'}).evaluate(l => l.getBoundingClientRect().height <= 1) && await box('salary').locator('details.mc-reason-note').evaluate(d => !d.open), 'el campo de texto libre no ocupa lugar y la nota llega plegada');
+  check(await box('salary').locator('label', {hasText: 'Motivo de la decisión'}).evaluate(l => l.getBoundingClientRect().height <= 1) && await box('salary').locator('.mc-reason-note').evaluate(d => d.querySelector('[data-mc-reason-note]').hidden && d.querySelector('button').getAttribute('aria-expanded') === 'false'), 'el campo de texto libre no ocupa lugar y la nota llega plegada');
   check(await box('annul').locator('#annulHelp').isHidden(), 'la ayuda «Entre 10 y … caracteres» se retira');
   const full = 'Revisé la versión completa, sus cambios, las vigencias, los respaldos y el fundamento.';
   check(await box('salary').locator('label', {has: page.locator('[data-ok]')}).innerText() === 'Revisé la versión completa.' && await box('salary').getByRole('checkbox', {name: full, exact: true}).count() === 1, 'el tilde «Revisé…» muestra un texto corto y conserva el completo como nombre de la casilla');

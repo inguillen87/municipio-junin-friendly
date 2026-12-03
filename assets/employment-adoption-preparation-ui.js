@@ -228,7 +228,7 @@ export function mountAdoptionPreparation(host,{isLive,onAuthorityLost}={}){
  $('preview').addEventListener('click',previewFacts);
  $('policy').addEventListener('change',async()=>{
   if(busy||pending||!live()||!prepareAllowed||!registryEligible()){$('policy').value=operationalMode?'operative':registryMode?'original':'complete';return;}
-  if(jurisdictions.size||$('jurisdiction').value||prepared||[...facts.values()].some(d=>d.reference||d.reason||Object.values(d.values).some(Boolean))){$('policy').value=operationalMode?'operative':registryMode?'original':'complete';say('Se conservan las declaraciones que ingresaste. Para cambiar el tratamiento, retiralas expresamente o iniciá otra revisión.');return;}
+  if(jurisdictions.size||$('jurisdiction').value||prepared||/* El motivo solo no es una declaración: ahora lo propone reason-defaults.js aunque la persona no haya cargado nada. */[...facts.values()].some(d=>d.reference||Object.values(d.values).some(Boolean))){$('policy').value=operationalMode?'operative':registryMode?'original':'complete';say('Se conservan las declaraciones que ingresaste. Para cambiar el tratamiento, retiralas expresamente o iniciá otra revisión.');return;}
   operationalMode=$('policy').value==='operative';registryMode=$('policy').value==='original';operativeReview=null;bootstrap=null;$('confirm').checked=false;$('original-ack').checked=false;await load();
  });
  $('original-ack').addEventListener('change',controls);

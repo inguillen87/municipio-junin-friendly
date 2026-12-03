@@ -189,7 +189,7 @@ function refresh(field, st, {force = false} = {}) {
   if (force || field.value === st.written || !field.value.trim()) write(field, st, value);
   paintWidget(field, st);
 }
-const STYLE = '.mc-reason-sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}.mc-reason{display:grid;gap:4px;margin:4px 0 8px;min-width:0;max-width:100%}.mc-reason>label{display:grid;gap:2px;min-width:0}.mc-reason select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}.mc-reason-preview{margin:0;font-size:.88em;opacity:.8;overflow-wrap:anywhere}.mc-reason-preview::before{content:"Se registra: ";font-weight:600}.mc-reason-note>summary{cursor:pointer;font-size:.9em;opacity:.8}.mc-reason-note textarea{width:100%;box-sizing:border-box}';
+const STYLE = '.mc-reason-sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}.mc-reason{display:grid;gap:4px;margin:4px 0 8px;min-width:0;max-width:100%}.mc-reason>label{display:grid;gap:2px;min-width:0}.mc-reason select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}.mc-reason-preview{margin:0;font-size:.88em;opacity:.8;overflow-wrap:anywhere}.mc-reason-preview::before{content:"Se registra: ";font-weight:600}.mc-reason-note>button{justify-self:start;padding:0;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-size:.9em;opacity:.8}.mc-reason-note textarea{width:100%;box-sizing:border-box}';
 // El campo original sale de la vista pero no del documento: sigue accesible por su nombre (lectores de pantalla y
 // pruebas automáticas lo encuentran) y fuera del orden de tabulación; lo que se ve es el selector y la nota.
 function tuck(el) { if (!el || el.classList.contains('mc-reason-sr')) return; el.classList.add('mc-reason-sr'); }
@@ -203,9 +203,12 @@ function manage(field) {
   const pick = document.createElement('label'); pick.textContent = 'Motivo';
   st.select = document.createElement('select'); st.select.dataset.mcReasonPick = '1'; pick.append(st.select);
   st.preview = document.createElement('p'); st.preview.className = 'mc-reason-preview'; st.preview.setAttribute('aria-live', 'polite'); st.preview.dataset.mcReasonPreview = '1';
-  const details = document.createElement('details'); details.className = 'mc-reason-note';
-  const summary = document.createElement('summary'); summary.textContent = 'Agregar una nota (opcional)';
+  // La nota se abre con un botón y no con <details>/<summary>: el selector queda dentro de fichas que ya son <details> y
+  // un segundo <summary> adentro confundiría el resumen de la ficha (lectores de pantalla y pruebas).
+  const details = document.createElement('div'); details.className = 'mc-reason-note';
+  const summary = document.createElement('button'); summary.type = 'button'; summary.textContent = 'Agregar una nota (opcional)'; summary.setAttribute('aria-expanded', 'false');
   st.noteBox = document.createElement('textarea'); st.noteBox.rows = 2; st.noteBox.maxLength = 300; st.noteBox.dataset.mcReasonNote = '1'; st.noteBox.setAttribute('aria-label', 'Nota opcional');
+  st.noteBox.hidden = true; summary.addEventListener('click', () => { const open = st.noteBox.hidden; st.noteBox.hidden = !open; summary.setAttribute('aria-expanded', String(open)); if (open) st.noteBox.focus(); });
   details.append(summary, st.noteBox); w.append(pick, st.preview, details); st.widget = w;
   const anchor = label && label.contains(field) ? label : field;
   anchor.after(w);
