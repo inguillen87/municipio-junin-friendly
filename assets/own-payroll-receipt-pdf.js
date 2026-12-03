@@ -12,15 +12,24 @@ import {OWN_RECEIPT_DECLARED_ACCOUNT_LABEL,ownReceiptDeclaredAccountText,ownRece
 //   paymentPlace     lugar de pago; si se informa, se imprime junto a la fecha de pago declarada.
 //   signatureLines   hasta dos rótulos («Firma del empleador», «Firma del agente»): renglones para firmar al final.
 //   workedDaysConceptCode  código del concepto básico: si el recibo conservó su cantidad EN DÍAS, se imprime «Días trabajados».
+//   signature        firma vigente aprobada {jpeg,width,height,components,signerName,signerRole,seal}: la imprime con el sello
+//                    de control. La arma ownReceiptOfficialPresentation (own-receipt-signature-model.js); nunca un control suelto.
+export const OWN_RECEIPT_SIGNATURE_IMAGE='Firma';
 export const OWN_RECEIPT_STAMP_DEFAULT='SIN FIRMA DIGITAL · COPIA PARA REVISIÓN',OWN_RECEIPT_SUBTITLE_DEFAULT='Recibo propio · copia para revisión';
 export function ownReceiptPresentation(value={}){
  const fail=()=>{throw Error('Las opciones de presentación del recibo son inválidas.');};
- if(value===null||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['stampText','subtitle','paymentPlace','signatureLines','workedDaysConceptCode'].includes(k)))fail();
+ if(value===null||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['stampText','subtitle','paymentPlace','signatureLines','workedDaysConceptCode','signature'].includes(k)))fail();
  const line=(v,fallback,max)=>{if(v===undefined)return fallback;if(typeof v!=='string'||v.length>max||v!==v.trim()||/[\u0000-\u001f\u007f-\u009f<>]/.test(v))fail();return v;};
  const signatureLines=value.signatureLines??[];
  if(!Array.isArray(signatureLines)||signatureLines.length>2||signatureLines.some(v=>typeof v!=='string'||!v.trim()||v.length>60||/[\u0000-\u001f<>]/.test(v)))fail();
  const days=value.workedDaysConceptCode??null;if(days!==null&&!(typeof days==='string'&&/^\d{1,9}$/.test(days)))fail();
- return Object.freeze({stampText:line(value.stampText,OWN_RECEIPT_STAMP_DEFAULT,80),subtitle:line(value.subtitle,OWN_RECEIPT_SUBTITLE_DEFAULT,80),paymentPlace:line(value.paymentPlace,'',120),signatureLines:Object.freeze([...signatureLines]),workedDaysConceptCode:days});
+ // Firma vigente aprobada (own-receipt-signature-model.js): imagen JPEG, aclaración, cargo y renglones del sello de control.
+ let signature=null;
+ if(value.signature!==undefined&&value.signature!==null){const g=value.signature;
+  if(typeof g!=='object'||Array.isArray(g)||Object.keys(g).sort().join()!=='components,height,jpeg,seal,signerName,signerRole,width'||!(g.jpeg instanceof Uint8Array)||![1,3].includes(g.components)||![g.width,g.height].every(n=>Number.isInteger(n)&&n>=16&&n<=4000)||!Array.isArray(g.seal)||g.seal.length<1||g.seal.length>3)fail();
+  signature=Object.freeze({jpeg:g.jpeg,width:g.width,height:g.height,components:g.components,signerName:line(g.signerName,'',120),signerRole:line(g.signerRole,'',120),seal:Object.freeze(g.seal.map(v=>line(v,'',160)))});
+  if(!signature.signerName||!signature.signerRole||signature.seal.some(v=>!v))fail();}
+ return Object.freeze({stampText:line(value.stampText,OWN_RECEIPT_STAMP_DEFAULT,80),subtitle:line(value.subtitle,OWN_RECEIPT_SUBTITLE_DEFAULT,80),paymentPlace:line(value.paymentPlace,'',120),signatureLines:Object.freeze([...signatureLines]),workedDaysConceptCode:days,...(signature?{signature}:{})});
 }
 const UNSUPPORTED='El PDF no admite un carácter de la identidad o etiqueta original. No se reemplazó ni omitió el recibo.';
 // Width in points of a text as the receipt draws it; a character the PDF cannot draw is rejected, never replaced.
@@ -133,6 +142,13 @@ function drawOwnReceiptPages(record,params,source,{state='prepared',batchId='Pre
  for(const [part,bold,color]of notes){doc.put(L,doc.y,part,7.5,bold,color);doc.y-=10;}
  // Renglones para firmar, sólo si la presentación los pide. La firma la pone quien corresponda; el recibo no la acredita.
  if(presentation.signatureLines.length){doc.ensure(46);doc.y-=34;presentation.signatureLines.forEach((label,i)=>{const x0=i===0?L:R-200;doc.line(x0,doc.y+10,x0+200,doc.y+10,INK,0.6);doc.put(x0+100-doc.width(label,7.5)/2,doc.y,label,7.5);});doc.y-=10;}
+ // Recibo oficial: firma ológrafa escaneada (aprobada por otra persona) a la derecha y el sello de control a la izquierda.
+ if(presentation.signature){const g=presentation.signature,scale=Math.min(170/g.width,56/g.height),w=+(g.width*scale).toFixed(2),h=+(g.height*scale).toFixed(2);
+  doc.ensure(h+44);doc.y-=6;const top=doc.y,x=R-100-w/2,yb=top-h;
+  doc.raw(`q ${w} 0 0 ${h} ${x} ${+yb.toFixed(2)} cm /${OWN_RECEIPT_SIGNATURE_IMAGE} Do Q`);
+  doc.line(R-200,yb-3,R,yb-3,INK,0.6);doc.put(R-100-doc.width(g.signerName,8,true)/2,yb-13,g.signerName,8,true);doc.put(R-100-doc.width(g.signerRole,7.5)/2,yb-23,g.signerRole,7.5);
+  const sealWidth=R-200-L-24,sealLines=g.seal.flatMap(v=>doc.fit(v,sealWidth-12,6.5));doc.box(L,top-12-sealLines.length*8.5,sealWidth,sealLines.length*8.5+10,{stroke:STRONG,weight:0.8});
+  sealLines.forEach((part,i)=>doc.put(L+6,top-9-i*8.5,part,6.5,i===0,i===0?INK:MUTED));doc.y=Math.min(yb-27,top-14-sealLines.length*8.5);}
  // Immutable V1–V5 receipts retain byte-identical footer and geometry. V6 has a fixed layout without clock-derived fields.
  for(const i of doc.pages.keys()){doc.select(i);doc.line(L,64,R,64);if(presentation.stampText)doc.put(L,52,presentation.stampText,8,true);doc.put(L,41,`Legajo ${record.employeeNumber} · ${source.period} · ${type}`,7.5,false,MUTED);if(facts)doc.right(R,46,'Página '+(i+1)+' de '+doc.pages.length,8);else doc.right(R,46,`${i+1} / ${doc.pages.length}`,8);}
  return doc.pages;
@@ -147,7 +163,7 @@ export async function createOwnReceiptPdf(value,{signal,preview=false,self=false
  else{ownReceiptBatch(value);if(['own-receipt-snapshot.v4','own-receipt-snapshot.v5','own-receipt-snapshot.v6'].includes(value.snapshot.version))await ownReceiptVerifyHash(value.snapshot,value.snapshotSha256);if(!value.permissions.canDownload)throw Error('La emisión no admite una descarga vigente.');records=value.snapshot.records;params=value.snapshot.params;sources=value.snapshot.sources;state=value.state;batchId=value.id;}
  if(!records.length)throw Error('No hay recibos en este alcance; no se inventó una liquidación en cero.');
  for(const [i,record]of records.entries()){signal?.throwIfAborted();pages.push(...ownReceiptPages(record,params,sources.find(s=>s.id===record.sourceGroupId),{state,batchId,presentation}));if(pages.length>8000)throw Error('El conjunto supera la capacidad de PDF. No se exportó una parte.');if(i%10===0)await new Promise(resolve=>setTimeout(resolve,0));}
- signal?.throwIfAborted();const bytes=encodePayrollPages(pages);await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted){bytes.fill(0);signal.throwIfAborted();}return {bytes,recordCount:records.length,pageCount:pages.length};
+ signal?.throwIfAborted();const g=presentation.signature,bytes=g?encodePayrollPages(pages,{images:[{name:OWN_RECEIPT_SIGNATURE_IMAGE,jpeg:g.jpeg,width:g.width,height:g.height,components:g.components}]}):encodePayrollPages(pages);await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted){bytes.fill(0);signal.throwIfAborted();}return {bytes,recordCount:records.length,pageCount:pages.length};
 }
 export function saveOwnReceiptPdf(result,name){
  let url=null;

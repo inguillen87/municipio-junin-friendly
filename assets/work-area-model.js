@@ -50,6 +50,7 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Cajas y conciliación de documentos', '/nomina#conciliacion', 'caja cajas conciliar conciliacion documentos control retenciones'],
   ['ART Provincia', '/nomina#art', 'art aseguradora riesgos trabajo provincia dias trabajados'],
   ['Asientos de nómina', '/nomina#asientos', 'asiento asientos contable contabilidad imputacion libro diario'],
+  ['Pase a GAF (imputación contable)', '/nomina#imputacion', 'gaf insuarte insutaco insulega imsutaco imsulega partida partidas hacienda contaduria sistema contable pase contable imputacion'],
   ['Cuentas bancarias del personal', '/nomina#cuentas', 'cuenta cuentas cbu caja de ahorro bancaria bancarias'],
   ['Personas y legajos', '/personal', 'legajo legajos persona personas alta baja empleado empleados agente agentes padron ficha ingreso egreso'],
   ['Relojes y marcaciones', '/relojes', 'reloj relojes fichada fichadas marcacion marcaciones asistencia presentismo horario'],

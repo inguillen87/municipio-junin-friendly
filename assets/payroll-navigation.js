@@ -15,7 +15,7 @@ import {mountOwnPayrollAnnulment} from './own-payroll-annulment-panel.js';
 import {mountOwnPayrollClose} from './own-payroll-close-panel.js';
 import {mountOwnPayrollReports} from './own-payroll-report-panel.js';
 import {mountOwnPayrollPlanillas} from './own-payroll-receipt-planilla-panel.js';
-import {mountOwnPayrollReceipts} from './own-payroll-receipt-panel.js';
+import {mountOwnPayrollReceipts} from './own-payroll-receipt-panel.js';import {mountOwnReceiptSignature} from './own-receipt-signature-panel.js';
 import {mountOwnPayrollComparison} from './own-payroll-comparison-panel.js';
 import {mountOwnGrhComparisonPanel} from './own-grh-comparison-panel.js';
 import {mountOwnPayrollAccounting} from './own-payroll-accounting-panel.js';
@@ -78,7 +78,7 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
   set('[data-close-period]',period);set('[data-close-type]',liquidationType);
   const consult=close.querySelector('[data-close-consult]');if(consult&&!consult.disabled)consult.click();
   let tries=0;const pick=()=>{const command=close.querySelector('[data-close-command]');if(command&&!close.querySelector('[data-close-fields]')?.disabled){command.value='reopen';command.dispatchEvent(new Event('change',{bubbles:true}));command.focus();return;}if(++tries<40)setTimeout(pick,250);};pick();});
- const receipts=document.createElement('div');mountOwnPayrollReceipts(receipts);
+ const receipts=document.createElement('div');mountOwnPayrollReceipts(receipts);mountOwnReceiptSignature(receipts);
  const program=document.createElement('div');mountOwnPayrollProgram(program);
  const accounting=document.createElement('div');mountOwnPayrollAccounting(accounting);
  const bankAccounts=document.createElement('div');mountOwnBankAccounts(bankAccounts);

@@ -66,6 +66,8 @@ export function ownPdfDocument({unsupported,bottom=76,top=806,header=null,profes
  const doc={y:0,pages,bottom,width,fit,shrink,
   page(){ops=[];pages.push(ops);doc.y=top;header?.(doc);},
   select(index){ops=pages[index];},
+  // Operador PDF ya armado (por ejemplo, dibujar una imagen registrada con encodePayrollPages({images})).
+  raw(op){ops.push(op);},
   ensure(height){if(doc.y-height<bottom){doc.page();return true;}return false;},
   put(x,y,value,size=9,bold=false,color=OWN_PDF_INK){ops.push(`BT /${bold?'F2':'F1'} ${size} Tf ${color} rg 1 0 0 1 ${n(x)} ${n(y)} Tm ${hex(value)} Tj ET`);},
   right(xr,y,value,size=9,bold=false,color=OWN_PDF_INK){doc.put(xr-width(value,size,bold),y,value,size,bold,color);},
