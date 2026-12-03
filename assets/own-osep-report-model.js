@@ -1,4 +1,7 @@
-// Preparation adapter only: verified native closures -> the reviewed OSEP 206 writer.
+// Adaptador anterior de revisión: fuente ART verificada -> escritor OSEP 206. Ninguna pantalla lo usa y no descarga
+// nada (por eso conserva `PREPARATION_ONLY` y `canExport:false`: describen a ESTE adaptador, no al archivo).
+// La descarga que usa la oficina sale de own-agency-files-model.js (Liquidaciones → «OSEP y Seguro Mutual»), que lee
+// los cierres propios de a uno y el padrón. En los dos casos MuniControl no presenta nada ante OSEP: lo manda la oficina.
 // No API, database write, payroll evaluation, permission change or official submission.
 import { salaryExact, salaryHash, salaryUuid, salarySerialized } from './native-salary-catalog-model.js';
 import { OWN_ART_MAX_BYTES, ownArtParams, verifiedOwnArtSource, ownClosedTotalCode } from './own-art-report-model.js';

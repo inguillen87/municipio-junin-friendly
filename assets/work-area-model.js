@@ -57,8 +57,11 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Ausentismo', '/ausentismo', 'ausentismo ausencias inasistencias faltas'],
   ['Usuarios, roles y permisos', '/administracion', 'usuario usuarios rol roles permiso permisos invitar cuenta cuentas acceso administrador'],
   ['Manual y ayuda', '/ayuda', 'manual ayuda tutorial instructivo guia como se hace'],
+  ['OSEP y Seguro Mutual: archivos del mes (MuniControl)', '/nomina#osep-seguro', 'osep obra social seguro mutual caja de seguro arraigo garantia garantía mayores mayor dedicacion full full time 206 121 txt archivo mensual cierre propio'],
 ].map(([label, href, keywords]) => Object.freeze({label, href, keywords})));
 export function menuShortcuts(query, limit = 6) {
   const q = normalizeMenuText(query); if (!q) return [];
-  return MENU_SHORTCUTS.filter(s => matchesMenuQuery(s.label + ' ' + s.keywords, q)).slice(0, limit);
+  // Primero los atajos cuyo título contiene lo que se escribió tal cual («osep», «seguro mutual»); después, el orden de la lista.
+  const found = MENU_SHORTCUTS.filter(s => matchesMenuQuery(s.label + ' ' + s.keywords, q)), titled = s => normalizeMenuText(s.label).includes(q);
+  return [...found.filter(titled), ...found.filter(s => !titled(s))].slice(0, limit);
 }
