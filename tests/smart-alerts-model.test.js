@@ -110,3 +110,13 @@ test('lectura de la campanita: hechos de la misma respuesta y padrón como mucho
   clock += 300000; r = await reading.read(); assert.equal(roster, 1); assert.equal(r.alerts.length, 2);
   clock += 900000; await reading.read(); assert.equal(roster, 2);
 });
+
+test('la campanita no lee el padrón completo al cargar la pantalla: recién cuando la persona la usa', async () => {
+  const {pendingBellReading} = await import('../assets/pending-bell-mount.js');
+  let roster = 0, wanted = false;
+  const getJson = async url => { if (url.includes('nativeroster')) { roster++; return {ok: true, data: {rows: [{status: 'active', agreement: '1', category: null, sector: 'A', jurisdictionCode: '42', startDate: '2020-01-01'}]}}; } return {ok: true, data: {}}; };
+  const reading = pendingBellReading(getJson, [], [], {roster: () => wanted, now: () => NOW, thresholds: () => ({pendingDays: 3})});
+  let r = await reading.read(); assert.equal(roster, 0); assert.deepEqual(r.alerts, []);
+  r = await reading.read(); assert.equal(roster, 0);
+  wanted = true; r = await reading.read(); assert.equal(roster, 1); assert.deepEqual(r.alerts.map(a => a.key), ['roster-missing']);
+});

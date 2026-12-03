@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { publishedBuildVerification } from './lib/published-build-verification.mjs';
 const root = path.resolve('public'), out = path.resolve('verification/source-review'); fs.mkdirSync(out, { recursive: true });
 const published = process.argv.includes('--published'), assets = new Map(), checkedFiles = [];
-for (const file of ['nomina-control.html', 'assets/grh-source-preview.js']) assets.set(file, fs.readFileSync(path.join(root, file)));
+for (const file of ['nomina-control.html', 'assets/grh-source-preview.js', 'assets/page-privacy.js']) assets.set(file, fs.readFileSync(path.join(root, file)));
 if (published) {
   const release = JSON.parse(fs.readFileSync(path.join(root, 'release-info.json'), 'utf8'));
   assert.equal(release.sourceState, 'committed'); assert.match(release.commitSha, /^[a-f0-9]{40}$/);
@@ -45,7 +45,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(code !== 200 ? JSON.stringify({ ok: false, error: 'PRIVATE_TEST_VALUE postgres://sensitive-connection' }) : state === 'html' ? '<h1>PRIVATE_TEST_VALUE</h1>' : state === 'oversized' ? ' '.repeat(65537) : JSON.stringify(result));
   }
   if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
-  if (url.pathname === '/assets/grh-source-preview.js') { res.setHeader('content-type', 'application/javascript'); return res.end(assets.get('assets/grh-source-preview.js')); }
+  if (url.pathname === '/assets/grh-source-preview.js' || url.pathname === '/assets/page-privacy.js') { res.setHeader('content-type', 'application/javascript'); return res.end(assets.get(url.pathname.slice(1))); }
   if (url.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (url.pathname !== '/') { res.writeHead(404); return res.end(); }
   res.setHeader('content-type', 'text/html');

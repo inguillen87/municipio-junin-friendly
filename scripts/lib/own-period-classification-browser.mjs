@@ -83,6 +83,8 @@ export async function verifyOwnPeriodClassificationBrowser({handlers,env,actors,
   }
   await page.setViewportSize({width:1440,height:1100});await fill();
   const late=hold('bootstrap');await s('refresh').click();await late.started;await hidden(true);late.release();await idle();
+  // Pestaña oculta (decisión 03/12): ocultar no corta la consulta en curso; el retiro llega vencido el plazo, ya sin operaciones.
+  await hidden(true);
   assert.ok(await s('content').isHidden());assert.equal(await s('subject').innerText(),'No hay un legajo seleccionado.');assert.equal(await s('provenance').innerText(),'');
   await hidden(false);await s('access').click();await idle();await s('refresh').click();await idle();
   for(const [key,value]of Object.entries(declaration))assert.equal(await s(key).inputValue(),value??'');
