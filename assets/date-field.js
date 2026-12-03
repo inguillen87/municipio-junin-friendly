@@ -30,7 +30,8 @@ export function enhanceDateInput(input){
  if(labelledBy){text.setAttribute('aria-labelledby',labelledBy);input.removeAttribute('aria-labelledby');}
  // Etiquetas con for=… pasan al campo visible; una etiqueta que envuelve al campo nombra al primer control: el visible.
  for(const l of [...(input.labels??[])])if(l.htmlFor&&l.htmlFor===input.id)l.htmlFor=text.id;
- text.setAttribute('aria-describedby',msg.id);
+ // La ayuda que describía al original (por ejemplo, qué fecha elegir) pasa también al campo visible.
+ text.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),msg.id].filter(Boolean).join(' '));
  input.after(wrap);wrap.append(text,input,pick,msg);
  input.classList.add('mc-date-native');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
  const show=()=>{const v=valueDesc.get.call(input);if(doc.activeElement!==text||!text.value.trim())text.value=format(v);mirror();};
