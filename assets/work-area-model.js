@@ -33,6 +33,7 @@ export function matchesMenuQuery(text,query){const value=normalizeMenuText(text)
 export const MENU_SHORTCUTS = Object.freeze([
   ['F.931 del mes (MuniControl)', '/nomina#f931', 'f931 931 afip arca sicoss declaracion jurada aportes contribuciones seguridad social'],
   ['Archivo del banco (MuniControl)', '/nomina#banco', 'banco bna nacion credicoop acreditacion transferencia txt cbu pagar pago sueldos deposito salida bancaria'],
+  ['Archivos para entidades: mutuales, sindicatos y seguros', '/nomina#archivos-entidades', 'entidad entidades mutual mutuales sindicato sindicatos gremio gremios seguro seguros descuento descuentos cuota txt 76 posiciones ipv club osep exportar exportacion cierre propio'],
   ['Recibos de sueldo (MuniControl)', '/nomina#recibos', 'recibo recibos boleta comprobante sueldo haberes emitir'],
   ['Reporte del mes (MuniControl)', '/nomina#reportes', 'reporte reportes informe planilla excel pdf totales liquidacion mes'],
   ['Cerrar el mes', '/nomina#cierre', 'cerrar cierre mes periodo firme reabrir'],
