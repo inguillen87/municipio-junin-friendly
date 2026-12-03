@@ -348,6 +348,10 @@
       "destination": "/calidad-operativa.html"
     },
     {
+      "source": "/tablero",
+      "destination": "/tablero-intendente.html"
+    },
+    {
       "source": "/asistente",
       "destination": "/asistente.html"
     },
@@ -1051,6 +1055,24 @@
       ]
     },
     {
+      "source": "/tablero",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/tablero-intendente.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        }
+      ]
+    },
+    {
       "source": "/asistente",
       "headers": [
         {
@@ -1635,6 +1657,21 @@
     {
       "source": "/calidad-operativa.html",
       "destination": "/calidad-operativa",
+      "permanent": false
+    },
+    {
+      "source": "/tablero-intendente.html",
+      "destination": "/tablero",
+      "permanent": false
+    },
+    {
+      "source": "/tablero-intendente",
+      "destination": "/tablero",
+      "permanent": false
+    },
+    {
+      "source": "/intendente",
+      "destination": "/tablero",
       "permanent": false
     },
     {

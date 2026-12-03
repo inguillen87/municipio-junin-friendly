@@ -9,6 +9,7 @@ import {patientRead} from './approvals-inbox-model.js';
 import {salaryConditionsPending} from './own-contract-salary-conditions-pending.js';
 import {SALARY_CONDITIONS_READ} from './own-contract-salary-conditions-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
+import {circuitFacts, bellAlerts, rosterAlerts, loadThresholds, ALERTS_HREF, ALERT_ROSTER} from './smart-alerts-model.js';
 
 export const PENDING_BELL_READERS = Object.freeze([
   Object.freeze({key: 'condiciones', title: 'Condiciones salariales', href: '/nomina#condiciones', url: '/api/internal-own-contract-salary-conditions?resource=pending', capabilities: SALARY_CONDITIONS_READ, parse: salaryConditionsPending}),
@@ -30,7 +31,9 @@ export async function pendingBellSources(getJson, readers) {
 }
 
 /** Los circuitos de la bandeja, de a dos lecturas por vez como ella. De cada uno sale sólo la cuenta; el que falla queda sin respuesta. */
-export async function pendingBellCircuits(getJson, sources, period = lastClosedMonth()) {
+// `facts` (opcional, un Map): de la MISMA respuesta se guardan los hechos mínimos para las alertas calculadas
+// (fechas de lo que espera, relojes, vencimientos). No es otra lectura.
+export async function pendingBellCircuits(getJson, sources, period = lastClosedMonth(), facts = null) {
   const out = new Array(sources.length); let next = 0;
   const worker = async () => {
     while (next < sources.length) {
@@ -38,6 +41,7 @@ export async function pendingBellCircuits(getJson, sources, period = lastClosedM
       try {
         const body = await patientRead(() => getJson(s.url({period}))); if (body?.ok !== true) throw new Error('PENDING_READ_FAILED');
         const r = s.pick(body); if (!Number.isSafeInteger(r?.count)) throw new Error('PENDING_READ_FAILED');
+        try { facts?.set(s.key, circuitFacts(s.key, body)); } catch { /* sin hechos: el circuito igual cuenta */ }
         out[i] = {...circuit, count: r.count, reviewable: Number.isSafeInteger(r.reviewable) ? r.reviewable : null};
       } catch { out[i] = {...circuit, error: true}; }
     }
@@ -89,9 +93,14 @@ export function pageSettled({win = globalThis.window, doc = globalThis.document,
 /** Lectura completa de la campanita. Las consultas livianas van siempre; los circuitos de la bandeja son lecturas grandes
  *  y se repiten como mucho cada tres minutos, o enseguida cuando una pantalla avisa que registró algo. La asistencia diaria
  *  se relee como mucho cada cinco minutos. */
-export function pendingBellReading(getJson, readers, sources, {now = () => Date.now(), everyMs = 180000, daily = false, until = null} = {}) {
+// Padrón para las alertas de datos faltantes (ALERT_ROSTER): como mucho cada 15 minutos y sólo si la cuenta lo lee. Se guardan cuentas, no filas.
+export const PENDING_BELL_ROSTER = ALERT_ROSTER;
+export function pendingBellReading(getJson, readers, sources, {now = () => Date.now(), everyMs = 180000, daily = false, until = null, roster = false, thresholds = loadThresholds} = {}) {
+  let facts = new Map(), rosterFound = null, rosterAt = 0, rosterRunning = null;
+  const refreshRoster = () => rosterRunning ??= patientRead(() => getJson(PENDING_BELL_ROSTER.url)).then(body => { rosterFound = Array.isArray(body?.data?.rows) ? rosterAlerts(body.data.rows) : null; }, () => { rosterFound = null; })
+    .then(() => { rosterAt = now(); }).finally(() => { rosterRunning = null; });
   let circuits = null, readAt = 0, running = null, dailySources = null, dailyAt = 0, dailyRunning = null, dailyRefused = false;
-  const refresh = () => running ??= pendingBellCircuits(getJson, sources).then(value => { circuits = value; readAt = now(); }).finally(() => { running = null; });
+  const refresh = () => { const next = new Map(); return running ??= pendingBellCircuits(getJson, sources, undefined, next).then(value => { circuits = value; facts = next; readAt = now(); }).finally(() => { running = null; }); };
   // Un 403 es definitivo para esta cuenta (sin capacidad, sin vínculo laboral o sin autoridad): no es «sin respuesta» y no se reintenta.
   const refreshDaily = () => dailyRunning ??= patientRead(() => getJson(PENDING_BELL_DAILY.url))
     .then(body => body?.ok === true ? pendingBellDailySources(body.data) : [null], e => e?.status === 403 ? (dailyRefused = true, []) : [null])
@@ -105,8 +114,12 @@ export function pendingBellReading(getJson, readers, sources, {now = () => Date.
       const pending = [];
       if (sources.length && (circuits === null || now() - readAt >= everyMs)) pending.push(refresh());
       if (daily && !dailyRefused && (dailySources === null || now() - dailyAt >= PENDING_BELL_DAILY.everyMs)) pending.push(refreshDaily());
+      if (roster && (rosterAt === 0 || now() - rosterAt >= PENDING_BELL_ROSTER.everyMs)) pending.push(refreshRoster());
       await Promise.all(pending);
-      return {sources: await light, circuits: circuits ?? [], dailySources: daily && !dailyRefused ? dailySources ?? [null] : [], dailyRefused};
+      // Alertas calculadas con lo ya leído: antigüedad de pendientes, relojes, vencimientos y padrón.
+      let alerts = [];
+      try { alerts = [...bellAlerts((circuits ?? []).map(c => ({...c, facts: facts.get(c.key)})), {thresholds: thresholds(), now: now()}), ...(rosterFound ?? [])]; } catch { alerts = []; }
+      return {sources: await light, circuits: circuits ?? [], dailySources: daily && !dailyRefused ? dailySources ?? [null] : [], dailyRefused, alerts};
     },
   };
 }
@@ -129,11 +142,11 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
   const actions = doc.querySelector('.topbar .top-actions, .topbar .topbar-actions');
   if (!actions || actions.querySelector('[data-pending-bell-host]')) return null;
   let access; try { access = ownRunWorkspaceAccess(await read('/api/internal-auth')); } catch { return null; }
-  const readers = pendingBellReadersFor(access.caps), sources = visibleApprovalSources(access.caps), daily = PENDING_BELL_DAILY.capabilities.every(c => access.caps.has(c));
+  const readers = pendingBellReadersFor(access.caps), sources = visibleApprovalSources(access.caps), daily = PENDING_BELL_DAILY.capabilities.every(c => access.caps.has(c)), roster = PENDING_BELL_ROSTER.capabilities.every(c => access.caps.has(c));
   if (readers.length === 0 && sources.length === 0 && !daily) return null;
   // Usar la campanita (o el teclado sobre ella) adelanta la primera lectura.
   let release; const early = new Promise(resolve => { release = resolve; });
-  const reading = pendingBellReading(read, readers, sources, {daily, until: settled ? settled({early}) : null});
+  const reading = pendingBellReading(read, readers, sources, {daily, roster, until: settled ? settled({early}) : null});
   // Una cuenta que sólo lee asistencia por área ve la campanita recién cuando la lectura diaria está instalada y responde;
   // antes no hay nada que avisarle y una campanita vacía diría que ningún circuito respondió.
   if (readers.length === 0 && sources.length === 0) {
@@ -150,7 +163,7 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
   for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, () => release(), {once: true});
   // Va antes que el aviso que escucha la campanita: cuando una pantalla registra algo, los circuitos se leen de nuevo.
   doc.addEventListener('mc:pending-refresh', () => reading.invalidate());
-  return mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: reading.read, inboxHref: sources.length ? '/nomina#resumen' : ''});
+  return mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: reading.read, inboxHref: sources.length ? '/nomina#resumen' : '', alertsHref: ALERTS_HREF});
 }
 
 if (typeof document !== 'undefined') {

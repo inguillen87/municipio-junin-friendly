@@ -27,6 +27,7 @@
     ['asistente.html', '/asistente', ['/ia', '/ia-hf']],
     ['centro-ayuda.html', '/ayuda', ['/centro-ayuda']],
     ['modulos.html', '/modulos', []],
+    ['tablero-intendente.html', '/tablero', ['/intendente']],
     ['reportes-rrhh.html', '/reportes', ['/reportes-rrhh', '/inteligencia', '/analytics', '/informe-rrhh']],
     ['calidad-datos.html', '/calidad-datos', []],
     ['control-horario-readiness.html', '/control-horario-readiness', []],
