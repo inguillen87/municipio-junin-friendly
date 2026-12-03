@@ -358,7 +358,7 @@ export function ownSeguroMutualFile(source, options) {
     if (person && !cuil) reasons.push('falta el CUIL en el padrón. ' + WHERE_PERSON);
     const name = person ? nameFor(person, reasons, cut) : null;
     const birth = isoCompact(person?.birthDate), entry = isoCompact(person?.startDate);
-    if (person && birth === null && !options.allowBlankBirthDate) reasons.push('falta la fecha de nacimiento en el padrón. ' + WHERE_PERSON);
+    if (person && birth === null && !options.allowBlankBirthDate) reasons.push('falta la fecha de nacimiento en el padrón. ' + WHERE_PERSON + ' Si preferís mandarla en blanco, como salía de GRH, marcá «mandarla en blanco» y volvé a armar el archivo.');
     if (person && entry === null) reasons.push('falta la fecha de ingreso en el padrón. ' + WHERE_PERSON);
     if (reasons.length) { review.push(reviewRow(p, reasons)); continue; }
     let row = byCuil.get(cuil);
