@@ -43,6 +43,7 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Aprobar todo lo del mes', '/novedades-nomina.html#aprobar', 'aprobar aprobacion pendientes autorizar revisar aprobar todo'],
   ['Aguinaldo', '/novedades-nomina.html#aguinaldo', 'aguinaldo sac medio aguinaldo junio diciembre'],
   ['Convenios docentes y correcciones', '/novedades-nomina.html#docentes', 'docentes docente jardines maternales horas catedra orquestas convenio 5 12 13 14 seguro mutual 606'],
+  ['Convivencia con GRH (redondeo)', '/novedades-nomina.html#convivencia-grh', 'convivencia grh redondeo centavos precision simple igual a grh paralelo'],
   ['Cargar novedades', '/novedades-nomina.html', 'novedad novedades horas extra descuento inasistencia falta presentismo ausencia sindicato planilla'],
   ['Antigüedad salarial', '/nomina#antiguedad', 'antiguedad anos ingreso'],
   ['Reglas de cálculo', '/nomina#reglas', 'reglas formulas calculo programa conceptos'],

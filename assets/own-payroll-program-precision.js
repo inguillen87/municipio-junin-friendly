@@ -10,6 +10,8 @@ import { participationRules } from './own-period-participation-program.js';
 // existing request retain their original policies; this only examines new rule content.
 export const OWN_PROGRAM_ROUNDING_POLICIES = Object.freeze([{ mode: 'exact' }, { mode: 'half_up', precision: 2 }]);
 export const roundingPolicyAllowed = r => !!r && (r.mode === 'exact' || r.mode === 'half_up' && r.precision === 2);
+// Resultado de una regla: además, el modo de convivencia con GRH (centavos y precisión simple; migración 310).
+export const ruleRoundingPolicyAllowed = r => roundingPolicyAllowed(r) || !!r && r.mode === 'grh_single_precision' && r.precision === 2;
 export function requireExactProgramChanges(before, after) {
   const previous = new Map((before ? participationRules(before) : []).map(r => [ownProgramRuleKey(r, after.namespaceVersion), r]));
   const sameExceptEnd = (a, b) => {
@@ -25,7 +27,7 @@ export function requireExactProgramChanges(before, after) {
   for (const r of participationRules(after)) {
     const old = previous.get(ownProgramRuleKey(r, after.namespaceVersion));
     if (old && sameExceptEnd(r, old)) continue;
-    require(roundingPolicyAllowed(r.rounding) && exactNode(r.expression),
+    require(ruleRoundingPolicyAllowed(r.rounding) && exactNode(r.expression),
       'PROGRAM_PRECISION_REQUIRED',
       `Convenio ${r.agreementCode}, concepto ${r.code}: la regla nueva debe ser exacta en todas las etapas o declarar el redondeo municipal a centavos (half_up, 2 decimales), también en cada redondeo explícito. La carga se conserva.`);
   }
