@@ -54,6 +54,20 @@ const windows1252 = value => [...value].every(ch => cp1252Byte(ch) !== undefined
 export function entityDiscountFile(data) {
   if (!data?.found || !data.concept) fail('Elegí la liquidación y el concepto.');
   data = entityExportResponse(data);
+  return entityDiscountLines(data);
+}
+
+/**
+ * The one formatter of the 76-position layout, shared by every origin (liquidación incorporada de GRH, cierre propio
+ * de MuniControl). `period` is the year, `month` 1–12, `concept` the code that goes in the file and each row carries
+ * legajo, amount (text with two decimals), sector (repartición), jurisdiction, contractMatches, dni and name.
+ * The legajo is not part of a line: it only names the row in the review list, so an own non-numeric legajo is accepted.
+ */
+export function entityDiscountLines(data) {
+  if (!data || !Number.isInteger(data.period) || data.period < 1 || data.period > 9999 || !Number.isInteger(data.month) || data.month < 1 || data.month > 12
+    || !concept(data.concept) || !Array.isArray(data.rows)) fail('Respuesta de exportación incompleta.');
+  for (const r of data.rows) if (!r || !text(r.legajo, 64) || !r.legajo || !money(r.amount) || !nullable(r.sector, 20) || !count(r.contractMatches)
+    || !nullable(r.dni, 30) || !nullable(r.name, 255) || !nullable(r.jurisdiction, 4)) fail('Fila de exportación inválida.');
   const period = String(data.period).padStart(4, '0') + String(data.month).padStart(2, '0');
   const lines = [], review = [];
   let total = 0n;
