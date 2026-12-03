@@ -16,6 +16,7 @@ del municipio**. Cuando se tome, se aplica con la opción `presentation` de `cre
 | `paymentPlace` | `''` (no se imprime) | Lugar de pago; se imprime «Lugar de pago: …» junto a las leyendas de la fecha declarada. |
 | `signatureLines` | `[]` (sin renglones) | Hasta dos rótulos, por ejemplo `['Firma del empleador','Firma del agente']`: un renglón para firmar cada uno, al final del recibo. |
 | `workedDaysConceptCode` | `null` (no se imprime) | Código del concepto básico (en Junín, `'1'`). Si el recibo v6 conservó su cantidad **en días**, se imprime «Días trabajados». No se completa con 30 ni se deduce de fechas. |
+| `signature` | sin firma | Firma vigente **aprobada por otra persona** (migración 309): imagen JPEG, aclaración, cargo y renglones del sello de control. La arma `ownReceiptOfficialPresentation` (`assets/own-receipt-signature-model.js`) sólo para emisiones aprobadas; con ella el recibo sale como «Recibo oficial». Ver `docs/OWN_RECEIPT_SIGNATURE.md`. |
 
 Ejemplo:
 
@@ -28,7 +29,8 @@ Reglas:
 
 - Ninguna opción toca importes, conceptos, identidad ni las leyendas de origen y huella del cierre.
 - Una clave desconocida o un texto inválido cortan la descarga; nada se ignora en silencio.
-- **Ninguna pantalla pasa estas opciones hoy.** Las pantallas de recibos siguen emitiendo con el sello. Conectarlas a una
+- **Actualización 03/12/2026 (D1):** las pantallas de recibos pasan **sólo** la presentación que arma la firma vigente aprobada (`assets/own-receipt-signature-client.js`): «Recibo oficial» con firma o, sin firma vigente, el recibo de siempre. Ninguna pantalla tiene un control suelto para cambiar el sello.
+- Antes de esa actualización: **ninguna pantalla pasaba estas opciones.** Las pantallas de recibos siguen emitiendo con el sello. Conectarlas a una
   configuración aprobada del municipio (quién la cambia, con qué revisión, desde cuándo rige) queda pendiente de esa
   decisión; no conviene un control suelto en la pantalla que permita a una sola persona quitar el sello.
 - Las leyendas «La fecha declarada no acredita pago. Firma digital pendiente.» y «No acredita firma digital, imputación

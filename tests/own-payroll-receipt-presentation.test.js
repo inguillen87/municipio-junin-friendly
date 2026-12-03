@@ -31,6 +31,8 @@ test('las opciones se validan: una clave desconocida o un texto inválido corta 
   assert.throws(()=>ownReceiptPresentation(bad),/opciones de presentación/);await assert.rejects(pdf({presentation:bad}),/opciones de presentación/);}
 });
 test('ninguna pantalla cambia el sello por su cuenta y la opción está documentada',()=>{
- for(const file of fs.readdirSync('assets').filter(f=>f.endsWith('.js')&&f!=='own-payroll-receipt-pdf.js'))assert.doesNotMatch(fs.readFileSync('assets/'+file,'utf8'),/stampText/,file);
- const doc=fs.readFileSync('docs/OWN_RECEIPT_PRESENTATION.md','utf8');for(const key of ['stampText','subtitle','paymentPlace','signatureLines','workedDaysConceptCode'])assert.ok(doc.includes(key),key);
+ // La única otra fuente del sello es la firma APROBADA por otra persona (migración 309): ownReceiptOfficialPresentation.
+ for(const file of fs.readdirSync('assets').filter(f=>f.endsWith('.js')&&!['own-payroll-receipt-pdf.js','own-receipt-signature-model.js'].includes(f)))assert.doesNotMatch(fs.readFileSync('assets/'+file,'utf8'),/stampText/,file);
+ const model=fs.readFileSync('assets/own-receipt-signature-model.js','utf8');assert.equal(model.match(/stampText/g).length,1);assert.match(model,/export function ownReceiptOfficialPresentation\(official,\{state\}=\{\}\)\{\n if\(!official\|\|state!=='approved'\)return undefined;\n return \{stampText:/);
+ const doc=fs.readFileSync('docs/OWN_RECEIPT_PRESENTATION.md','utf8');for(const key of ['stampText','subtitle','paymentPlace','signatureLines','workedDaysConceptCode','signature'])assert.ok(doc.includes(key),key);
 });
