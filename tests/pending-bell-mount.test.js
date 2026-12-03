@@ -123,3 +123,35 @@ test('a circuit the database was too busy to answer is read again before it coun
  assert.ok(mount.includes("{status: response.status, code: body?.code}"), 'el rechazo conserva su código para saber si era «ocupada»');
  assert.ok(inbox.includes('s.pick(await patientRead(() => getJson(s.url({ period }), signal)))'), 'la bandeja reintenta igual que la campanita');
 });
+
+test('la primera lectura de la campanita espera a que la pantalla termine de cargar; las siguientes no', async () => {
+  const { pendingBellReading } = await import('../assets/pending-bell-mount.js');
+  const asked = []; let open; const until = new Promise(r => { open = r; });
+  const getJson = async url => { asked.push(url); return { ok: true, data: { proposals: [] } }; };
+  const sources = [{ key: 'a', title: 'A', href: '/a', url: () => '/api/a?resource=pending', pick: () => ({ count: 0, reviewable: 0 }) }];
+  const reading = pendingBellReading(getJson, [], sources, { until });
+  const first = reading.read(); await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(asked, [], 'nada sale antes de que la pantalla termine');
+  open(); const value = await first; assert.deepEqual(asked, ['/api/a?resource=pending']); assert.equal(value.circuits[0].count, 0);
+  reading.invalidate(); await reading.read(); assert.equal(asked.length, 2);
+});
+
+test('pageSettled: espera load y un silencio de pedidos a /api/, con tope; se adelanta si la persona usa la campanita', async () => {
+  const { pageSettled } = await import('../assets/pending-bell-mount.js');
+  const fakeWin = () => { const l = {}; return { addEventListener: (t, f) => { l[t] = f; }, fire: t => l[t]?.() }; };
+  let notify = null; class Observer { constructor(f) { notify = f; } observe() {} disconnect() { notify = null; } }
+  const entries = names => ({ getEntries: () => names.map(name => ({ name })) });
+  // Antes de load no se cumple; después, cada pedido a /api/ que termina reinicia el silencio.
+  const win = fakeWin(), doc = { readyState: 'interactive' }; let done = false;
+  const p = pageSettled({ win, doc, quietMs: 60, maxMs: 1000, Observer }).then(() => { done = true; });
+  await new Promise(r => setTimeout(r, 90)); assert.equal(done, false);
+  win.fire('load'); await new Promise(r => setTimeout(r, 40)); notify(entries(['https://x.test/api/internal-data'])); await new Promise(r => setTimeout(r, 40));
+  assert.equal(done, false, 'un pedido a /api/ recién terminado reinicia la espera'); notify(entries(['https://x.test/assets/a.js']));
+  await p; assert.equal(done, true);
+  // El tope corta aunque siga habiendo pedidos.
+  const t0 = Date.now(), busy = pageSettled({ win: fakeWin(), doc: { readyState: 'complete' }, quietMs: 50, maxMs: 150, Observer });
+  const tick = setInterval(() => notify?.(entries(['https://x.test/api/x'])), 20); await busy; clearInterval(tick); assert.ok(Date.now() - t0 < 400);
+  // Usar la campanita la adelanta.
+  let go; const early = new Promise(r => { go = r; }); const quick = pageSettled({ win: fakeWin(), doc: { readyState: 'loading' }, quietMs: 5000, maxMs: 5000, Observer, early });
+  go(); await quick;
+});
