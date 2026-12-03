@@ -69,7 +69,9 @@ try{
  check(reads.length===3&&new Set(reads).size===3&&all.every(b=>reads.includes(b.id)),'The review reads and verifies each of the three emissions once, one after another');
  check(/35/.test(await q('summary').innerText())&&await q('result').isVisible(),'The review shows the 35 payslips of the whole period');
  const single=await prepareBankOutput(f.batch,f.accounts,f.profile,f.closes),expectedTxt=Buffer.from(createBankOutputTxt(single).bytes);
- const txt=await download('txt');check(txt.equals(expectedTxt),'The Banco Nación TXT downloaded for the whole period is byte-identical to the TXT of one emission with the same payslips');
+ const mark=requests.length,txt=await download('txt'),during=requests.slice(mark);
+ check(during.filter(r=>r.resource==='batch').length===0&&during.filter(r=>r.resource==='month').length===2&&during.filter(r=>r.resource==='close').length===2&&during.filter(r=>r.resource==='accounts').length===2,'Both source checks of the download read the month, the accounts and the closes again, and do not download again an emission whose fingerprint, state and sources are unchanged');
+ check(txt.equals(expectedTxt),'The Banco Nación TXT downloaded for the whole period is byte-identical to the TXT of one emission with the same payslips');
  const csv=(await download('csv')).toString('utf8');check(all.every(b=>csv.includes(b.id)&&csv.includes(b.snapshotSha256)),'The control CSV names the emission and fingerprint behind every row');
  // 2. Credicoop TXT for the whole period = TXT of the single emission.
  await q('mode').selectOption('credicoop');await q('credicoopJurisdiction').selectOption('42');await q('credicoopType').selectOption('all');await q('credicoopConfirmed').check();
@@ -77,8 +79,13 @@ try{
  const profile={jurisdictionCode:'42',accountType:'all',currency:f.profile.currency,creditDate:f.profile.creditDate,profileConfirmed:true,allowRepeatedDestinations:false};
  const one=await prepareCredicoopOutput(f.batch,f.accounts,profile,f.closes);
  check((await download('txt')).equals(Buffer.from(createCredicoopTxt(one).bytes)),'The Credicoop TXT downloaded for the whole period is byte-identical to the TXT of one emission with the same payslips');
+ // 2b. An emission withdrawn after the review: the download is refused, nothing is saved.
+ const withdrawn=structuredClone(all[1]);withdrawn.state='withdrawn';withdrawn.review={...withdrawn.review,id:uid(6200),decision:'withdrawn'};withdrawn.permissions={canApprove:false,canWithdraw:false,canDownload:false};
+ served=[all[0],withdrawn,all[2]];let saved=0;const count=()=>{saved++;};page.on('download',count);
+ await q('confirm').check();await q('txt').click();await said('Cambió la emisión, su cierre, la identidad o las cuentas');await page.waitForTimeout(300);page.off('download',count);
+ check(saved===0&&!await q('result').isVisible(),'An emission withdrawn after the review makes the download fail and withdraws the review; no file is saved');
  // 3. A month with a part missing never produces a file: it says the period is incomplete.
- served=all.slice(0,2);await q('list').click();await said('Este período se emitió por partes');
+ served=all.slice(0,2);await q('period').fill(period);await q('list').click();await said('Este período se emitió por partes');
  await q('batch').selectOption({index:1});await q('mode').selectOption('bna');await q('calendarConfirmed').check();await q('consult').click();await said('Revisión completa con observaciones');
  check(/30/.test(await q('summary').innerText())&&(await q('issues').innerText()).length>0&&await q('txt').isDisabled(),'With an emission missing the review reports the incomplete period and no TXT can be downloaded');
  // 4. One emission alone keeps working as always.

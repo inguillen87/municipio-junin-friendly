@@ -93,3 +93,12 @@ test('sólo valen partes verificadas en esta página: ni copias, ni objetos arma
  await assert.rejects(prepareBankOutput(parts,f.accounts,f.profile,[await bankClosePart(other.closes[0])]),/no coincide con la emisión aprobada/);
  await assert.rejects(prepareBankOutput(parts,f.accounts,f.profile,[]),/todos los cierres/);
 });
+
+test('pantalla: la descarga no vuelve a bajar una emisión ya verificada sólo si su huella, estado, vigencia y decisión no cambiaron; lo retenido se suelta con la revisión',async()=>{
+ const {readFileSync}=await import('node:fs');const panel=readFileSync(new URL('../assets/own-bank-output-panel.js',import.meta.url),'utf8');
+ assert.match(panel,/const samePart=\(part,emission\)=>part\.id===emission\.id&&part\.snapshotSha256===emission\.snapshotSha256&&part\.state===emission\.state&&part\.sourceCurrent===emission\.sourceCurrent&&part\.sourceVersion===emission\.sourceVersion&&part\.recordCount===emission\.recordCount&&part\.permissions\.canDownload===emission\.permissions\.canDownload&&\(part\.review\?\.id\?\?null\)===\(emission\.review\?\.id\?\?null\);/);
+ assert.match(panel,/let part=verifiedParts\.get\(emission\.id\);if\(!part\|\|!samePart\(part,emission\)\)\{status\([\s\S]{0,200}?\);part=await bankReceiptPart\(/);
+ // Cada «Revisar», cada error y cada retiro de datos (pestaña oculta, cambio de tarea, cierre de sesión) vacían lo retenido.
+ assert.match(panel,/function invalidate\(message,[^)]*\)\{epoch\+\+;[\s\S]{0,120}?verifiedParts\.clear\(\);/);assert.match(panel,/function invalidateReview\(\)\{review=null;reviewSource=null;verifiedParts\.clear\(\);/);
+ assert.match(panel,/perform\(async valid=>\{invalidateReview\(\);const p=profile\(\),id=\$\('batch'\)\.value;/);
+});
