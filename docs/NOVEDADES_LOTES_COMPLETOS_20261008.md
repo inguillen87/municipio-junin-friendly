@@ -1,5 +1,7 @@
 # Novedades: lotes completos hasta 2.000 filas
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El escritor mensual anterior admitía 500 filas, aunque la previa del Formato Junín podía revisar archivos mayores. Esta ampliación permite guardar un lote completo de hasta 2.000 filas en los formatos ya habilitados. La búsqueda y las páginas sólo cambian la vista. Nunca se guardan las primeras 500 ni se divide el archivo en lotes ocultos.
 
 La capacidad se consulta en la base vigente. Mientras la instalación técnica no se haya aplicado, una base que informa 500 sigue bloqueando expresamente los archivos mayores. La preparación individual nativa conserva su límite de una fila. Se mantienen los límites de bytes y de longitud de los campos; aumentar la cantidad no habilita textos libres más largos.

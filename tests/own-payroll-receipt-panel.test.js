@@ -14,6 +14,7 @@ import {monthServer} from './fixtures/own-payroll-receipt-month-synthetic.js';
 import {ownRunHash} from '../lib/internal-own-payroll-run.js';
 import {receiptError} from '../lib/internal-own-payroll-receipts.js';
 import {municipalDocumentIssuerProfile} from '../lib/municipal-document-issuer.js';
+import {hidePageBeyondLimit,hidePageBriefly,returnAndReload,elapseHiddenLimit} from './helpers/page-privacy.js';
 
 class Element{
  constructor(tag='div'){this.tagName=tag.toLowerCase();this.children=[];this.parentElement=null;this.attributes={};this.dataset={};this.listeners=new Map();this.hidden=false;this.disabled=false;this.checked=false;this.selected=false;this.open=false;this._value=undefined;this._text='';this.isConnected=true;}
@@ -88,7 +89,7 @@ function harness(t){
  const posts=()=>requests.filter(r=>r.body?.operation==='command');
  mountOwnPayrollReceipts(host);
  const fireLast=()=>{const id=Math.max(...timers.keys()),fn=timers.get(id);timers.delete(id);fn();},month=key=>{const element=host.querySelector('[data-month-'+key+']');assert.ok(element,'Actual month control '+key);return element;};
- return{host,q,state,requests,saved,batches,start,act,chooseTypes,settled,missingAfterRejection,posts,commit,timers,fireLast,month,open:async()=>{docEvents.dispatch('taskchange',{id:'recibos'});await settled();q('period').value=receiptPreview(1).snapshot.params.period;chooseTypes(['monthly']);},hide:()=>{document.hidden=true;docEvents.dispatch('visibilitychange');},show:()=>{document.hidden=false;docEvents.dispatch('visibilitychange');},event:docEvents.dispatch};
+ return{host,q,state,requests,saved,batches,start,act,chooseTypes,settled,missingAfterRejection,posts,commit,timers,fireLast,month,open:async()=>{docEvents.dispatch('taskchange',{id:'recibos'});await settled();q('period').value=receiptPreview(1).snapshot.params.period;chooseTypes(['monthly']);},hide:()=>hidePageBeyondLimit(document,docEvents.dispatch),hideBriefly:()=>hidePageBriefly(document,docEvents.dispatch),elapse:()=>elapseHiddenLimit(document),returnOnly:()=>{document.hidden=false;docEvents.dispatch('visibilitychange');},show:()=>{returnAndReload(document,docEvents.dispatch);},event:docEvents.dispatch};
 }
 
 for(const code of ['OWN_RECEIPT_STATE_CHANGED','OWN_RECEIPT_IDENTITY_REQUIRED'])test('definitive '+code+' and same-key404 offer explicit correction with fresh full preview',async t=>{
@@ -121,8 +122,8 @@ test('a malformed successful recovery is not mistaken for404 or allowed to retir
  const h=harness(t);await h.start();await h.missingAfterRejection();h.state.recoveryMalformed=true;await h.act('correct');assert.equal(h.q('fields').disabled,true);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('correct').hidden,true);assert.equal(h.q('recover').hidden,false);assert.equal(h.posts().length,1);
 });
 
-test('hiding during correction withdraws a late source and preserves the original context',async t=>{
- const h=harness(t);await h.start();await h.missingAfterRejection();let release,entered;const started=new Promise(resolve=>entered=resolve);h.state.hold=async(_url,body)=>{if(body?.operation==='preview'){entered();await new Promise(resolve=>release=resolve);}};const correcting=h.act('correct');await started;h.hide();release();await correcting;assert.equal(h.q('result').hidden,true);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('correct').hidden,true);assert.equal(h.posts().length,1);h.state.hold=null;h.show();await h.act('recover');assert.equal(h.q('correct').hidden,false);
+test('hiding the tab during a correction does not cut it; past the limit its view is withdrawn without sending anything',async t=>{
+ const h=harness(t);await h.start();await h.missingAfterRejection();let release,entered;const started=new Promise(resolve=>entered=resolve);h.state.hold=async(_url,body)=>{if(body?.operation==='preview'){entered();await new Promise(resolve=>release=resolve);}};const correcting=h.act('correct');await started;h.hide();release();await correcting;assert.equal(h.q('result').hidden,false,'la corrección en curso termina y se muestra');h.elapse();assert.equal(h.q('result').hidden,true);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('correct').hidden,true);assert.equal(h.posts().length,1);h.state.hold=null;h.show();await h.settled();assert.equal(h.posts().length,1,'volver a cargar no envía nada');
 });
 
 test('commit followed by a network loss recovers the original receipt without another POST',async t=>{
@@ -371,12 +372,14 @@ test('approve without the review mark keeps the batch and the reason, and sends 
  h.q('confirm').checked=true;await h.act('confirm','change');await h.act('approve');assert.equal(h.posts().length,before+1,'after fixing it, one approval is sent');
 });
 
-test('al ocultar la pestaña no queda ningún dato, y al volver hay una salida: se recarga sola y queda el botón «Volver a cargar esta pantalla»',async t=>{
+test('ocultar la pestaña un rato no retira nada; oculta más del plazo no queda ningún dato, y al volver «Volver a cargar» (el del aviso o el de la pantalla) la carga de nuevo',async t=>{
  const h=harness(t);await h.start();assert.equal(h.q('reload').hidden,true,'sin retiro no hace falta la salida');
+ const issuer=h.q('issuer').value;assert.equal(h.hideBriefly(),false);assert.equal(h.q('issuer').value,issuer);assert.equal(h.q('reload').hidden,true);assert.equal(h.q('consult').disabled,false,'ocultar un rato no cambia nada');
  h.hide();assert.equal(h.q('result').hidden,true);assert.equal(h.q('pdf').disabled,true);assert.equal(h.q('issuer').value,'');
- assert.equal(h.q('reload').hidden,false,'la salida queda visible');assert.equal(h.q('reload').disabled,true,'pero no actúa con la pestaña oculta');
- assert.match(h.q('status').textContent,/Volver a cargar esta pantalla/);
- h.show();await h.settled();assert.equal(h.q('reload').hidden,true,'al volver se cargan de nuevo el acceso y el emisor');assert.equal(h.q('consult').disabled,false,'la pantalla vuelve a quedar usable');
+ assert.equal(h.q('reload').hidden,false,'la salida queda visible');const asked=h.requests.length;await h.q('reload').emit('click');assert.equal(h.requests.length,asked,'pero no actúa con la pestaña oculta');
+ assert.match(h.q('status').textContent,/La pestaña estuvo oculta más de 0 segundos: por seguridad se retiraron los datos\. Tocá «Volver a cargar»/);
+ h.returnOnly();assert.equal(h.q('result').hidden,true,'volver no muestra lo retirado');assert.equal(h.q('reload').disabled,false,'la salida de la pantalla ya actúa');
+ await h.q('reload').emit('click');await h.settled();assert.equal(h.q('reload').hidden,true,'«Volver a cargar» carga de nuevo el acceso y el emisor');assert.equal(h.q('consult').disabled,false,'la pantalla vuelve a quedar usable');
  h.hide();h.show();await h.q('reload').emit('click');await h.settled();assert.equal(h.q('consult').disabled,false);assert.equal(h.q('reload').hidden,true);
 });
 
@@ -390,12 +393,13 @@ test('una previa que encuentra al servidor ocupado espera y se repite sola; no h
  await run;await h.settled();
  assert.equal(h.requests.filter(r=>r.body?.operation==='preview').length,3);assert.equal(h.q('result').hidden,false);assert.match(h.q('status').textContent,/Previa completa verificada/);
 });
-test('ocultar la pestaña durante la espera retira los datos y no deja pedidos dando vueltas',async t=>{
+test('ocultar la pestaña durante la espera no corta la consulta: se repite sola, termina, y recién vencido el plazo se retiran los datos',async t=>{
  const h=harness(t);await h.open();h.q('scope').value='all';await h.act('scope','change');
- h.state.route=({body,fail})=>body?.operation==='preview'?fail('OWN_RECEIPT_BUSY'):undefined;
+ let busy=1;h.state.route=({body,fail})=>body?.operation==='preview'&&busy-->0?fail('OWN_RECEIPT_BUSY'):undefined;
  const run=h.q('query').emit('submit');await until(()=>/intento 1/.test(h.q('status').textContent),'aviso de espera');
- const before=h.requests.length;h.hide();await run;await delay(5);
- assert.equal(h.requests.length,before);assert.match(h.q('status').textContent,/Se retiraron los datos al ocultar la página/);assert.equal(h.q('result').hidden,true);
+ assert.equal(h.hide(),false,'la espera cuenta como operación en curso');h.fireLast();await run;await h.settled();
+ assert.equal(h.requests.filter(r=>r.body?.operation==='preview').length,2);assert.equal(h.q('result').hidden,false);assert.match(h.q('status').textContent,/Previa completa verificada/);
+ h.elapse();assert.match(h.q('status').textContent,/estuvo oculta más de/);assert.equal(h.q('result').hidden,true);
 });
 const monthRoutes=server=>({url,body,key,query,fail,json})=>{
  const wrap=fn=>{try{return json(fn());}catch(e){if(e.code)return new Response(JSON.stringify({ok:false,code:e.code,error:e.message}),{status:e.status});throw e;}};
@@ -408,21 +412,16 @@ const monthRoutes=server=>({url,body,key,query,fail,json})=>{
 };
 // Las dos pruebas siguientes comparten el servidor sintético: primero prepara una persona, después revisa y aprueba otra.
 const sharedMonth=monthServer({count:35,limitRecords:9});
-test('«Mes entero» conserva todo el mes por partes y lo retoma después de ocultar la pestaña',async t=>{
+test('«Mes entero» conserva todo el mes por partes aunque se oculte la pestaña a mitad de camino',async t=>{
  const server=sharedMonth,h=harness(t);h.state.route=monthRoutes(server);await h.open();
  assert.equal(h.q('month').hidden,false);
  await h.month('consult').emit('click');await h.settled();
  assert.match(h.month('summary').textContent,/35 recibos en 1 cierre vigente/);assert.match(h.month('status').textContent,/Faltan conservar 35 recibos de 35/);assert.equal(h.month('prepare').disabled,true,'sin motivo no se conserva');
  h.month('reason').value='Emisión sintética del mes entero';await h.month('reason').emit('input');assert.equal(h.month('prepare').disabled,false);assert.match(h.month('prepare').textContent,/35 recibos/);
- // Se oculta la pestaña después de conservar dos partes: los datos se retiran y lo conservado queda.
- let hidden=false;const original=h.state.route;h.state.route=async request=>{const response=await original(request);if(request.body?.operation==='command'&&server.emissions.size===2&&!hidden){hidden=true;h.hide();}return response;};
- await h.month('prepare').emit('click');await until(()=>hidden,'la pestaña se ocultó después de la segunda parte');await delay(10);
- assert.equal(server.emissions.size,2);assert.match(h.month('status').textContent,/Se interrumpió la operación del mes/);assert.match(h.q('status').textContent,/Se retiraron los datos al ocultar la página/);assert.equal(h.month('view').hidden,true);
- h.state.route=original;h.show();await h.settled();h.q('period').value=receiptPreview(1).snapshot.params.period;h.chooseTypes(['monthly']);
- await h.month('consult').emit('click');await h.settled();
- const kept=[...server.emissions.values()].reduce((n,e)=>n+e.snapshot.recordCount,0);assert.match(h.month('status').textContent,new RegExp('Faltan conservar '+(35-kept)+' recibos de 35'));
- h.month('reason').value='Emisión sintética del mes entero';await h.month('reason').emit('input');
- await h.month('prepare').emit('click');await until(()=>/El mes tiene sus 35 recibos conservados/.test(h.month('status').textContent),'el mes termina de conservarse');await h.settled();
+ // Se oculta la pestaña (más que el plazo) después de conservar dos partes: la conservación sigue hasta el final.
+ let hidden=false;const original=h.state.route;h.state.route=async request=>{const response=await original(request);if(request.body?.operation==='command'&&server.emissions.size===2&&!hidden){hidden=true;assert.equal(h.hide(),false,'con la conservación en curso no se retira');}return response;};
+ await h.month('prepare').emit('click');await until(()=>/El mes tiene sus 35 recibos conservados/.test(h.month('status').textContent),'el mes termina de conservarse con la pestaña oculta');await h.settled();assert.ok(hidden);
+ h.state.route=original;h.returnOnly();
  const keys=[...server.emissions.values()].flatMap(e=>e.snapshot.records.map(r=>r.contractId));assert.equal(keys.length,35);assert.equal(new Set(keys).size,35);
  assert.match(h.month('status').textContent,/El mes tiene sus 35 recibos conservados/);assert.match(h.month('summary').textContent,/Faltan conservar: 0/);assert.equal(h.month('prepare').disabled,true);
  assert.equal(h.month('parts').children.length,server.emissions.size);assert.match(h.month('parts').children[0].textContent,/Parte 1 de \d+ · \d+ recibos · legajos? \d+/);

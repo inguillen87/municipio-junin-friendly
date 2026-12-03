@@ -4,6 +4,7 @@ import {createCajasPanelView,node} from './own-cajas-panel-view.js';
 import {ownReportQuery} from './own-payroll-report-model.js';
 import {hasOwnRunAccess,ownRunEventCapabilities} from './own-payroll-run-workspace-model.js';
 import {OWN_CLOSE_NOMINAL} from './own-payroll-close-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCajasApiClient(),model=createCajasControl()}={}){
  const href=new URL('./own-cajas-panel.css',import.meta.url).href;
  if(![...document.querySelectorAll('link[rel=stylesheet]')].some(link=>link.href===href)){
@@ -12,7 +13,7 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
  const view=createCajasPanelView(host),$=view.$;
  let active=taskId===null,stopped=false,busy=false,sequence=0,controller=null,pollController=null;
  let bytes=null,loaded=null,preview=null,result=null,phase='empty',attempt=0,retryStage='read';
- const live=()=>active&&!stopped&&!document.hidden&&host.isConnected;
+ const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected;
  const status=(text,state='pending')=>{$('status').textContent=text;$('status').dataset.state=state;};
  const mapping=()=>[...$('mappings').querySelectorAll('select')].filter(select=>select.value!=='')
   .map(select=>({kind:select.dataset.mappingKind,raw:select.dataset.mappingRaw,conceptCode:select.value}));
@@ -134,10 +135,10 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
  for(const key of ['concepts','confirm','mappings'])$(key).addEventListener('change',invalidateMapping);
  $('sheet').addEventListener('change',()=>{if(preview)view.renderSheet(preview);});
  const task=event=>{if(taskId===null)return;active=event.detail?.id===taskId;if(!active)retire('Se retiraron los datos al cambiar de tarea.',{sensitive:true});else controls();};
- const visibility=()=>{if(document.hidden)retire('Se retiraron los datos al ocultar la página.',{sensitive:true});else controls();};
+ const visibility=()=>{if(pageWithdrawn())retire(pageWithdrawnMessage(),{sensitive:true});else controls();};
  const revoke=event=>{if(!hasOwnRunAccess(ownRunEventCapabilities(event.detail?.tenantCapabilities),OWN_CLOSE_NOMINAL))retire('Se retiraron los datos por cambio de permisos.',{sensitive:true});};
  const logout=()=>retire('Sesión cerrada. Se retiraron los datos.',{sensitive:true});
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);
  document.addEventListener('municontrol:capabilities-ready',revoke);document.addEventListener('municontrol:session-changed',logout);
  document.getElementById('logoutButton')?.addEventListener('click',logout);
  const poll=setInterval(async()=>{
@@ -150,7 +151,7 @@ export function mountOwnCajasControl(host,{taskId='conciliacion',client=createCa
  },60000);
  function destroy(){
   stopped=true;active=false;retire('Página retirada.',{sensitive:true});clearInterval(poll);
-  document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);
+  document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);
   document.removeEventListener('municontrol:capabilities-ready',revoke);document.removeEventListener('municontrol:session-changed',logout);
   document.getElementById('logoutButton')?.removeEventListener('click',logout);
  }

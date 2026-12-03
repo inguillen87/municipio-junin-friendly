@@ -4,6 +4,7 @@ import {familySelectedBootstrap,familySelectedHistory,familySelectedDraft,family
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
 import {periodName} from './period-carry-forward.js';
 import {readFamilyLegajoFile,familyLegajoSelection,familyLegajoDraft,familyLegajoSummary,FAMILY_LEGAJO_CSV_HEADER} from './own-contract-family-payroll-facts-legajo-file.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const endpoint='/api/internal-own-contract-family-payroll-facts-selection',legacyEndpoint='/api/internal-own-contract-family-payroll-facts';
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -35,7 +36,7 @@ export function mountOwnContractFamilySelection(container){
  <div class="family-facts-actions"><label class="family-facts-check" data-family-selected-confirm-row hidden><input type="checkbox" data-family-selected-confirm><span data-family-selected-confirm-text>Revisé los contratos seleccionados, el período, los valores y las constancias.</span></label><button type="button" data-family-selected-send hidden>Registrar propuesta</button><button type="button" data-family-selected-recover hidden>Consultar el mismo intento</button><button type="button" data-family-selected-retry hidden>Reintentar el mismo envío</button><button type="button" data-family-selected-new hidden>Iniciar otra preparación</button></div><p data-family-selected-receipt role="status" hidden></p>`;
  container.append(host);const $=key=>host.querySelector('[data-family-selected-'+key+']');
  let active=false,stopped=false,busy=false,seq=0,controller=null,access=null,catalog=null,history=null,boot=null,draft=null,detail=null,prepared=null,attempt=null,receipt=null,notFound=false,page=1;
- const selected=new Set(),live=()=>active&&!stopped&&!document.hidden&&host.isConnected,can=required=>live()&&required.every(c=>access?.caps.has(c));
+ const selected=new Set(),live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected,can=required=>live()&&required.every(c=>access?.caps.has(c));
  const status=(text,kind='neutral')=>{$('status').textContent=text;$('status').dataset.state=kind;};
  const tidy=input=>{const text=input.value.normalize('NFC').replace(/[\u0000-\u001f\u007f]+/g,' ').trim();input.value=text;return text;};
  function controls(){
@@ -124,8 +125,8 @@ export function mountOwnContractFamilySelection(container){
  $('back').addEventListener('click',invalidate);$('confirm').addEventListener('change',controls);$('send').addEventListener('click',send);$('retry').addEventListener('click',send);$('recover').addEventListener('click',recover);
  $('new').addEventListener('click',()=>{if(!receipt)return;attempt=null;clearViews();status('Elegí el período para otra preparación.');controls();});$('login').addEventListener('click',()=>location.assign('/acceso?next='+encodeURIComponent(location.pathname+location.hash)));
  const task=e=>{const next=e.detail?.id==='familia';if(active&&!next){active=false;suspend('Se retiró la vista al cambiar de tarea. El intento conserva su contenido original.');}else if(next&&!active){active=true;perform(async valid=>{await session(attempt?capsFor(attempt.body.command):FAMILY_PAYROLL_FACTS_READ);if(valid())status(attempt?'Hay un envío pendiente. Consultá el mismo intento.':'Acceso verificado. Elegí el período.');});}};
- const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Verificá el acceso para consultar.');else controls();},capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async()=>{await session(attempt?capsFor(attempt.body.command):FAMILY_PAYROLL_FACTS_READ);});};
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Verificá el acceso para consultar.'));else controls();},capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async()=>{await session(attempt?capsFor(attempt.body.command):FAMILY_PAYROLL_FACTS_READ);});};
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  const poll=setInterval(()=>{if(live()&&access&&!busy)perform(async()=>{await session(attempt?capsFor(attempt.body.command):prepared?capsFor(prepared.command):FAMILY_PAYROLL_FACTS_READ);});},20000);
- window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');attempt=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();
+ window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');attempt=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();
 }

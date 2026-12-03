@@ -14,6 +14,7 @@ import * as spreadsheet from '../assets/spreadsheet-table-intake.js';
 import * as roster from '../assets/native-roster-model.js';
 import {countWords} from '../assets/count-words.js';
 import {fixedFixture,fixedSubject,fixedNativeSubject,fixedApprovedRecord,fixedUuid} from './fixtures/payroll-fixed-novelties-synthetic.js';
+import {privacyGlobals,PAGE_PRIVACY_EVENT} from './helpers/page-privacy.js';
 
 const camel=value=>value.replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
 class Element{
@@ -63,7 +64,7 @@ async function setup({records=[],role='preparer',href='https://example.invalid',
   if(entry.resource==='nativeroster'&&h.nativerosterHook){const override=await h.nativerosterHook(entry,options);if(override)return override;}
   throw Error('Consulta sintética inesperada: '+entry.resource);
  };
- const context=vm.createContext({...model,...bulk,...groups,...concepts,...centers,...junin,...spreadsheet,...roster,countWords,Set,document,window:{addEventListener(){},removeEventListener(){},dispatchEvent(){}},location:{href},URL,URLSearchParams,AbortController,AbortSignal,DOMException,Event:class Event{constructor(t){this.type=t;}},crypto:webcrypto,structuredClone,fetch,console});
+ const context=vm.createContext({...model,...bulk,...groups,...concepts,...centers,...junin,...spreadsheet,...roster,countWords,...privacyGlobals(()=>document),Set,document,window:{addEventListener(){},removeEventListener(){},dispatchEvent(){}},location:{href},URL,URLSearchParams,AbortController,AbortSignal,DOMException,Event:class Event{constructor(t){this.type=t;}},crypto:webcrypto,structuredClone,fetch,console});
  const source=fs.readFileSync('assets/payroll-fixed-novelties.js','utf8').replace(/^import[\s\S]*?;\r?\n/gm,'').replace('export function mountFixedNovelties','function mountFixedNovelties');
  vm.runInContext(source,context);h.panel=context.mountFixedNovelties(shell);beforeAccess?.(h);h.panel.setAccess({capabilities:fixture.cap(),principalKey:'synthetic'});await settle(h);
  h.q=name=>host.querySelector('[data-fn-'+name+']');h.field=name=>host.querySelector('[data-fn-field="'+name+'"]');h.response=response;
@@ -101,16 +102,16 @@ test('respuesta perdida luego de guardar recupera por la misma clave sin duplica
  h.postHook=entry=>{if(lose){lose=false;h.fixture.mutate(entry.body.command,entry.body.payload,entry.key);throw TypeError('Interrupción sintética');}};await h.save();assert.equal(h.posts().length,1);assert.equal(h.fixture.state.records.length,1);
  await h.q('retry').emit('click');await settle(h);assert.equal(h.posts().length,3);assert.equal(h.posts()[0].key,h.posts()[1].key);assert.equal(h.fixture.state.records.length,2);assert.match(h.q('form-status').textContent,/2 propuestas guardadas de 2/);
 });
-test('ocultar durante el segundo envío conserva progreso y al volver permite continuar sin envío automático',async()=>{
+test('un retiro de datos durante el segundo envío (cerrar sesión, o pestaña oculta más del plazo) conserva progreso y después de «Volver a cargar» permite continuar sin envío automático',async()=>{
  const h=await setup();h.open();h.fill(['1001','1002','1003'].map(n=>row(n)).join('\n'));await h.verify();
- h.postHook=(entry,options)=>{if(entry.body.payload.legajo==='1002'){h.document.hidden=true;h.document.events.visibilitychange();assert.equal(options.signal.aborted,true);throw new DOMException('Interrupción sintética','AbortError');}};
+ h.postHook=(entry,options)=>{if(entry.body.payload.legajo==='1002'){h.document.hidden=true;h.document.events[PAGE_PRIVACY_EVENT]();assert.equal(options.signal.aborted,true);throw new DOMException('Interrupción sintética','AbortError');}};
  await h.save();assert.equal(h.posts().length,2);assert.equal(h.q('preview-result').hidden,true);
- h.document.hidden=false;h.document.events.visibilitychange();await settle(h);assert.equal(h.posts().length,2);assert.match(h.q('form-status').textContent,/1 propuesta guardada de 3/);assert.equal(h.q('retry').disabled,false);
+ h.document.hidden=false;h.document.events[PAGE_PRIVACY_EVENT]();await settle(h);assert.equal(h.posts().length,2);assert.match(h.q('form-status').textContent,/1 propuesta guardada de 3/);assert.equal(h.q('retry').disabled,false);
  h.postHook=null;await h.q('retry').emit('click');await settle(h);assert.deepEqual(h.posts().map(p=>p.body.payload.legajo),['1001','1002','1002','1003']);assert.equal(h.posts()[1].key,h.posts()[2].key);assert.match(h.q('form-status').textContent,/3 propuestas guardadas de 3/);
 });
-test('ocultar durante verificación no permite guardar un resultado parcial',async()=>{
- const h=await setup();h.open();h.fill(row('1001')+'\n'+row('1002'));h.employeeHook=()=>{h.document.hidden=true;h.document.events.visibilitychange();};await h.verify();assert.equal(h.q('preview-result').hidden,true);assert.equal(h.posts().length,0);
- h.employeeHook=null;h.document.hidden=false;h.document.events.visibilitychange();await settle(h);assert.equal(h.q('save').disabled,true);await h.verify();assert.equal(h.q('save').textContent,'Guardar 2 propuestas para revisión');
+test('un retiro de datos durante la verificación no permite guardar un resultado parcial',async()=>{
+ const h=await setup();h.open();h.fill(row('1001')+'\n'+row('1002'));h.employeeHook=()=>{h.document.hidden=true;h.document.events[PAGE_PRIVACY_EVENT]();};await h.verify();assert.equal(h.q('preview-result').hidden,true);assert.equal(h.posts().length,0);
+ h.employeeHook=null;h.document.hidden=false;h.document.events[PAGE_PRIVACY_EVENT]();await settle(h);assert.equal(h.q('save').disabled,true);await h.verify();assert.equal(h.q('save').textContent,'Guardar 2 propuestas para revisión');
 });
 test('identidad cambiada antes de guardar exige otra revisión sin crear intentos',async()=>{
  const h=await setup();h.open();h.fill(row('1001'));await h.verify();h.employeeHook=entry=>h.response({version:'payroll-fixed-employee.v1',subject:{...fixedSubject(entry.legajo),identityToken:'f'.repeat(64)}});await h.save();assert.equal(h.posts().length,0);assert.match(h.q('form-status').textContent,/Cambió la identidad/);assert.equal(h.q('save').disabled,true);

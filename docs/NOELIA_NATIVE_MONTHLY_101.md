@@ -1,5 +1,7 @@
 # Novedad mensual sobre un alta propia de MuniControl
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 ## Resultado de este incremento
 
 Una persona dada de alta en MuniControl puede seleccionarse por su vínculo laboral exacto, preparar una novedad individual mensual, enviarla a revisión independiente y exportarla para control. El alta ofrece un enlace directo al circuito. Se conserva la misma pantalla de Novedades, sus permisos y sus lotes históricos.

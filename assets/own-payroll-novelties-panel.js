@@ -11,6 +11,7 @@ import {readSpreadsheetInput} from './spreadsheet-table-intake.js';
 import {OWN_NOVELTY_MOVEMENT_OTHER,ownNoveltyMovementValue,ownNoveltyRowExtras} from './own-payroll-novelties-extra.js';
 import {GRH_COST_CENTERS,costCenterCode,costCenterHint} from './grh-cost-centers.js';
 import {ownNoveltyImportPage,ownNoveltyImportResolution} from './own-payroll-novelty-import-review.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const endpoint='/api/internal-own-payroll-novelties',node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const labels={draft:'Borrador',submitted:'En revisión',approved:'Aprobado',rejected:'Rechazado',cancelled:'Cancelado'};
 const money=v=>{if(v===null)return 'No informado';const n=BigInt(v),a=n<0n?-n:n;return (n<0n?'-':'')+(a/100n).toString()+','+String(a%100n).padStart(2,'0');};
@@ -64,7 +65,7 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
  let parked=null;const PARK_MS=30*60*1000;
  const relevantCaps=caps=>[...caps].filter(c=>OWN_NOVELTY_READ.includes(c)||Object.values(OWN_NOVELTY_CAPS).includes(c)||c==='payroll.novelty.export').sort();
  const sameCaps=(a,b)=>JSON.stringify(relevantCaps(a))===JSON.stringify(relevantCaps(b));
- const live=()=>!stopped&&!document.hidden&&container.isConnected;
+ const live=()=>!stopped&&!pageWithdrawn()&&container.isConnected;
  const can=command=>live()&&OWN_NOVELTY_READ.every(c=>access?.caps.has(c))&&(!command||access.caps.has(OWN_NOVELTY_CAPS[command]));
  const status=text=>{$('status').textContent=text;};
  const lock=()=>onLock(busy||!!attempt&&!receipt);
@@ -73,7 +74,7 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
   $('fields').disabled=busy||external||!!attempt||!can('prepare')||!boot?.permissions.canPrepare;
   for(const input of $('rows').querySelectorAll('input,button'))input.disabled=$('fields').disabled;
   for(const key of ['review','open','batch','row-previous','row-next'])$(key).disabled=busy||external||!!attempt||!can();
-  $('refresh').disabled=busy||external||document.hidden||!container.isConnected;$('confirm').disabled=busy||external||!!attempt||!prepared;
+  $('refresh').disabled=busy||external||pageWithdrawn()||!container.isConnected;$('confirm').disabled=busy||external||!!attempt||!prepared;
   $('send').hidden=(!prepared&&!attempt)||!!receipt;$('send').disabled=busy||external||!can(attempt?.body.command??prepared?.command)||!attempt&&!$('confirm').checked;
   $('send').textContent=attempt?'Reintentar el mismo envío':prepared?.command==='prepare'?'Guardar y enviar a aprobación':prepared?.command==='approve'?'Aprobar lote':prepared?.command==='submit'?'Enviar a revisión':prepared?.command==='reject'?'Rechazar lote':'Cancelar lote completo';
   $('recover').hidden=!attempt||!!receipt;$('recover').disabled=busy||external||!can(attempt?.body.command);
@@ -163,7 +164,7 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
  function restoreParked(){const p=parked;parked=null;if(!p||rows.length||attempt||!access)return;const note=text=>{$('restored').textContent=text;$('restored').hidden=false;};
   if(p.key!==access.key)return note('El lote que estaba sin guardar no se recuperó porque cambió la cuenta o el ámbito.');
   if(!sameCaps(p.caps,access.caps)||!can('prepare')||!boot.permissions.canPrepare)return note('El lote que estaba sin guardar no se recuperó porque cambió la autorización para prepararlo.');
-  if(Date.now()-p.at>PARK_MS)return note('El lote que estaba sin guardar no se recuperó: pasó más de media hora con la página oculta. Cargalo de nuevo.');
+  if(Date.now()-p.at>PARK_MS)return note('El lote que estaba sin guardar no se recuperó: pasó más de media hora desde que se retiró. Cargalo de nuevo.');
   const known=new Map(boot.subjects.map(x=>[x.contractId,x])),kept=p.rows.filter(r=>{const x=known.get(r.contractId);return x&&x.identityToken===r.identityToken&&String(x.legajo)===String(r.legajo);});
   $('period').value=p.period;$('type').value=p.type;
   try{rows=kept.length?structuredClone(ownNoveltyCommand(bodyValue(kept.map((r,i)=>({...r,rowOrdinal:i+1})))).rows):[];}catch{rows=[];renderRows();return note('El lote que estaba sin guardar ya no pasó la validación. Revisalo y cargalo de nuevo.');}
@@ -352,8 +353,8 @@ export function mountOwnPayrollNovelties(container,onLock=()=>{}){
  $('row-previous').addEventListener('click',()=>{rowPage=Math.max(0,rowPage-1);renderRows();});$('row-next').addEventListener('click',()=>{rowPage=Math.min(Math.ceil(rows.length/25)-1,rowPage+1);renderRows();});
  $('movement').addEventListener('change',()=>{const other=$('movement').value===OWN_NOVELTY_MOVEMENT_OTHER;$('movement-other-box').hidden=!other;if(!other)$('movement-other').value='';else $('movement-other').focus();});
  for(const key of ['period','type','concept','quantity','amount','cost','adjustment','movement','movement-other','legal','observation','forced'])$(key).addEventListener(['type','period','adjustment','forced'].includes(key)?'change':'input',invalidate);
- window.addEventListener('pagehide',()=>withdraw('Se retiró la vista al ocultar la página. Actualizá para volver a verificar el acceso.'));
- document.addEventListener('visibilitychange',()=>{if(document.hidden)withdraw('Se retiró la vista al ocultar la página. Actualizá la consulta.',true);else controls();});
+ window.addEventListener('pagehide',()=>withdraw(pageWithdrawnMessage('Actualizá para volver a verificar el acceso.')));
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())withdraw(pageWithdrawnMessage('Actualizá la consulta.'),true);else controls();});
  document.addEventListener('municontrol:capabilities-ready',e=>{const previous=access?.caps??parked?.caps;if(!previous)return;const caps=new Set(e.detail?.tenantCapabilities??[]);if(!sameCaps(previous,caps))withdraw('Se retiró la vista por un cambio de permisos.');});
  window.addEventListener('beforeunload',e=>{if(attempt&&!receipt){e.preventDefault();e.returnValue='';}});
  controls();return {refresh,setExternalBusy(value){external=!!value;controls();},deny(){withdraw('Hay que verificar de nuevo tu acceso a Novedades.');},hasPending(){return !!attempt&&!receipt;}};

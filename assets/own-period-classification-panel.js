@@ -2,6 +2,7 @@ import * as classificationModel from './own-period-classification-model.js';
 import { ownRunWorkspaceAccess } from './own-payroll-run-workspace-model.js';
 import { createEmployeePicker,createNativeEmployeePickerReader } from './employee-picker.js';
 import { salarySerialized } from './native-salary-catalog-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const endpoint='/api/internal-own-period-classification';
 const readCaps=Object.freeze(['workforce.employee.read','payroll.parameter.read']);
@@ -37,7 +38,7 @@ export function mountOwnPeriodClassification(container,{createPicker=createEmplo
  const $=key=>host.querySelector('[data-classification-'+key+']');
  for(const [key,label,kind] of fields){const wrap=node('label',label),input=node(['date','required-date','text'].includes(kind)?'input':'select');input.setAttribute('data-classification-'+key,'');if(kind.includes('date'))input.type='date';else if(kind==='text'){input.type='text';input.maxLength=180;}else input.append(new Option('Sin informar (nulo)',''));wrap.append(input);$('inputs').append(wrap);}
  let active=false,stopped=false,busy=false,seq=0,controller=null,access=null,chosen=null,selectionAccessKey=null,boot=null,detail=null,prepared=null,draft=null,draftTarget=null,attemptDraft=null,attempt=null,attemptHash=null,receipt=null,notFound=false,definitiveRejection=null,previousAttempts=[];
- const live=()=>active&&!stopped&&!document.hidden&&host.isConnected;
+ const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected;
  const can=required=>live()&&required.every(c=>access?.caps.has(c));
  const status=(message,state='neutral')=>{$('status').textContent=message;$('status').dataset.state=state;};
  const readPickerRoster=createNativeEmployeePickerReader({getAccess:()=>access,canUse:()=>can(readCaps)&&!attemptDraft,required:readCaps,onInvalidated:message=>suspend(message)});
@@ -127,10 +128,10 @@ export function mountOwnPeriodClassification(container,{createPicker=createEmplo
  $('new').addEventListener('click',()=>{if(!receipt||busy)return;attemptDraft=null;attempt=null;attemptHash=null;definitiveRejection=null;draft=null;draftTarget=null;chosen=null;selectionAccessKey=null;clearVisible();status('Elegí el legajo y período para iniciar otra preparación.');controls();});
  $('login').addEventListener('click',()=>location.assign('/acceso?next='+encodeURIComponent(location.pathname+location.hash)));
  const task=e=>{const next=e.detail?.id==='encuadre';if(active&&!next){active=false;suspend('Se retiró la vista al cambiar de tarea. El intento conserva su contenido original.');}else if(next&&!active){active=true;perform(async valid=>{if(await session(attemptDraft?capsFor(attemptDraft.body.command):readCaps,valid))status(attemptDraft?'Hay un envío pendiente. Consultá el mismo intento.':'Acceso verificado. Elegí el legajo propio y período.');});}};
- const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Verificá el acceso para consultar.');else controls();};
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Verificá el acceso para consultar.'));else controls();};
  const capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async valid=>{await session(attemptDraft?capsFor(attemptDraft.body.command):readCaps,valid);});};
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  const poll=setInterval(()=>{if(live()&&access&&!busy)perform(async valid=>{await session(attemptDraft?capsFor(attemptDraft.body.command):prepared?capsFor(prepared.command):readCaps,valid);});},20000);
- const dispose=()=>{stopped=true;active=false;suspend('Página cerrada.');attemptDraft=null;attempt=null;attemptHash=null;definitiveRejection=null;previousAttempts=[];draft=null;draftTarget=null;chosen=null;selectionAccessKey=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);};
+ const dispose=()=>{stopped=true;active=false;suspend('Página cerrada.');attemptDraft=null;attempt=null;attemptHash=null;definitiveRejection=null;previousAttempts=[];draft=null;draftTarget=null;chosen=null;selectionAccessKey=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);};
  window.addEventListener('pagehide',dispose,{once:true});controls();return {refresh,dispose};
 }

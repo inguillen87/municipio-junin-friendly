@@ -6,6 +6,7 @@ import {adoptionPreparedSources,adoptionPreparationBootstrap} from './employment
 import {MIXED_ADOPTION_COHORT} from './employment-adoption-mixed-cohort.js';
 import {appendAdoptionChanges} from './employment-adoption-changes-ui.js';
 import {parseMunicipalAdoptionNavigation,resolveOwnAdoptionNavigation,shortMunicipalAdoptionId} from './municipal-adoption-navigation-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 export function mountAdoptionReview(root){
  if(!root||root.dataset.mounted)return;root.dataset.mounted='true';
  root.innerHTML=`<summary><strong>Revisar el padrón antes de su adopción</strong><span>Antecedentes pendientes para trabajar con el circuito propio</span></summary><div class="ar-body">
@@ -21,12 +22,12 @@ export function mountAdoptionReview(root){
  const $=key=>root.querySelector('[data-ar-'+key+']'),pages=root.querySelector('.ar-pages').cloneNode(true);pages.setAttribute('aria-label','Páginas de revisión · final');$('result').append(pages);
  let snapshot=null,selectedSource=null,page=1,allowed=false,canDecide=false,busy=false,generation=0,controller=null,navigation=null,navigationError=null,navigationConsumed=false,ownNavigationMode=false,lastPermissions=null;
  try{navigation=parseMunicipalAdoptionNavigation(window.location.href);}catch(error){navigationError=error.message;}
- const message=text=>{$('status').textContent=text;},live=()=>allowed&&!document.hidden&&root.open&&root.isConnected;
+ const message=text=>{$('status').textContent=text;},live=()=>allowed&&!pageWithdrawn()&&root.open&&root.isConnected;
  const preparation=mountAdoptionPreparation($('preparation'),{isLive:live,onAuthorityLost:()=>invalidate('Cambió el acceso o el ámbito. Consultá nuevamente el padrón completo.')});
  const operator=mountMunicipalAdoptionOperator($('operator'),{isLive:live});
  const owner=mountMunicipalOwnerAdoption($('owner'),{isLive:()=>live()&&!view?.hidden,onApplied:()=>document.dispatchEvent(new CustomEvent('mc:municipal-adoption-decided',{detail:{status:'approved',decisionMode:'owner'}}))});
  function openNavigation(){
-  if(navigationConsumed||!navigation&&!navigationError||!allowed||document.hidden||!root.isConnected||root.closest('[data-section]')?.hidden)return;
+  if(navigationConsumed||!navigation&&!navigationError||!allowed||pageWithdrawn()||!root.isConnected||root.closest('[data-section]')?.hidden)return;
   navigationConsumed=true;root.open=true;controls();operator.refreshControls();
   if(navigationError){message(navigationError);$('status').setAttribute('tabindex','-1');$('status').focus();return;}
   if(canDecide)operator.openNavigation(navigation).catch(()=>message('No se pudo abrir esta revisión. Consultá nuevamente las propuestas.'));
@@ -36,7 +37,7 @@ export function mountAdoptionReview(root){
  const filtered=()=>snapshot?snapshot.rows.filter(r=>[r.name,r.legajo].some(v=>(v??'').toLocaleLowerCase('es').includes($('search').value.toLocaleLowerCase('es')))):[];
  function controls(){
   $('own').hidden=!ownNavigationMode||!allowed||canDecide;$('own-load').disabled=busy||!live()||view?.hidden===true;
-  $('consult').disabled=busy||!allowed||document.hidden;$('download').disabled=busy||!snapshot||!live();$('search').disabled=busy||!snapshot||!live();
+  $('consult').disabled=busy||!allowed||pageWithdrawn();$('download').disabled=busy||!snapshot||!live();$('search').disabled=busy||!snapshot||!live();
   $('cuts').disabled=busy||!live();$('cut-options').querySelectorAll('button').forEach(n=>n.disabled=busy||!live());
   $('mixed-cuts').disabled=busy||!live();$('mixed-options').querySelectorAll('button').forEach(n=>n.disabled=busy||!live());
   const total=filtered().length;root.querySelectorAll('[data-ar-prev]').forEach(n=>n.disabled=busy||!live()||!snapshot||page<=1);root.querySelectorAll('[data-ar-next]').forEach(n=>n.disabled=busy||!live()||!snapshot||page*25>=total);root.setAttribute('aria-busy',String(busy));
@@ -137,7 +138,7 @@ export function mountAdoptionReview(root){
  $('own-load').addEventListener('click',readOwnProposals);
  $('consult').addEventListener('click',()=>run());$('download').addEventListener('click',()=>run(true));$('search').addEventListener('input',()=>{if(snapshot){page=1;paint();}});
  root.querySelectorAll('[data-ar-prev]').forEach(n=>n.addEventListener('click',()=>{if(snapshot&&page>1){page--;paint();}}));root.querySelectorAll('[data-ar-next]').forEach(n=>n.addEventListener('click',()=>{if(snapshot&&page*25<filtered().length){page++;paint();}}));
- root.addEventListener('toggle',()=>{if(!root.open)invalidate();else{controls();operator.refreshControls();owner.refreshControls();}});document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidate('Datos retirados al ocultar la pantalla. Consultá nuevamente.');else{controls();operator.refreshControls();owner.refreshControls();openNavigation();}});window.addEventListener('pagehide',()=>invalidate());document.getElementById('logoutButton')?.addEventListener('click',()=>{allowed=false;invalidate('Sesión cerrada.');});
+ root.addEventListener('toggle',()=>{if(!root.open)invalidate();else{controls();operator.refreshControls();owner.refreshControls();}});document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())invalidate(pageWithdrawnMessage('Consultá nuevamente.'));else{controls();operator.refreshControls();owner.refreshControls();openNavigation();}});window.addEventListener('pagehide',()=>invalidate());document.getElementById('logoutButton')?.addEventListener('click',()=>{allowed=false;invalidate('Sesión cerrada.');});
  const permissions=event=>{const caps=event?.detail?.tenantCapabilities,nextAllowed=caps instanceof Set&&caps.has('workforce.employee.read'),nextCanDecide=caps instanceof Set&&caps.has('employee.record.approve');if(event?.detail===lastPermissions&&allowed===nextAllowed&&canDecide===nextCanDecide)return;lastPermissions=event?.detail;allowed=nextAllowed;canDecide=nextCanDecide;if(!allowed)invalidate('Tu acceso no permite revisar el padrón.');else{if(ownNavigationMode)invalidate('Consultá nuevamente tus propuestas guardadas con el acceso vigente.');controls();operator.refreshControls();openNavigation();}};
  document.addEventListener('municontrol:capabilities-ready',permissions);window.MuniControlCapabilityGate?.ready?.then(result=>permissions({detail:result}));
  for(const event of ['mc:native-employee-created','mc:native-employment-changed','mc:native-employment-lifecycle-changed'])document.addEventListener(event,()=>invalidate('Cambió un legajo o su situación. Consultá nuevamente la revisión completa.'));controls();

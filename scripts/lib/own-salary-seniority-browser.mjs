@@ -62,9 +62,9 @@ export async function verifyOwnSalarySeniorityBrowser({handlers,env,actors,setAc
   drop=true;await s('send').click();await idle();
   assert.equal(writes.length,1);const pending=structuredClone(writes[0]);assert.equal(pending.status,201);
   check(await s('recover').isVisible()&&await s('picker').isDisabled()&&await s('period').isDisabled(),'lost response keeps one immutable attempt and prevents retargeting');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   check(await s('content').isHidden()&&await s('years').inputValue()===''&&await s('subject').innerText()==='No hay un legajo seleccionado.','hiding the page clears nominal views and editable fields');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   allowed=false;await revoke();await s('access').click();await idle();
   check(await s('recover').isDisabled()&&await s('picker').isDisabled()&&await s('period').isDisabled(),'revocation prevents consultation or re-send of the pending attempt');
   allowed=true;await restore();await s('access').click();await idle();await s('recover').click();await idle();

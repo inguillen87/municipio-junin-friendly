@@ -1,5 +1,6 @@
 // A role filter selects a published QA case. It never selects the acting identity.
 import { mountManualNovelty } from './developer-homologation-manual.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const endpoint = '/api/internal-developer-homologation';
 const tokenRE = /^[a-f0-9]{64}$/i;
 const monthRE = /^\d{4}-(?:0[1-9]|1[0-2])$/;
@@ -135,7 +136,7 @@ export function mountHomologation(doc, win, fetcher) {
     // ECharts is lazy, same-origin and optional: the accessible counts above are always available.
     if(!doc.defaultView || !win.ResizeObserver)return;
     import('/assets/mc-charts.js').then(({mountChart})=>{
-      if(render!==chartDraw||!active||doc.hidden)return;
+      if(render!==chartDraw||!active||pageWithdrawn(doc))return;
       const host=$('chart');$('chart-wrap').hidden=false;
       host.style.height=Math.max(groups.length*40+30,175)+'px';
       const colors={passed:'#087369',pending:'#a5b4bc',blocked:'#a56619',failed:'#ac4040'};
@@ -240,7 +241,7 @@ export function mountHomologation(doc, win, fetcher) {
   });
   const tick=()=>{if(active && Date.now()>=end)onError(new AccessError(410));};
   const timer=win.setInterval(tick,1000);
-  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){clear();notice('La vista se despejó. Verificaremos tu sesión al regresar.');}else restart();});
+  doc.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn(doc)){clear();notice(pageWithdrawnMessage('Al tocar «Volver a cargar» verificaremos tu sesión.',doc));}else restart();});
   win.addEventListener('pagehide',()=>{clear();notice('Verificando acceso…');});win.addEventListener('pageshow',e=>{if(e.persisted)restart();});
   restart();return {destroy:()=>{clear();win.clearInterval(timer);}};
 }

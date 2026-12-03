@@ -23,6 +23,7 @@ import {mountOwnPayrollNovelties} from './own-payroll-novelties-panel.js';
 import {mountQuickApprovals} from './approvals-quick.js';
 import {mountSacPrepare} from './sac-prepare-panel.js';
 import {attachConceptHelp,attachCostCenterHelp} from './code-name-help.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const API_URL = '/api/internal-payroll-novelties';
 const LOGIN_URL = globalThis.MuniControlRoutes.loginHref('novedades-nomina.html');
@@ -828,13 +829,13 @@ async function loadBootstrap({ quiet = false } = {}) {
 }
 
 async function openBatch(id, { quiet = false } = {}) {
-  if (readBlocked || document.hidden || !hasCapability('payroll.novelty.read') || !hasCapability('payroll.novelty.nominal.read')) return;
+  if (readBlocked || pageWithdrawn() || !hasCapability('payroll.novelty.read') || !hasCapability('payroll.novelty.nominal.read')) return;
   clearBatchDetail();
   const generation = detailReadVersion;
   if (!quiet) setBusy(true, 'Abriendo lote y auditoría…');
   try {
     const payload = await api(`${API_URL}?resource=detail&version=2&id=${encodeURIComponent(id)}`);
-    if (generation !== detailReadVersion || readBlocked || document.hidden) return;
+    if (generation !== detailReadVersion || readBlocked || pageWithdrawn()) return;
     if (payload?.data?.id !== id) throw Error('La respuesta corresponde a otro lote.');
     renderBatchDetail(payload);
   } catch (error) {
@@ -890,12 +891,12 @@ function transitionAttempt(batch, command) {
 }
 
 async function applyTransition(batch, command) {
-  if (pendingWrite || typeof monthlyLocked !== 'undefined' && monthlyLocked() || readBlocked || document.hidden || document.body.dataset.busy==='true'
+  if (pendingWrite || typeof monthlyLocked !== 'undefined' && monthlyLocked() || readBlocked || pageWithdrawn() || document.body.dataset.busy==='true'
       || batch !== reviewedBatch || selectedBatchId !== batch.id || !batch.allowedCommands.includes(command)) return;
   const generation = detailReadVersion, epoch = requestEpoch, scope = principalKey(bootstrapState.principal);
   const reason = byId('rejectReason').value;
   const stillCurrent = () => generation === detailReadVersion && epoch === requestEpoch
-    && !readBlocked && !document.hidden && reviewedBatch === batch && !pendingWrite;
+    && !readBlocked && !pageWithdrawn() && reviewedBatch === batch && !pendingWrite;
   let ready = false;
   setBusy(true,'Comprobando el lote completo y los permisos antes de decidir…');
   try {
@@ -1249,12 +1250,12 @@ async function prepare() {
       }
       if(JSON.stringify(fresh.limits)!==JSON.stringify(bootstrapState.limits)){invalidatePreparedDraft();showMessage('error','Cambió la preparación habilitada','Actualizá la consulta y revisá nuevamente la novedad.');return;}
       const subject=verifyMonthlyEmployee(await api(API_URL+'?resource=employee&version=2&contractId='+encodeURIComponent(review.subject.contractId)),review.subject.contractId);
-      if(epoch!==requestEpoch||readBlocked||document.hidden||preparedNativeReview!==review)return;
+      if(epoch!==requestEpoch||readBlocked||pageWithdrawn()||preparedNativeReview!==review)return;
       if(!sameNativeMonthlySubject(review.subject,subject)){monthlySubject=subject;byId('legajo').value=subject.legajo;invalidatePreparedDraft();renderMonthlySubject();showMessage('error','La persona o el vínculo cambió','Conservamos los datos de la novedad. Validá y revisá nuevamente antes de guardar.');return;}
       ready=true;
     }catch(error){if(!error.stale){monthlySubject=null;invalidatePreparedDraft();renderMonthlySubject();showMessage('error','No se pudo comprobar la preparación',errorMessage(error));}}
     finally{setBusy(false);}
-    if(!ready||epoch!==requestEpoch||readBlocked||document.hidden||preparedNativeReview!==review)return;
+    if(!ready||epoch!==requestEpoch||readBlocked||pageWithdrawn()||preparedNativeReview!==review)return;
   }
   pendingWrite={attempt:monthlyWriteAttempt({url:API_URL+(native?'?version=2':''),command:'prepare',payload:preparedDraft,key:preparedDraftKey,scopeKey:native?review.scopeKey:principalKey(bootstrapState.principal)}),uncertain:false,entryMode:preparedEntryMode,contractVersion:native?'payroll-novelty-batch.v2':'payroll-novelty-batch.v1',...(native?{reviewedSubject:review.subject}:{})};
   await sendPendingWrite();
@@ -1384,7 +1385,7 @@ function legacyNoveltyOperationPending() {
 }
 
 function revealReviewableLegacyBatches() {
-  if (document.hidden || readBlocked || !['payroll.novelty.read','payroll.novelty.nominal.read','payroll.novelty.approve'].every(capability => hasCapability(capability))) return false;
+  if (pageWithdrawn() || readBlocked || !['payroll.novelty.read','payroll.novelty.nominal.read','payroll.novelty.approve'].every(capability => hasCapability(capability))) return false;
   const batches = Array.isArray(bootstrapState?.batches) ? bootstrapState.batches : [];
   const reviewable = batches.some(batch => batch.status === 'submitted' && Array.isArray(batch.allowedCommands)
     && batch.allowedCommands.some(command => command === 'approve' || command === 'reject'));
@@ -1540,11 +1541,11 @@ function initialize() {
   // its content and key, and consulting or resending it stays an explicit action; with a send pending in both spaces nothing is
   // read, as with «Actualizar».
   const reconsult = () => {
-    if (document.hidden || !readBlocked) return;
+    if (pageWithdrawn() || !readBlocked) return;
     if (ownBulkNovelties?.hasPending?.() && legacyNoveltyOperationPending()) return refreshNoveltyWorkspace();
     return loadBootstrap({ quiet: true });
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearConsulted(); else reconsult(); });
+  document.addEventListener(PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn()) clearConsulted(); else reconsult(); });
   byId('noveltyReferenceWorkspace').addEventListener('toggle', event => { if (event.currentTarget.open) reconsult(); });
   window.addEventListener('pagehide', () => {
     clearConsulted();
@@ -1626,8 +1627,8 @@ function initialize() {
     target.querySelector('summary')?.focus({ preventScroll: true });
   });
   // Owner decision 2026-11-05: the own roster and batches load on open and again when the page becomes visible.
-  const ownAutoRefresh=()=>{if(!document.hidden&&!ownBulkNovelties?.hasPending?.())ownBulkNovelties?.refresh();};
-  ownAutoRefresh();document.addEventListener('visibilitychange',ownAutoRefresh);
+  const ownAutoRefresh=()=>{if(!pageWithdrawn()&&!ownBulkNovelties?.hasPending?.())ownBulkNovelties?.refresh();};
+  ownAutoRefresh();document.addEventListener(PAGE_PRIVACY_EVENT,ownAutoRefresh);
   loadBootstrap({ quiet: true }).then(()=> {
     if (hasRequestedBatch) return openRequestedBatch();
     if (['#lotes','#monthlyDecisions'].includes(location.hash)) revealBatchList();

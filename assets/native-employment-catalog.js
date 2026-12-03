@@ -1,6 +1,7 @@
 import {CATALOG_KINDS,catalogProposalInput,catalogReviewInput,catalogDiff,catalogChangeSummary,validateCatalogBootstrap,validateCatalogProposal,validateCatalogReceipt,catalogRegistrationAllowed,catalogErrorGuidance,catalogRetainAttempt} from './native-employment-catalog-model.js';
 import {catalogFileExport,catalogFilePlan,CATALOG_FILE_MAX_BYTES} from './native-employment-catalog-file-model.js';
 import {mountMunicipalOwnerCatalog} from './municipal-owner-catalog-workspace.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const API='/api/internal-employment-catalog',PAGE=50;
 const labels={agreements:'Convenios',categories:'Categorías / clases',organizations:'Sectores',sectors:'Reparticiones'};
 const natural=new Intl.Collator('es',{numeric:true}),displayItems=items=>[...items].sort((a,b)=>CATALOG_KINDS.indexOf(a.kind)-CATALOG_KINDS.indexOf(b.kind)||natural.compare(a.agreementCode||'',b.agreementCode||'')||natural.compare(a.code,b.code)||a.code.localeCompare(b.code));
@@ -30,7 +31,7 @@ export function mountEmploymentCatalog(entry){
  document.body.append(dialog);const $=s=>dialog.querySelector(s);
  let bootstrap=null,draft=null,detail=null,actor=null,scope=null,detailScope=null,pending=null,busy=false,epoch=0,controller=null,kind='agreements',page=0,filePlan=null,fileDraft=null,fileBefore=null,ownerLocked=false;
  const ownerHost=el('div');$('[data-ec-detail]').append(ownerHost);
- const ownerWorkspace=mountMunicipalOwnerCatalog(ownerHost,{isLive:()=>dialog.open&&!document.hidden,onLock:value=>{ownerLocked=value;controls();},onPublished:async()=>{const id=detail?.id;await load();if(id)await loadProposal(id);}});
+ const ownerWorkspace=mountMunicipalOwnerCatalog(ownerHost,{isLive:()=>dialog.open&&!pageWithdrawn(),onLock:value=>{ownerLocked=value;controls();},onPublished:async()=>{const id=detail?.id;await load();if(id)await loadProposal(id);}});
  const clearFile=()=>{filePlan=null;fileDraft=null;fileBefore=null;$('[data-ec-file-status]').textContent='';$('[data-ec-file-input]').value='';$('[data-ec-file-apply]').disabled=true;};
  const say=(text,error=false)=>{$('[data-ec-status]').textContent=text;$('[data-ec-status]').dataset.error=String(error);};
  const changedActor=()=>{ownerWorkspace.forget();pending=null;draft=null;detail=null;bootstrap=null;actor=null;scope=null;detailScope=null;erase();throw Object.assign(Error(),{code:'CATALOG_ACTOR_CHANGED'});};
@@ -153,7 +154,7 @@ export function mountEmploymentCatalog(entry){
  $('[data-ec-detail-close]').addEventListener('click',()=>{detail=null;$('[data-ec-detail]').hidden=true;controls();});
  const close=()=>{ownerWorkspace.suspend();epoch++;controller?.abort();clearFile();if(pending)pending.uncertain=true;busy=false;dialog.close();entry.focus();};
  $('[data-ec-close]').addEventListener('click',close);dialog.addEventListener('cancel',ev=>{ev.preventDefault();close();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){epoch++;controller?.abort();if(pending&&busy)pending.uncertain=true;busy=false;clearFile();controls();}});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn()){epoch++;controller?.abort();if(pending&&busy)pending.uncertain=true;busy=false;clearFile();controls();}});
  entry.addEventListener('click',()=>{if(dialog.open)return;dialog.showModal();load();});
  document.addEventListener('municontrol:capabilities-ready',ev=>{const caps=ev.detail?.tenantCapabilities;if(!Array.isArray(caps))return;if(!caps.includes('workforce.employee.read')){epoch++;controller?.abort();if(pending)pending.uncertain=true;busy=false;erase();say('Tu permiso de consulta cambió. Los datos fueron retirados.',true);}else if(bootstrap){if(!caps.includes('employee.catalog.propose'))bootstrap.permissions.canPropose=false;if(!caps.includes('employee.catalog.approve'))bootstrap.permissions.canReview=false;}controls();});
  document.getElementById('logoutButton')?.addEventListener('click',()=>{ownerWorkspace.forget();epoch++;controller?.abort();busy=false;pending=null;actor=null;scope=null;erase();controls();dialog.close();});

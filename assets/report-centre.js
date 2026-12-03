@@ -11,6 +11,7 @@ import {mountMonthlySummary} from './payroll-monthly-summary.js';
 import {mountPayrollBankGenerator} from './payroll-bank-generator.js';
 import {chartSlot,drawChart} from './mc-chart-loader.js';
 import {mountAuthorizedBudgetStructure} from './budget-structure-workbench.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 function start(){const root=document.getElementById('reportContent');if(!root||root.dataset.centreReady)return;root.dataset.centreReady='true';document.body.classList.add('report-centre-ready');
  const original=[...root.children],head=document.getElementById('resumen');
@@ -77,10 +78,10 @@ function start(){const root=document.getElementById('reportContent');if(!root||r
  const autoRun={haberes(){const query=financial.querySelector('[data-query]'),select=financial.querySelector('[data-dataset]');if(!query||query.hidden||!select||select.disabled)return false;if(!financial.querySelector('[data-result]')?.hidden)return true;const option=latestMonthly(select);if(!option)return true;choose(select,option);query.requestSubmit();return true;},
   'planilla-bancaria'(){const select=banking.querySelector('[data-pbg-dataset]');if(!select||select.disabled||select.options.length<2)return false;if(banking.querySelector('[data-pbg-bank-choice]'))return true;const option=latestMonthly(select);if(!option)return true;choose(select,option);const button=banking.querySelector('[data-pbg-consult]');if(!button||button.disabled)return false;button.click();return true;}};
  let runFor=null,runTries=0;
- const preload=()=>{if(document.hidden)return;const id=root.dataset.activeTask;for(const button of autoload[id]?.()??[])button?.click();
+ const preload=()=>{if(document.hidden||pageWithdrawn())return;const id=root.dataset.activeTask;for(const button of autoload[id]?.()??[])button?.click();
   if(autoRun[id]&&runFor!==id+':done'){if(runFor!==id){runFor=id;runTries=25;}if(autoRun[id]())runFor=id+':done';else if(runTries-->0)setTimeout(preload,600);}};
- document.addEventListener('taskchange',()=>{runFor=null;});document.addEventListener('visibilitychange',()=>{if(!document.hidden)runFor=null;});
- const schedule=()=>setTimeout(preload,0);document.addEventListener('taskchange',schedule);document.addEventListener('visibilitychange',schedule);document.addEventListener('municontrol:capabilities-ready',schedule);schedule();
+ document.addEventListener('taskchange',()=>{runFor=null;});/* Al ocultar la pestaña no se recarga nada; sólo después de un retiro por privacidad y «Volver a cargar» (page-privacy.js). */document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(!pageWithdrawn())runFor=null;});
+ const schedule=()=>setTimeout(preload,0);document.addEventListener('taskchange',schedule);document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(!pageWithdrawn())schedule();});document.addEventListener('municontrol:capabilities-ready',schedule);schedule();
  let source=null,model=null;const $=s=>explorer.querySelector(s),status=$('[data-status]'),result=$('[data-analysis-result]');
  const values=()=>({kind:$('[data-kind]').value,search:$('[data-search]').value,sort:$('[data-sort]').value,from:$('[data-from]').value,to:$('[data-to]').value});
  function years(){if(!source)return;const m=analysisModel(source,{kind:$('[data-kind]').value});explorer.querySelectorAll('[data-years]').forEach(n=>n.hidden=!m.availableYears.length);for(const [attr,label]of [['data-from','Inicio disponible'],['data-to','Último disponible']]){const sel=$('['+attr+']');sel.replaceChildren(node('option',label));sel.firstChild.value='';m.availableYears.forEach(y=>{const o=node('option',String(y));o.value=y;sel.append(o)})}}

@@ -255,7 +255,7 @@ try{
   for(const cause of ['revocation','hidden']){
     reviewRow=await seedDecision();await decide(reviewRow);beforePosts=posts.length;let releaseDetail;holdDetail=new Promise(resolve=>{releaseDetail=resolve;});const detailStarted=new Promise(resolve=>{notifyDetail=resolve;});await host.locator('[data-fn-decision-save]').click();await waitSignal(detailStarted,'held detail for '+cause);notifyDetail=null;
     if(cause==='revocation')await page.evaluate(()=>document.dispatchEvent(new CustomEvent('municontrol:capabilities-ready',{detail:{tenantCapabilities:new Set()}})));
-    else await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+    else await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
     releaseDetail();await page.waitForTimeout(80);assert.equal(posts.length,beforePosts);assert.equal(await host.locator('[data-fn-change-field]').count(),0);assert.equal(await host.locator('[data-fn-reviewed]').isChecked(),false);
     checks.push('a late whole-detail read after '+cause+' cannot restore the comparison or send a decision');
   }

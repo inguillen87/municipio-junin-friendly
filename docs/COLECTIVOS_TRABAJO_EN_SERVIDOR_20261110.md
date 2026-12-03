@@ -1,5 +1,7 @@
 # Jornada y antigüedad: conjuntos recuperables en el servidor
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 ## Comportamiento
 
 La revisión y el registro de un archivo completo se guardan en PostgreSQL. La página envía el archivo una vez, consulta el avance y confirma una comparación completa identificada por su hash. Cerrar, minimizar o cambiar de pantalla no cancela el trabajo guardado.

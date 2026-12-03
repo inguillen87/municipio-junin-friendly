@@ -2,6 +2,7 @@
 // corresponde a una relación vigente. No es una baja: no registra fecha de egreso y conserva toda la historia.
 // Propone una persona y decide otra (permisos y versiones los da el servidor; esta pantalla no los deduce).
 import {VOID_ACKNOWLEDGEMENT,voidUuid,voidProposalInput,voidReviewInput,validateVoidBootstrap,validateVoidProposal,validateVoidReceipt} from './native-employment-void-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const API='/api/internal-employment-void';
 export const VOID_DEFAULT_REASON='Legajo histórico sin relación laboral vigente, retirado del padrón activo por decisión del propietario.';
@@ -30,7 +31,7 @@ export function mountNativeEmploymentVoid(host,{contractId,onApplied}={}){
  let boot=null,detail=null,busy=false,seq=0,closed=false,controller=null;
  // What the person typed survives every re-render (validation messages, busy state), so one click is enough.
  const typed={reason:VOID_DEFAULT_REASON,ack:false,decision:''};
- const live=()=>!closed&&host.isConnected&&!document.hidden;
+ const live=()=>!closed&&host.isConnected&&!pageWithdrawn();
  async function call(url,options={}){
   controller?.abort();controller=new AbortController();
   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{Accept:'application/json',...options.headers},signal:controller.signal});
@@ -99,9 +100,9 @@ export function mountNativeEmploymentVoid(host,{contractId,onApplied}={}){
   const r=finish(receipt);if(r.applied&&typeof onApplied==='function')onApplied();if(valid()){boot=validateVoidBootstrap(await get('bootstrap'),contractId);render(r.text);}});}
  function recover(){const a=attempts.get(contractId);if(!a)return;return run(async valid=>{let receipt;try{receipt=validateVoidReceipt(await get('attempt','&key='+a.key),contractId);}catch(e){if(e.status===404)throw Object.assign(Error('Todavía no hay confirmación de ese envío. Podés consultar otra vez o reenviar el mismo intento.'),{status:404});throw e;}
   const r=finish(receipt);if(r.applied&&typeof onApplied==='function')onApplied();if(valid()){boot=validateVoidBootstrap(await get('bootstrap'),contractId);render(r.text);}});}
- const visibility=()=>{if(document.hidden){seq++;controller?.abort();busy=false;boot=null;detail=null;host.replaceChildren();host.hidden=true;}else if(host.isConnected&&!closed)load();};
- const stop=()=>{closed=true;seq++;controller?.abort();boot=null;detail=null;host.replaceChildren();document.removeEventListener('visibilitychange',visibility);};
- document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',stop,{once:true});document.getElementById('logoutButton')?.addEventListener('click',stop);
+ const visibility=()=>{if(pageWithdrawn()){seq++;controller?.abort();busy=false;boot=null;detail=null;host.replaceChildren();host.hidden=true;}else if(host.isConnected&&!closed)load();};
+ const stop=()=>{closed=true;seq++;controller?.abort();boot=null;detail=null;host.replaceChildren();document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);};
+ document.addEventListener(PAGE_PRIVACY_EVENT,visibility);window.addEventListener('pagehide',stop,{once:true});document.getElementById('logoutButton')?.addEventListener('click',stop);
  load();
  return {load,stop};
 }

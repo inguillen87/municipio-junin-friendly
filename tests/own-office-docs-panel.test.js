@@ -26,7 +26,7 @@ test('la pantalla sólo lee, avisa el avance, no deja descargar sin revisar y ve
  assert.doesNotMatch(panel,/method:\s*'(POST|PUT|PATCH|DELETE)'/);
  assert.match(panel,/loadOwnOfficeSource/);assert.match(panel,/trustedOwnOfficeSource\(review\.source\)/);assert.match(panel,/OWN_OFFICE_REVIEW_MINUTES\*60000/);assert.equal(OWN_OFFICE_REVIEW_MINUTES,15);
  assert.match(panel,/Armando \$\{what\}: \$\{done\} de \$\{total\}/);assert.match(panel,/skipUnapproved:choice===ALL/);
- assert.match(panel,/visibilitychange/);assert.match(panel,/taskchange/);assert.match(panel,/role="status" aria-live="polite"/);
+ assert.match(panel,/PAGE_PRIVACY_EVENT/);assert.doesNotMatch(panel,/visibilitychange/);assert.match(panel,/taskchange/);assert.match(panel,/role="status" aria-live="polite"/);
  // Las lecturas pesadas van de a una: la pantalla no llama a los cierres por su cuenta en paralelo.
  assert.doesNotMatch(panel,/Promise\.all\([^)]*readClose/);assert.match(fs.readFileSync('assets/own-office-docs-client.js','utf8'),/ownReadInOrder\(groups/);
 });

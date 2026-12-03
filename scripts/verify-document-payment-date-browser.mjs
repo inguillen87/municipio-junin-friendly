@@ -70,7 +70,7 @@ try{
   await prepare();await kind.selectOption('payment');await date.fill('2026-09-04');
   if(action==='range'){await page.locator('[name=toNumber]').fill('2');assert.equal(await field.count(),0);await page.getByRole('button',{name:'Aplicar selección'}).click();await field.waitFor();assert.equal(await kind.inputValue(),'not_informed');assert.equal(await date.inputValue(),'');}
   if(action==='permissions')await page.evaluate(()=>document.dispatchEvent(new CustomEvent('municontrol:capabilities-ready',{detail:{tenantCapabilities:[]}})));
-  if(action==='hide')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
+  if(action==='hide')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   if(action==='destroy')await page.evaluate(()=>ui.destroy());
   if(action!=='range')assert.equal(await field.count(),0);checks.push('Cambio de '+action+' retira la declaración; no se traslada a otro contexto.');
  }

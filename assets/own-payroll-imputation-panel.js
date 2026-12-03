@@ -4,6 +4,7 @@ import {OWN_RUN_TYPES,OWN_RUN_NATURES} from './own-payroll-run-workspace-model.j
 import {accountingBankDestination,ACCOUNTING_NET_CREDITORS} from './own-payroll-accounting-model.js';
 import {conceptText} from './code-name-help.js';
 import {SALARY_UNITS} from './native-salary-catalog-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const endpoint='/api/internal-own-payroll-imputation',node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;},statuses={pending:'Pendiente',approved:'Aprobada',rejected:'Rechazada'};
 // Fecha conservada (aaaa-mm-dd) → dd/mm/aaaa; cualquier otro texto queda igual.
 const dayText=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof v==='string'?v:'');return m?m[3]+'/'+m[2]+'/'+m[1]:v;};
@@ -24,7 +25,7 @@ export function mountOwnPayrollImputation(container){
  <div class="imputation-actions"><button type="button" data-imputation-send hidden>Registrar propuesta de imputación</button><button type="button" data-imputation-recover hidden>Consultar el mismo intento</button><button type="button" data-imputation-revise hidden>Revisar de nuevo</button><button type="button" data-imputation-new hidden>Iniciar otra operación</button></div><p data-imputation-receipt role="status" hidden></p>`;
  container.append(host);const $=key=>host.querySelector('[data-imputation-'+key+']');for(const [value,label]of Object.entries(OWN_RUN_TYPES)){const option=node('option',label);option.value=value;$('type').append(option);}
  let active=false,stopped=false,busy=false,seq=0,controller=null,access=null,boot=null,preview=null,detail=null,prepared=null,attempt=null,receipt=null,notFound=false,page=0,filtered=[];
- const live=()=>active&&!stopped&&!document.hidden&&host.isConnected,can=caps=>live()&&caps.every(c=>access?.caps.has(c)),caps=cmd=>[...IMPUTATION_READ,...(IMPUTATION_CAPS[cmd]??[])],sameAttempt=()=>!attempt||access?.key===attempt.accessKey;
+ const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected,can=caps=>live()&&caps.every(c=>access?.caps.has(c)),caps=cmd=>[...IMPUTATION_READ,...(IMPUTATION_CAPS[cmd]??[])],sameAttempt=()=>!attempt||access?.key===attempt.accessKey;
  const status=(message,state='neutral')=>{$('status').textContent=message;$('status').dataset.state=state;};
  function controls(){
   $('access').disabled=busy||!live();
@@ -79,11 +80,11 @@ export function mountOwnPayrollImputation(container){
  $('export-csv').addEventListener('click',()=>perform(async current=>{if(!detail||attempt)throw Error('Abrí una imputación aprobada vigente, sin un envío pendiente.');const old=detail;await session();const fresh=await imputationDetail((await request(endpoint+'?resource=detail&id='+encodeURIComponent(old.proposal.id))).data);if(!current())return;if(fresh.scopeVersion!==old.scopeVersion||fresh.proposal.requestSha256!==old.proposal.requestSha256||fresh.allocationSha256!==old.allocationSha256||fresh.proposal.decision?.revision!==old.proposal.decision?.revision)throw Error('Cambió la distribución; consultá su revisión antes de descargar.');const csv=await approvedImputationCsv(fresh);await session();if(!current())return;const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='distribucion-aprobada-'+fresh.source.group.snapshot.period+'-'+fresh.source.group.snapshot.liquidationType+'-'+fresh.source.fiscalYear+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);status(`Distribución aprobada completa descargada: ${fresh.allocation.conceptCount} conceptos. Copia de control interno.`);}));
  $('search').addEventListener('input',()=>{page=0;showRows();});$('prev').addEventListener('click',()=>{page--;showRows();});$('next').addEventListener('click',()=>{page++;showRows();});$('login').addEventListener('click',()=>location.assign('/acceso?next=%2Fnomina%23imputacion'));
  const task=e=>{active=e.detail?.id==='imputacion';if(active)perform(async()=>{await session();status(attempt?'Se conserva un intento pendiente. Consultalo antes de otra operación.':'Elegí período y tipo para consultar los cierres.');});else suspend('Se retiró la vista al cambiar de tarea. Abrí Imputación propia para comprobar el acceso.');};
- const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Al volver se verifica el acceso de nuevo.');else if(active)task({detail:{id:'imputacion'}});else controls();};
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Al tocar «Volver a cargar» se verifica el acceso de nuevo.'));else if(active)task({detail:{id:'imputacion'}});else controls();};
  const capabilities=()=>suspend('Cambió el acceso. Volvé a consultar para verificar tu cuenta.');
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  const poll=setInterval(()=>{if(live()&&access&&!busy)perform(async()=>{await session(attempt?caps(attempt.body.command):prepared?caps(prepared.command):IMPUTATION_READ);});},20000);
- function stop(){stopped=true;active=false;suspend('Volvé a abrir la página para comprobar la sesión.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);window.removeEventListener('pagehide',stop);}
+ function stop(){stopped=true;active=false;suspend('Volvé a abrir la página para comprobar la sesión.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);window.removeEventListener('pagehide',stop);}
  window.addEventListener('pagehide',stop,{once:true});controls();
  return {destroy(){stop();attempt=null;host.remove();}};
 }

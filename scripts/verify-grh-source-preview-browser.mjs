@@ -122,9 +122,13 @@ try {
   checks.push('Clear removes both selection and old aggregate values, restoring keyboard focus.');
   for (const event of ['municontrol:capabilities-ready', 'visibilitychange']) {
     await reload(); await upload(); delay = 300; const pending = page.waitForRequest('**/api/internal-grh-source-preview'); await submit.click(); await pending;
-    await page.evaluate(name => { if (name === 'visibilitychange') Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event(name)); }, event);
-    await page.waitForTimeout(500); assert.equal(await result.isVisible(), false); assert.equal(await input.inputValue(), '');
-    checks.push('Context change during reading withdraws all state: ' + event + '.');
+    // Ocultar la pestaña ya no corta la lectura en curso (page-privacy.js): termina, y recién vencido el plazo se retira todo.
+    await page.evaluate(name => { if (name === 'visibilitychange') { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); } else document.dispatchEvent(new Event(name)); }, event);
+    await page.waitForTimeout(500);
+    if (event === 'visibilitychange') { await result.waitFor({ state: 'visible' }); await page.evaluate(() => window.MuniControlPagePrivacy.configure({ hiddenMs: 0 })); }
+    assert.equal(await result.isVisible(), false); assert.equal(await input.inputValue(), '');
+    if (event === 'visibilitychange') await page.evaluate(() => { delete document.hidden; ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
+    checks.push(event === 'visibilitychange' ? 'Hiding the tab does not cut the reading; past the limit all state is withdrawn.' : 'Context change during reading withdraws all state: ' + event + '.');
   }
   await reload(); await upload(); await page.evaluate(() => {
     dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));

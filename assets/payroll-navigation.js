@@ -38,6 +38,7 @@ import {mountMonthPrepare,mountMonthStatus} from './month-prepare.js';
 import {mountBatchCalc} from './payroll-batch-calc.js';
 import {mountOwnManualDeliveries} from './own-manual-deliveries-panel.js';
 import {mountOwnOfficeDocs} from './own-office-docs-panel.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 // Sidebar menu (liquidaciones-menu.js adopts the workspace navigation): one accordion per process, a null label is a
 // standalone task, and the order inside each section is the visual order. Anular período precedes Confirmar y anular;
 // confirmation and annulment rules are untouched. Every task id below must be a workspace group.
@@ -119,7 +120,7 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  // Tasks whose consult needs more choices (presentation, jurisdiction, codes): only the month is preselected.
  const monthOnly=['art','f931','horas-convenio','condiciones','familia','reglas'];
  const isPeriodSelector=input=>[...input.attributes].some(attribute=>/^data-[a-z0-9-]+-period$/.test(attribute.name));
- let retries=0;const preload=()=>{if(document.hidden)return;const id=workspaceHost.dataset.activeTask,task=periodTasks[id];
+ let retries=0;const preload=()=>{if(document.hidden||pageWithdrawn())return;const id=workspaceHost.dataset.activeTask,task=periodTasks[id];
   if(id==='calculo'){const field=key=>calculation.querySelector('[data-own-'+key+']'),set=(input,value)=>{input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));};
    const period=field('period'),date=field('date'),type=field('type'),kind=field('kind');
    if(kind&&!kind.value&&[...kind.options].some(o=>o.value==='all'))set(kind,'all');
@@ -144,6 +145,6 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  // el mes se acababa de completar) se da por hecha: si llegara después, vaciaría lo que la persona ya consultó o estaba eligiendo.
  for(const task of Object.values(periodTasks))if(task.load)task.root.querySelector(task.load)?.addEventListener('click',()=>{task.loaded=true;});
  const schedule=()=>{retries=20;setTimeout(preload,0);};document.addEventListener('taskchange',event=>{if(event.detail?.id!==workspaceHost.dataset.activeTask)return;for(const task of Object.values(periodTasks))task.loaded=false;schedule();});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){for(const task of Object.values(periodTasks))task.loaded=false;schedule();}});document.addEventListener('municontrol:capabilities-ready',schedule);schedule();
+ /* Volver a la pestaña ya no recarga: lo cargado se conserva. Sólo después de un retiro por privacidad, «Volver a cargar» vuelve a cargar la tarea abierta (page-privacy.js). */document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(!pageWithdrawn()){for(const task of Object.values(periodTasks))task.loaded=false;schedule();}});document.addEventListener('municontrol:capabilities-ready',schedule);schedule();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();

@@ -76,7 +76,7 @@ try{
  // A tab return starts a new authenticated read. Keep that read separate from
  // the withdrawn request instead of racing both against an arbitrary delay.
  const isBootstrap=request=>request.method()==='GET'&&new URL(request.url()).pathname==='/api/internal-own-payroll-accounting'&&new URL(request.url()).searchParams.get('resource')==='bootstrap';
- const visibility=hidden=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>value});document.dispatchEvent(new Event('visibilitychange'));},hidden);
+ const visibility=hidden=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>value});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);},hidden);
  const waitForHeldBootstrap=()=>once(server,'accounting-bootstrap-held',{signal:AbortSignal.timeout(15000)});
  const beforeVisibilityPosts=posts,oldHeld=waitForHeldBootstrap(),oldRequested=page.waitForRequest(isBootstrap);
  hold=true;await select('refresh').click();const oldRequest=await oldRequested;await oldHeld;assert.ok(held);

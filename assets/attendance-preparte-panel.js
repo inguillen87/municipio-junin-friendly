@@ -1,6 +1,7 @@
 import { verifyPreparte, preparteDuration, reviewedSeconds, dedicationPercent, reviewPreparteSelections } from './attendance-preparte-model.js';
 import { preparteXlsx } from './attendance-preparte-export.js';
 import { referenceStart, monthlyTardiness, reviewPreparteAll, fractionLabel, TARDINESS_DEFAULT } from './attendance-tardiness-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function mountAttendancePreparte(host,{ canUse, unavailableReason=()=>null, period, payrollType, onUse, onDenied }={}) {
   host.classList.add('ap-panel');host.dataset.reviewOnly='true';
@@ -151,12 +152,12 @@ export function mountAttendancePreparte(host,{ canUse, unavailableReason=()=>nul
     if(!response.ok){const error=Object.assign(Error(result.error||'No se pudo consultar el preparte.'),{status:response.status});if([401,403].includes(response.status)){clear();status(error.message,true);onDenied?.(error);}throw error;}
     return verifyPreparte(result,query.period,query.site);
   }
-  async function load(){if(busy||externalBusy||!canUse()||document.hidden)return;
+  async function load(){if(busy||externalBusy||!canUse()||pageWithdrawn())return;
     if(data&&!current()&&[...decisions.values()].some(v=>v.selected||v.cap)&&!window.confirm('¿Cambiar de mes o punto y descartar las decisiones anteriores? Las novedades de la planilla se conservan.'))return;
     const query=context(),token=++serial;busy=true;controls();status('Reconstruyendo el mes completo desde Neon…');
     try{const result=await read(query);if(token!==serial||query.period!==period()||query.site!==context().site)return;
       const loadedExceptions=await readExceptions(query.period);if(token!==serial||query.period!==period()||query.site!==context().site)return;
-      if(!canUse()||document.hidden){clear();status('El acceso o la visibilidad cambió. Consultá nuevamente antes de continuar.',true);return;}
+      if(!canUse()||pageWithdrawn()){clear();status('El acceso cambió o se retiraron los datos. Consultá nuevamente antes de continuar.',true);return;}
       const tdKept=new Map();for(const row of result.rows){const prior=tdDecisions.get(row.key);if(current()&&prior?.edited&&data.rows.find(r=>r.key===row.key)?.evidenceHash===row.evidenceHash)tdKept.set(row.key,{...prior});}
       const previous=current()?new Map(data.rows.map(row=>[row.key,row])):new Map(),kept=new Map();let retained=0,reset=0;
       for(const row of result.rows){const prior=decisions.get(row.key);if(previous.has(row.key)&&prior&&(prior.edited||prior.selected)){
@@ -171,9 +172,9 @@ export function mountAttendancePreparte(host,{ canUse, unavailableReason=()=>nul
     }catch(error){if(token===serial)status(error.message,true);}finally{busy=false;controls();}
   }
   const reviewState=()=>JSON.stringify([[...decisions].map(([key,value])=>[key,value.selected,value.hours,value.cap,value.percent]),[...tdDecisions].map(([key,value])=>[key,value.selected,value.start]),$('[data-ap-reference]').value,$('[data-ap-reviewed]').checked]);
-  async function withCurrent(action){if(busy||externalBusy||!canUse()||!current()||document.hidden)return;const original=data,token=serial,review=reviewState();busy=true;controls();status('Verificando que el corte no cambió…');
+  async function withCurrent(action){if(busy||externalBusy||!canUse()||!current()||pageWithdrawn())return;const original=data,token=serial,review=reviewState();busy=true;controls();status('Verificando que el corte no cambió…');
     try{const latest=await read({period:original.period,site:original.site.key},original.evidenceHash);if(token!==serial)return;
-      if(!canUse()||document.hidden){clear();status('El acceso o la visibilidad cambió. Consultá nuevamente antes de continuar.',true);return;}
+      if(!canUse()||pageWithdrawn()){clear();status('El acceso cambió o se retiraron los datos. Consultá nuevamente antes de continuar.',true);return;}
       if(externalBusy||review!==reviewState())throw Error('La selección o su revisión cambió durante la consulta. Revisá nuevamente antes de continuar.');
       if(!current()||latest.evidenceHash!==original.evidenceHash||JSON.stringify(latest.rows)!==JSON.stringify(original.rows))throw Error('El origen cambió. Consultá nuevamente y revisá las decisiones.');
       if([...tdDecisions.values()].some(v=>v.selected)){const latestExceptions=await readExceptions(original.period);if(token!==serial)return;
@@ -187,7 +188,7 @@ export function mountAttendancePreparte(host,{ canUse, unavailableReason=()=>nul
     status(review.valid?'Selección revisada. Podés agregar todas las filas seleccionadas como borrador.':'Corregí los datos indicados antes de agregar la selección.',!review.valid);
   });
   $('[data-ap-use]').addEventListener('click',()=>{
-    if(busy||externalBusy||!canUse()||!current()||document.hidden)return;
+    if(busy||externalBusy||!canUse()||!current()||pageWithdrawn())return;
     let rows;try{if(payrollType()!=='monthly')throw Error('Este preparte genera novedades mensuales. Elegí Mensual arriba.');const review=selectionReview();showCorrections(review);if(!review.valid){status('Corregí todas las incidencias indicadas; no se agregó ninguna fila.',true);return;}rows=review.rows;}
     catch(error){status(error.message,true);return;}
     if(!window.confirm(`¿Agregar ${rows.length} filas revisadas a la planilla del mes ${data.period}? Todavía no se guardará ni liquidará nada.`))return;
@@ -209,7 +210,7 @@ export function mountAttendancePreparte(host,{ canUse, unavailableReason=()=>nul
   $('[data-ap-reference]').addEventListener('input',()=>{$('[data-ap-reviewed]').checked=false;refreshCorrections();});
   $('[data-ap-reviewed]').addEventListener('change',refreshCorrections);
   $('[data-ap-site]').addEventListener('change',()=>{serial++;clearCorrections();if(data)status('La fuente cambió: consultá nuevamente antes de continuar.',true);controls();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+  document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())clear();});
   controls();return {clear,setDisabled(value){externalBusy=Boolean(value);controls();},refreshAccess:controls,
     periodChanged(){serial++;clearCorrections();if(!data&&busy)status('Cambió el período. Consultá nuevamente el mes elegido.',true);if(data)status(current()?'Volviste al mes consultado. Las decisiones se conservan.':'El mes cambió. El preparte anterior se conserva, pero no puede trasladarse ni descargarse para otro período.',!current());controls();}};
 }

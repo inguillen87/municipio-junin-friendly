@@ -1,5 +1,6 @@
 import { monthlySummaryData, monthlySummaryRevision, monthlySummaryFilter, monthlyDecimal, monthlyClosure, monthlyType, monthlyObservations, sourceMonthlyPeriod, validMonthlyPeriod, monthlySummaryPeriodSelection, MUTUAL_RETENTIONS_PRESET, mutualRetentionCandidates, mutualRetentionsView, mutualDecimal } from './payroll-monthly-summary-model.js';
 import { monthlySummaryXlsx, monthlySummaryPdf, mutualRetentionsXlsx, mutualRetentionsPdf } from './payroll-monthly-summary-export.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const ENDPOINT = '/api/internal-payroll-monthly-source-summary';
 const PAGE_SIZE = 50;
@@ -63,7 +64,7 @@ export function mountMonthlySummary(host) {
   let catalog = null, data = null, queriedAt = null, busy = false, generation = 0, controller = null, page = 1, suspended = false;
   let mutualCodes = [], mutualChoiceData = null, mutualError = false;
   $('[data-mr-origin]').textContent = MUTUAL_RETENTIONS_PRESET.source + ' · Códigos: ' + MUTUAL_RETENTIONS_PRESET.codes.join(', ') + '.';
-  const available = () => !suspended && host.isConnected && !host.closest('[hidden]') && document.visibilityState !== 'hidden';
+  const available = () => !suspended && host.isConnected && !host.closest('[hidden]') && !pageWithdrawn();
   const selectedIds = () => [...host.querySelectorAll('[data-ms-id]:checked')].map(n => n.value).sort();
   const view = () => monthlySummaryFilter(data, { search: $('[data-ms-search]').value, status: $('[data-ms-filter]').value });
   function controls() {
@@ -235,8 +236,8 @@ export function mountMonthlySummary(host) {
     } catch (error) { if (valid(job)) { if (error.exportOnly) status.textContent = message(error); else failure(error); } }
     finally { if (job.seq === generation) { busy = false; controls(); } }
   }));
-  function hidden() { if (available() || (!busy && !data)) return; cancel(); clearResult(); controls(); status.textContent = document.visibilityState === 'hidden' ? 'La consulta se canceló al ocultar la pestaña. Consultá nuevamente el resumen para continuar.' : 'Consultá nuevamente el resumen para continuar.'; }
-  document.addEventListener('taskchange', hidden); document.addEventListener('visibilitychange', hidden);
+  function hidden() { if (available() || (!busy && !data)) return; cancel(); clearResult(); controls(); status.textContent = pageWithdrawn() ? pageWithdrawnMessage('Consultá nuevamente el resumen para continuar.') : 'Consultá nuevamente el resumen para continuar.'; }
+  document.addEventListener('taskchange', hidden); document.addEventListener(PAGE_PRIVACY_EVENT, hidden);
   // Scope changes must discard a snapshot even when no request is in flight.
   document.addEventListener('municontrol:capabilities-ready', () => { if (!catalog && !data && !busy) return; cancel(); clearResult(); catalog = null; $('[data-ms-selection]').hidden = true; $('[data-ms-sources]').replaceChildren(); controls(); status.textContent = 'El acceso se actualizó. Consultá nuevamente las liquidaciones disponibles.'; });
   window.addEventListener('pagehide', () => { suspended = true; hidden(); });

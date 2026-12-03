@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { mountAttendanceAreaScopes, AREA_SCOPES_CONTEXT_EVENT, aasInstant } from '../assets/attendance-area-scopes-panel.js';
 import { areaScopeIdentity } from '../assets/attendance-area-scopes-model.js';
 import { PayrollPanelElement as Element, payrollPanelEvents as events } from './fixtures/payroll-panel-dom.js';
+import { hidePageBeyondLimit, hidePageBriefly, returnAndReload } from './helpers/page-privacy.js';
 import { id, TENANT, OTHER_TENANT, ADMIN_EMAIL, unit, otherUnit, sector, member, scope, reading } from './fixtures/attendance-area-scopes-synthetic.js';
 
 const instant = '2026-11-19T12:00:05+00:00';
@@ -181,14 +182,15 @@ test('la cuenta propia, una cuenta no activa y una sesión de sólo consulta no 
   await reader.q('rows').querySelector('[data-aas-withdraw]').emit('click'); assert.equal(reader.posts().length, 0);
 });
 
-test('retira los datos cuando la pestaña se oculta, cambian los permisos, cambia el municipio o se sale de la sección', async () => {
+test('retira los datos cuando la pestaña queda oculta más del plazo, cambian los permisos, cambia el municipio o se sale de la sección', async () => {
   const h = harness(); await h.start();
   const withdrawn = () => { assert.equal(h.rows().length, 0); assert.deepEqual(h.q('account').children.map(option => option.value), ['']); assert.equal(h.q('workspace').hidden, true);
     assert.doesNotMatch(text(h), /example\.invalid|Cuenta sintética|Nota sintética|Repartición sintética/); };
-  h.doc.hidden = true; h.docEvents.dispatch('visibilitychange');
+  assert.equal(hidePageBriefly(h.doc, h.docEvents.dispatch), false); assert.equal(h.rows().length, 1, 'ocultar un rato no retira nada');
+  hidePageBeyondLimit(h.doc, h.docEvents.dispatch);
   withdrawn(); assert.match(h.q('status').textContent, /Se retiraron los datos de la pantalla/);
   const before = h.requests.length; await h.click('refresh'); assert.equal(h.requests.length, before, 'oculta, no consulta');
-  h.doc.hidden = false; await h.click('refresh'); await h.edit('account', id(10)); assert.equal(h.rows().length, 1);
+  returnAndReload(h.doc, h.docEvents.dispatch); await h.click('refresh'); await h.edit('account', id(10)); assert.equal(h.rows().length, 1);
   h.docEvents.dispatch('municontrol:capabilities-ready');
   withdrawn(); assert.match(h.q('status').textContent, /Cambió el acceso/);
   // Otro municipio en el filtro de administración: se retira lo anterior y se lee el nuevo.

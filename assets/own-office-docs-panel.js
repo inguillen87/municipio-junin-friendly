@@ -11,6 +11,7 @@ import {countWords} from './count-words.js';
 import {loadOwnOfficeSource,ownOfficeCatalogNames} from './own-office-docs-client.js';
 import {trustedOwnOfficeSource} from './own-office-docs-source.js';
 import {ownOfficePlanilla,ownOfficeInforme,ownOfficeSummary,ownOfficeConceptListing,ownOfficeConceptChoices,ownOfficeCoverageText,OWN_OFFICE_ABSENT} from './own-office-docs-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 export const OWN_OFFICE_ANCHOR='documentos-expediente';
 /** Pasado este tiempo desde la revisión hay que volver a revisar antes de descargar: una emisión pudo retirarse. */
@@ -66,7 +67,7 @@ export function mountOwnOfficeDocs(host){
  host.className='own-office';if(!document.getElementById(OWN_OFFICE_ANCHOR))host.id=OWN_OFFICE_ANCHOR;host.innerHTML=HTML;
  const $=key=>host.querySelector('[data-office-'+key+']');
  let access=null,catalog=null,review=null,busy=false,active=false,stopped=false,epoch=0,controller=null,expired='';
- const live=()=>active&&!stopped&&!document.hidden,allowed=()=>live()&&access&&hasOwnRunAccess(access.caps,OWN_RECEIPT_READ);
+ const live=()=>active&&!stopped&&!pageWithdrawn(),allowed=()=>live()&&access&&hasOwnRunAccess(access.caps,OWN_RECEIPT_READ);
  const status=(text,state='neutral')=>{$('status').textContent=text;$('status').dataset.state=state;};
  const scope=()=>({jurisdiction:$('jurisdiction').value,types:$('type').value===ALL?null:[$('type').value]});
  function controls(){
@@ -198,11 +199,11 @@ export function mountOwnOfficeDocs(host){
  $('emission').addEventListener('change',()=>invalidate('Cambiaron los recibos de origen. Tocá «Revisar el mes».'));
  for(const key of ['type','jurisdiction'])$(key).addEventListener('change',describeScope);$('concept').addEventListener('change',describeConcept);
  $('form').addEventListener('submit',event=>event.preventDefault());
- const hidden=()=>{if(document.hidden)invalidate('Se retiraron los datos al ocultar la página. Volvé a revisar el mes.',{sensitive:true});else controls();};
+ const hidden=()=>{if(pageWithdrawn())invalidate(pageWithdrawnMessage('Volvé a revisar el mes.'),{sensitive:true});else controls();};
  const task=event=>{active=event.detail?.id==='reportes';if(!active)invalidate('Se retiraron los datos al cambiar de tarea.',{sensitive:true});else controls();};
  const logout=()=>invalidate('Se retiraron los datos al cerrar la sesión.',{sensitive:true});
  const revoke=event=>{const caps=ownRunEventCapabilities(event.detail?.tenantCapabilities);if(!hasOwnRunAccess(caps,OWN_RECEIPT_READ))invalidate('Se retiraron los datos porque cambiaron los permisos.',{sensitive:true});else if(access){access.caps=caps;controls();}};
- document.addEventListener('visibilitychange',hidden);document.addEventListener('taskchange',task);document.addEventListener('municontrol:capabilities-ready',revoke);document.getElementById('logoutButton')?.addEventListener('click',logout);
- window.addEventListener('pagehide',()=>{stopped=true;active=false;invalidate('Página cerrada.',{sensitive:true});document.removeEventListener('visibilitychange',hidden);document.removeEventListener('taskchange',task);document.removeEventListener('municontrol:capabilities-ready',revoke);document.getElementById('logoutButton')?.removeEventListener('click',logout);},{once:true});
+ document.addEventListener(PAGE_PRIVACY_EVENT,hidden);document.addEventListener('taskchange',task);document.addEventListener('municontrol:capabilities-ready',revoke);document.getElementById('logoutButton')?.addEventListener('click',logout);
+ window.addEventListener('pagehide',()=>{stopped=true;active=false;invalidate('Página cerrada.',{sensitive:true});document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);document.removeEventListener('taskchange',task);document.removeEventListener('municontrol:capabilities-ready',revoke);document.getElementById('logoutButton')?.removeEventListener('click',logout);},{once:true});
  controls();
 }

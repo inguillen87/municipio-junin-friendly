@@ -4,6 +4,7 @@ import {AGREEMENT_LABELS,parameterMoney,PARAMETER_CONTRACT,PARAMETER_SOURCE_SHA}
 import {catalogScope,catalogActivationReview,sameCatalogActivationReview,catalogActivationAttempt,assertCatalogActivationReceipt} from '../../lib/payroll-catalog-review.js';
 import {parameterRequest,ParameterRequestError} from './payroll-parameter-client.js';
 import {catalogRequest} from './payroll-catalog-client.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from '../../assets/page-privacy-shim.js';
 const style=`
 [data-payroll-catalog] .pc-heading{display:flex;gap:18px;justify-content:space-between;align-items:start;flex-wrap:wrap}
 [data-payroll-catalog] .pc-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:16px 0}
@@ -32,20 +33,20 @@ export default function PayrollCatalog({proposal,revoked=false,onDenied,request=
   // button: nothing is resent or recovered without the person asking.
   const withdrawn=useRef(false),away=useRef(false),due=useRef(false),recheck=useRef(null),revokedNow=useRef(revoked);
   deny.current=onDenied;revokedNow.current=revoked;
-  function returning(){if(!due.current||!away.current||lock.current||!live.current||document.hidden||revokedNow.current)return;due.current=false;recheck.current?.(true);}
+  function returning(){if(!due.current||!away.current||lock.current||!live.current||pageWithdrawn()||revokedNow.current)return;due.current=false;recheck.current?.(true);}
   function withdraw(){generation.current++;withdrawn.current=true;setData(null);setPreview(null);setReview(null);setConfirm(false);setChecked(false);setDenied(true);}
   useEffect(()=>{live.current=true;const logout=()=>{away.current=false;withdraw();live.current=false;};
-    const hide=()=>{if(document.hidden){if(!withdrawn.current)away.current=true;withdraw();}else{due.current=true;returning();}};const pagehide=()=>withdraw();
+    const hide=()=>{if(pageWithdrawn()){if(!withdrawn.current)away.current=true;withdraw();}else{due.current=true;returning();}};const pagehide=()=>withdraw();
     document.getElementById('logoutButton')?.addEventListener('click',logout);
-    document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',pagehide);
-    return()=>{live.current=false;generation.current++;document.getElementById('logoutButton')?.removeEventListener('click',logout);document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',pagehide);};},[]);
+    document.addEventListener(PAGE_PRIVACY_EVENT,hide);window.addEventListener('pagehide',pagehide);
+    return()=>{live.current=false;generation.current++;document.getElementById('logoutButton')?.removeEventListener('click',logout);document.removeEventListener(PAGE_PRIVACY_EVENT,hide);window.removeEventListener('pagehide',pagehide);};},[]);
   useEffect(()=>{if(revoked){away.current=false;withdraw();}},[revoked]);
   useEffect(()=>{generation.current++;setPreview(null);setReview(null);setConfirm(false);setChecked(false);},[proposal?.id,proposal?.version,proposal?.status,proposal?.draft]);
   useEffect(()=>{if(confirm)dialog.current?.showModal();else dialog.current?.close();},[confirm]);
-  function current(g){return live.current&&!document.hidden&&g===generation.current;}
+  function current(g){return live.current&&!pageWithdrawn()&&g===generation.current;}
   function insist(g){if(!current(g))throw new ParameterRequestError('La revisión ya no está disponible.',409,'CATALOG_VIEW_WITHDRAWN');}
   function tell(text,error=false){if(live.current){setNotice(text);setBad(error);}}
-  async function act(fn){if(!live.current||document.hidden||lock.current)return;lock.current=true;setBusy(true);try{await fn();}catch(e){
+  async function act(fn){if(!live.current||pageWithdrawn()||lock.current)return;lock.current=true;setBusy(true);try{await fn();}catch(e){
     if(live.current&&e.code!=='CATALOG_VIEW_WITHDRAWN'){tell(e.message||'La operación no se completó.',true);setPreview(null);setReview(null);setConfirm(false);setChecked(false);
       if([401,403].includes(e.status)){away.current=false;withdraw();deny.current?.(e);}}
   }finally{lock.current=false;if(live.current)setBusy(false);returning();}}

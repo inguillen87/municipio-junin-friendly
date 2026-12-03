@@ -10,6 +10,7 @@ export function mixedAdoptionOperatorSummary(cohort){
 }
 import {appendAdoptionChanges} from './employment-adoption-changes-ui.js';
 import {municipalAdoptionReviewHref,shortMunicipalAdoptionId,resolveMunicipalAdoptionNavigation} from './municipal-adoption-navigation-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const API='/api/internal-municipal-adoption',issue=(message,status,code)=>Object.assign(Error(message),{status,code});
 export function mountMunicipalAdoptionOperator(host,{isLive}={}){
  if(!host)return;
@@ -25,10 +26,10 @@ export function mountMunicipalAdoptionOperator(host,{isLive}={}){
  <label>Fundamento de la decisión<textarea data-ao-decision-reason required minlength="10" maxlength="1000" rows="3"></textarea></label>
  <label class="ap-confirm"><input type="checkbox" data-ao-confirm required>Revisé todos los contratos de esta propuesta y el documento de respaldo; confirmo esta decisión completa</label><button type="submit" class="button primary" data-ao-send disabled>Guardar decisión completa</button></form></section></section>`;
  const $=key=>host.querySelector('[data-ao-'+key+']');let allowed=false,busy=false,epoch=0,controller=null,queue=null,detail=null,page=1,pending=null,retryReady=false,actor=null;
- const live=()=>allowed&&!document.hidden&&!$('panel').hidden&&host.isConnected&&isLive?.(),say=t=>{$('status').textContent=t;};
+ const live=()=>allowed&&!pageWithdrawn()&&!$('panel').hidden&&host.isConnected&&isLive?.(),say=t=>{$('status').textContent=t;};
  const filtered=()=>detail?detail.review.rows.filter(r=>[r.name,r.legajo].some(v=>(v??'').toLocaleLowerCase('es').includes($('search').value.toLocaleLowerCase('es')))):[];
  function controls(){
-  const enabled=live()&&!busy;$('open').disabled=!allowed||busy||document.hidden||!isLive?.();$('load').disabled=!enabled||!!pending;
+  const enabled=live()&&!busy;$('open').disabled=!allowed||busy||pageWithdrawn()||!isLive?.();$('load').disabled=!enabled||!!pending;
   host.querySelectorAll('[data-ao-proposal]').forEach(b=>b.disabled=!enabled||!!pending||b.dataset.eligible!=='true');
   host.querySelectorAll('[data-ao-link]').forEach(a=>{a.setAttribute('aria-disabled',String(!enabled||!!pending));a.tabIndex=enabled&&!pending?0:-1;});
   for(const e of $('form').querySelectorAll('select,textarea,input,button'))e.disabled=!enabled||!!pending||!detail||detail.proposal.status!=='pending';
@@ -123,7 +124,7 @@ export function mountMunicipalAdoptionOperator(host,{isLive}={}){
  $('prev').addEventListener('click',()=>{if(detail&&page>1){--page;paintRows();}});$('next').addEventListener('click',()=>{if(detail&&page*25<filtered().length){++page;paintRows();}});
  $('open').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('open').setAttribute('aria-expanded',String(!$('panel').hidden));if($('panel').hidden)withdraw();else controls();});
  const permissions=e=>{const c=e?.detail?.tenantCapabilities,has=k=>c instanceof Set?c.has(k):Array.isArray(c)&&c.includes(k);allowed=has('workforce.employee.read')&&has('employee.record.approve');if(!allowed)withdraw('Tu cuenta no tiene permiso para decidir adopciones.');else controls();};
- document.addEventListener('municontrol:capabilities-ready',permissions);window.MuniControlCapabilityGate?.ready?.then(v=>permissions({detail:v}));document.addEventListener('visibilitychange',()=>{if(document.hidden)withdraw('Datos retirados al ocultar la pantalla. Consultá el mismo intento si quedó pendiente.');else controls();});window.addEventListener('pagehide',()=>withdraw());
+ document.addEventListener('municontrol:capabilities-ready',permissions);window.MuniControlCapabilityGate?.ready?.then(v=>permissions({detail:v}));document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())withdraw(pageWithdrawnMessage('Consultá el mismo intento si quedó pendiente.'));else controls();});window.addEventListener('pagehide',()=>withdraw());
  document.getElementById('logoutButton')?.addEventListener('click',()=>{allowed=false;withdraw('Sesión cerrada.');});window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue='';}});
  for(const event of ['mc:native-employee-created','mc:native-employment-changed','mc:native-employment-lifecycle-changed'])document.addEventListener(event,()=>withdraw('Cambió un contrato. Consultá sus antecedentes nuevamente.'));
  controls();return{invalidate:withdraw,refreshControls:controls,openNavigation};

@@ -1,5 +1,7 @@
 # Auxiliares desde una clase de referencia propia
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El módulo 6 de Noelia describe bases auxiliares vinculadas a clases específicas y factores documentados. El programa propio ya admitía esa fuente; el editor ahora permite preparar la regla y su entrada en conjunto, sin volver a escribir el importe de la escala en cada convenio.
 
 En **Nómina → Reglas de cálculo → Preparar reglas**:

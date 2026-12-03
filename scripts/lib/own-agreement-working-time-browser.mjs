@@ -116,9 +116,9 @@ export async function verifyAgreementWorkingTimeBrowser({handlers,env,actors,set
     await s('confirm').check();drop=true;await s('send').click();await idle();assert.equal(writes.length,1);
     const pending=structuredClone(writes[0]);assert.equal(pending.body.items.length,count);assert.deepEqual(pending.body.items,changed);assert.equal(pending.status,201);assert.ok(await s('recover').isVisible());assert.ok(await s('retry').isHidden());
     check(true,'actual HTTP interruption after commit preserves all rows including last-page zero and does not automatically replay POST');
-    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
     assert.ok(await s('content').isHidden());assert.equal(await s('rows').innerText(),'');
-    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));});
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
     await inFlight.drain();allowed=false;await revoke();await s('access').click();await idle();await inFlight.drain();assert.ok(await s('recover').isDisabled());assert.equal(writes.length,1);
     check(true,'hiding and real SQL linkage revocation clear all visible preparation and block pending replay without changing original body/key');
     await inFlight.drain();allowed=true;await restore();await s('access').click();await idle();await s('recover').click();await idle();await inFlight.drain();assert.ok(await s('receipt').isVisible());assert.equal(writes.length,1);assert.deepEqual(writes[0],pending);assert.ok(reads.some(r=>r.resource==='attempt'));

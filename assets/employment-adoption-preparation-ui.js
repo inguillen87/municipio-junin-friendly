@@ -4,6 +4,7 @@ import {MIXED_ADOPTION_COHORT,MIXED_ADOPTION_INPUT_VERSION} from './employment-a
 import {verifySourceDeclarations} from './employment-source-declarations.js';
 import {originalRegistryFactsAllowed,originalRegistryFactsCounts} from './employment-adoption-original-facts.js';
 import {adoptionReviewScope} from './employment-adoption-review-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const API='/api/internal-employment-adoption';
 const issue=(message,status,code)=>Object.assign(Error(message),{status,code});
@@ -64,12 +65,12 @@ export function mountAdoptionPreparation(host,{isLive,onAuthorityLost}={}){
   }
   if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.textContent='Sin coincidencias. La propuesta conserva el padrón completo.';tr.append(td);$('jurisdiction-rows').append(tr);}
  }
- const live=()=>readAllowed&&!document.hidden&&!panel.hidden&&host.isConnected&&isLive?.();
+ const live=()=>readAllowed&&!pageWithdrawn()&&!panel.hidden&&host.isConnected&&isLive?.();
  const say=text=>{$('status').textContent=text;};
  function controls(){
   $('intro').textContent=review?.source.operationalCohort?.version===MIXED_ADOPTION_COHORT?'La propuesta conserva todos los contratos conocidos del alcance mixto y la cobertura de los registros pendientes. Guardarla no adopta ni liquida. La decisión posterior requiere una autorización vigente: revisión independiente o aprobación explícita del propietario en su propio apartado.':'La propuesta conserva todos los contratos del alcance elegido: personal activo o fuente histórica completa. El alcance y sus cantidades se muestran antes de guardar. Guardarla no adopta contratos ni habilita liquidaciones. Otra persona debe revisarla y decidirla en Revisar propuestas de adopción.';
   const enabled=live()&&!busy;
-  $('open').disabled=busy||!readAllowed||document.hidden||!review||!isLive?.();
+  $('open').disabled=busy||!readAllowed||pageWithdrawn()||!review||!isLive?.();
   $('load').disabled=!enabled||!review;
   for(const n of $('form').querySelectorAll('input,textarea,select,button'))n.disabled=!enabled||!prepareAllowed||!bootstrap?.canPrepare||!!pending;
   const counts=jurisdictionCounts();$('jurisdiction').required=!registryMode&&counts.pending>0;
@@ -241,7 +242,7 @@ export function mountAdoptionPreparation(host,{isLive,onAuthorityLost}={}){
  $('open').addEventListener('click',()=>{panel.hidden=!panel.hidden;$('open').setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden)withdraw();else controls();});
  const permissions=event=>{const caps=event?.detail?.tenantCapabilities;readAllowed=caps instanceof Set?caps.has('workforce.employee.read'):Array.isArray(caps)&&caps.includes('workforce.employee.read');prepareAllowed=caps instanceof Set?caps.has('employee.record.propose'):Array.isArray(caps)&&caps.includes('employee.record.propose');if(!readAllowed)withdraw('Tu permiso de consulta cambió. Los datos fueron retirados.');else if(!prepareAllowed)withdraw('Tu permiso para preparar cambió. Se retiraron las declaraciones; consultá el mismo intento si quedó pendiente.');else controls();};
  document.addEventListener('municontrol:capabilities-ready',permissions);window.MuniControlCapabilityGate?.ready?.then(result=>permissions({detail:result}));
- document.addEventListener('visibilitychange',()=>{if(document.hidden)withdraw('Datos retirados al ocultar la pantalla. Consultá el mismo intento si quedó pendiente.');});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())withdraw(pageWithdrawnMessage('Consultá el mismo intento si quedó pendiente.'));});
  window.addEventListener('pagehide',()=>withdraw());document.getElementById('logoutButton')?.addEventListener('click',()=>{readAllowed=false;withdraw('Sesión cerrada. Recuperá cualquier intento con su acceso original.');});
  window.addEventListener('beforeunload',event=>{if(pending){event.preventDefault();event.returnValue='';}});
  controls();return{setReview(value){const same=review&&value&&review.snapshot===value.snapshot&&adoptionReviewScope(review.scope)===adoptionReviewScope(value.scope);review=value;if(!same){bootstrap=null;registryMode=false;operationalMode=false;operativeReview=null;$('original-ack').checked=false;$('form').hidden=true;$('history').hidden=true;clearJurisdictions();$('jurisdiction').value='';clearFacts();$('confirm').checked=false;}controls();},invalidate(){review=null;withdraw();}};

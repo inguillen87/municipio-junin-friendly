@@ -115,7 +115,7 @@ try{
     await panel.locator('[data-ap-corrections]').screenshot({path:out+'/corrections-'+width+'.png'});
   }
   checks.push('60 selected row corrections survive filtering and pages; correction focuses the last row; edits renew review and block partial transfer');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   assert.equal(await panel.locator('[data-ap-correction-list] li').count(),0);assert.equal(await panel.locator('tr[data-ap-key]').count(),0);
   checks.push('hiding the page withdraws preparte rows, corrections and documentary confirmation');
 
@@ -139,7 +139,7 @@ try{
   await page.locator('#intake').waitFor({state:'hidden'});assert.equal(laterDownloads,0);assert.equal(await page.locator('#rows>tr').count(),0);assert.equal(f.state.writes,0);
   checks.push('concept invalidation and fresh server revocation prevent the report and clear the private preview');
   const writePosts=()=>posts.filter(p=>p.body.command==='grhPrepare');
-  const hidden=async value=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{value,configurable:true});document.dispatchEvent(new Event('visibilitychange'));},value);
+  const hidden=async value=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{value,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);},value);
   denied=false;await page.locator('#recheckAccess').click();await page.locator('#entryFields:enabled').waitFor();
   assert.equal(await page.locator('#previewPanel').isVisible(),false);assert.equal(await page.locator('#downloadIncidents').isDisabled(),true);assert.equal(writePosts().length,0);
   assert.equal(await page.locator('#file').evaluate(e=>e.files.length),0);

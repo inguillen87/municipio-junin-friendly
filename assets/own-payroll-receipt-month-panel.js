@@ -91,7 +91,7 @@ export function mountOwnReceiptMonth(section,hooks){
  function clear(){const was=running;forget();$('reason').value='';$('status').textContent=was?'Se interrumpió la operación del mes. Lo que ya se había conservado o decidido quedó guardado: volvé a «Consultar el mes entero» para seguir desde ahí, sin repetir nada.':'';$('status').dataset.state=was?'warning':'neutral';}
  const partText=p=>`Parte ${p.number} de ${p.total}`+(p.total>p.number?' (estimado)':'');
  function onProgress(p){
-  if(p.step==='preview'){progress(p.doneRecords,p.expectedCount);say(`${partText(p)}: calculando y verificando ${howMany(p.recordCount,'recibo','recibos')}… Llevamos ${p.doneRecords} de ${p.expectedCount} recibos del mes conservados. Dejá esta pestaña a la vista.`);}
+  if(p.step==='preview'){progress(p.doneRecords,p.expectedCount);say(`${partText(p)}: calculando y verificando ${howMany(p.recordCount,'recibo','recibos')}… Llevamos ${p.doneRecords} de ${p.expectedCount} recibos del mes conservados. Podés cambiar de pestaña: la conservación sigue.`);}
   else if(p.step==='smaller')say(`${partText(p)}: los recibos pesan más de lo previsto; se vuelve a armar con ${howMany(p.perPart,'recibo','recibos')}. No se recortó nada.`);
   else if(p.step==='prepare')say(`${partText(p)}: previa verificada; conservando ${howMany(p.recordCount,'recibo','recibos')}…`);
   else if(p.step==='kept'){progress(p.doneRecords,p.expectedCount);say(`${partText(p)} conservada. Llevamos ${p.doneRecords} de ${p.expectedCount} recibos del mes.`);}

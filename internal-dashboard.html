@@ -2678,7 +2678,7 @@
       // Personas. Se consulta el estado actual (no sólo flags actualizados por eventos que todavía no llegaron).
       function employeeUnavailableReason() {
         if (state.employeeReadRevoked || !state.tenantCapabilities.has('workforce.employee.read')) return 'permission';
-        if (document.hidden) return 'hidden';
+        if (pageWithdrawn()) return 'hidden';
         if (state.currentView !== 'legajos') return 'area';
         if (!els.employeeHistory.open) return 'history';
         return null;
@@ -2822,8 +2822,11 @@
         renderEmployeesNotice(state.employeeReadRevoked ? 'permission' : 'withdrawn', false);
       }
 
+      // Ocultar la pestaña ya no retira nada: sólo si quedó oculta más del plazo de privacidad (15 minutos por defecto,
+      // assets/page-privacy.js) llega el aviso de retiro, y al tocar «Volver a cargar» se vuelve a consultar.
+      function pageWithdrawn() { return Boolean(window.MuniControlPagePrivacy?.withdrawn()); }
       function employeeVisibilityChanged() {
-        if (document.hidden) {
+        if (pageWithdrawn()) {
           withdrawEmployeeDetail();
           withdrawEmployeeDirectory('hidden');
         } else {
@@ -4406,15 +4409,15 @@
       els.closeDialog.addEventListener('click', closeDialog);
       els.employeeDialog.addEventListener('cancel', function (event) { event.preventDefault(); closeDialog(); });
       function withdrawEmployeeDetail() {
-        // A ficha open when the tab is hidden is read again on return (same legajo, fresh request); any other
+        // A ficha open when the privacy withdrawal happens (tab hidden longer than the limit) is read again after «Volver a cargar» (same legajo, fresh request); any other
         // withdrawal, or closing it, leaves it closed.
-        const reopen = document.hidden && els.employeeDialog.open ? state.employeeDetailArgs : null;
+        const reopen = pageWithdrawn() && els.employeeDialog.open ? state.employeeDetailArgs : null;
         closeDialog();state.employeeDetailReopen=reopen;els.dialogBody.replaceChildren();els.dialogTitle.textContent='Ficha de legajo';els.dialogSubtitle.textContent='Volvé a consultar para verificar el acceso y la procedencia.';
       }
-      document.addEventListener('visibilitychange',employeeVisibilityChanged);
-      document.addEventListener('visibilitychange',function(){
+      document.addEventListener('municontrol:page-privacy',employeeVisibilityChanged);
+      document.addEventListener('municontrol:page-privacy',function(){
         const reopen=state.employeeDetailReopen;
-        if(document.hidden||!reopen)return;
+        if(pageWithdrawn()||!reopen)return;
         state.employeeDetailReopen=null;
         if(state.currentView!=='legajos'||state.employeeReadRevoked||!state.tenantCapabilities.has('workforce.employee.read'))return;
         openEmployee(reopen.contractId,reopen.legajo,reopen.companyId,reopen.fallbackName,reopen.destination);

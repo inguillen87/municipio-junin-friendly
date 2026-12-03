@@ -253,14 +253,19 @@ try{
     await confirm.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,'review-confirm-'+width+'-synthetic.png')});
   }
   checks.push('complete native review fits desktop and 390/320px, with a 44px labelled acknowledgement');
-  // A late fresh subject read cannot authorize the first write after hiding.
+  // Ocultar la pestaña (aun más del plazo) durante la lectura previa al primer guardado no corta la operación (page-privacy.js):
+  // termina y guarda una sola vez. Recién vencido el plazo después de terminar se retira la vista.
   holdEmployee=true;const beforeHidden=posts.length;await page.locator('#prepareButton').click();await page.waitForFunction(()=>document.body.dataset.busy==='true');
-  for(let i=0;i<120&&!releaseEmployee;i++)await page.waitForTimeout(10);assert.ok(releaseEmployee);await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});releaseEmployee();releaseEmployee=null;
-  await page.waitForTimeout(80);assert.equal(posts.length,beforeHidden);assert.equal(await page.locator('#nativeMonthlyReview').isVisible(),false);assert.equal(await page.locator('#entrySection').isHidden(),true);const readsWhileHidden=bootstrapReads;await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));});
-  checks.push('hiding during the fresh identity read clears the review and prevents a late first POST');
-  // Volver a la página consulta de nuevo sola (acceso y lotes): nadie tiene que tocar «Actualizar», y no se envía nada.
-  await page.locator('#entrySection:visible').waitFor();assert.equal(bootstrapReads,readsWhileHidden+1);assert.equal(posts.length,beforeHidden);assert.equal(await page.getByText('Volvé a consultar para continuar').count(),0);assert.equal(await page.locator('#nativeMonthlyReview').isVisible(),false);
-  checks.push('returning to the page reads the access and the lots again by itself, without a write and without restoring the withdrawn review');
+  for(let i=0;i<120&&!releaseEmployee;i++)await page.waitForTimeout(10);assert.ok(releaseEmployee);await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
+  assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.withdrawn()),false);releaseEmployee();releaseEmployee=null;
+  for(let i=0;i<300&&posts.length===beforeHidden;i++)await page.waitForTimeout(10);await page.waitForFunction(()=>document.body.dataset.busy!=='true');assert.equal(posts.length,beforeHidden+1);
+  checks.push('hiding during the fresh identity read does not cut the write: it completes exactly once');
+  await page.evaluate(()=>window.MuniControlPagePrivacy.configure({hiddenMs:0}));
+  assert.equal(await page.locator('#nativeMonthlyReview').isVisible(),false);assert.equal(await page.locator('#entrySection').isHidden(),true);const readsWhileHidden=bootstrapReads;await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
+  checks.push('past the limit, after the write, the view is withdrawn without another POST');
+  // «Volver a cargar» consulta de nuevo sola (acceso y lotes): nadie tiene que tocar «Actualizar», y no se envía nada.
+  await page.locator('#entrySection:visible').waitFor();assert.equal(bootstrapReads,readsWhileHidden+1);assert.equal(posts.length,beforeHidden+1);assert.equal(await page.getByText('Volvé a consultar para continuar').count(),0);assert.equal(await page.locator('#nativeMonthlyReview').isVisible(),false);
+  checks.push('«Volver a cargar» reads the access and the lots again by itself, without a write and without restoring the withdrawn review');
   nominal=true;await open();holdEmployee=true;await page.locator('#nativeMonthlyRefresh').click();
   await page.waitForFunction(()=>document.body.dataset.busy==='true');deny=true;
   // Trigger a newer authority read while the employee lookup remains in flight.

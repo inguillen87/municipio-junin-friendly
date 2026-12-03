@@ -1,5 +1,7 @@
 # B4 · confirmación recuperable de solicitudes nativas
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 ## Problema verificado en el código anterior
 
 El transporte común devolvía un objeto vacío cuando una respuesta HTTP exitosa no contenía JSON válido. La rutina de comando eliminaba entonces su clave pendiente; los formularios podían mostrar éxito y cerrarse sin verificar ID, tipo, número, estado o versión del caso. La idempotencia del servidor ya existía; faltaba exigir un comprobante válido antes de dar por confirmada la operación en la interfaz.

@@ -3,6 +3,7 @@ import {verifiedAnnualBudgetBootstrap,budgetHash} from './annual-position-budget
 import {OWN_RUN_TYPES} from './own-payroll-run-workspace-model.js';
 import {createPositionClient,positionNode as node,positionFreeze} from './position-assignment-client.js';
 import {reportCsv,reportPdf,reportXlsx} from './report-document.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 export function mountPositionComparison(container){
  if(!container||container.dataset.comparisonMounted)return;container.dataset.comparisonMounted='true';
@@ -33,7 +34,7 @@ export function mountPositionComparison(container){
  if(!$('year').value)$('year').value=String(new Date().getFullYear());
  if(!$('period').value){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);$('period').value=d.toISOString().slice(0,7);}
  const autoAnnual=()=>setTimeout(()=>{if(client.live()&&!client.busy&&$('revision').options.length<=1)$('annual').click();},0);
- document.addEventListener('municontrol:capabilities-ready',autoAnnual);document.addEventListener('taskchange',autoAnnual);document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoAnnual();});autoAnnual();
+ document.addEventListener('municontrol:capabilities-ready',autoAnnual);document.addEventListener('taskchange',autoAnnual);document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(!pageWithdrawn())autoAnnual();});autoAnnual();
  controls();return {host,clear:()=>client.invalidate('Consulta retirada.'),dispose:()=>{client.invalidate('Consulta cerrada.',true);client.dispose();}};
 }
 if(typeof document!=='undefined')mountPositionComparison(document.querySelector('[data-position-comparison]'));

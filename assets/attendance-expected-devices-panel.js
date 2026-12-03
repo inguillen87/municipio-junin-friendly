@@ -3,7 +3,7 @@ import {
   expectedDevicesCommandCapability, expectedDevicesAreaKey,
   expectedDevicesReasonOptions, buildExpectedDevicesCommand,
 } from './attendance-expected-devices-model.js';
-
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const ENDPOINT = '/api/internal-attendance-expected-devices';
 const READ = 'attendance.area.read';
 const STATES = Object.freeze({ pending: 'En revisión', proposed: 'En revisión', approved: 'Aprobada', rejected: 'Rechazada', retired: 'Retirada' });
@@ -78,7 +78,7 @@ export function mountAttendanceExpectedDevices(container, options = {}) {
   let boot = null, area = null, choices = null, listing = null, detail = null;
   let prepared = null, attempt = null, receipt = null, notFound = false, attemptUncertain = false;
   let busy = false, stopped = false, seq = 0, controller = null;
-  const live = () => !stopped && !doc.hidden && host.isConnected;
+  const live = () => !stopped && !pageWithdrawn(doc) && host.isConnected;
   const can = capability => live() && boot?.principal.capabilities.includes(capability)
     && (!['attendance.area.devices.propose', 'attendance.area.devices.approve'].includes(capability) || boot.principal.actorPersonId !== null);
   const status = (text, state = 'ready') => { $('status').textContent = text; $('status').dataset.state = state; };
@@ -487,16 +487,16 @@ export function mountAttendanceExpectedDevices(container, options = {}) {
   $('confirm').addEventListener('change', controls);
   $('cancel').addEventListener('click', invalidatePreparation);
   $('send').addEventListener('click', send); $('retry').addEventListener('click', send); $('recover').addEventListener('click', recover);
-  const visibility = () => { if (doc.hidden) suspend(); };
+  const visibility = () => { if (pageWithdrawn(doc)) suspend(); };
   const capabilities = () => { if (boot && !busy) suspend('Cambió el acceso. Verificá el área y la sesión antes de continuar.'); };
   function destroy() {
     if (stopped) return;
     stopped = true; suspend('Página cerrada.'); attempt = null;
-    doc.removeEventListener('visibilitychange', visibility);
+    doc.removeEventListener(PAGE_PRIVACY_EVENT, visibility);
     doc.removeEventListener('municontrol:capabilities-ready', capabilities);
     win?.removeEventListener('pagehide', destroy);
   }
-  doc.addEventListener('visibilitychange', visibility);
+  doc.addEventListener(PAGE_PRIVACY_EVENT, visibility);
   doc.addEventListener('municontrol:capabilities-ready', capabilities);
   win?.addEventListener('pagehide', destroy, { once: true });
   fillReasons($('propose-reason-code'), 'propose'); fillReasons($('decision-reason-code'), 'approve');

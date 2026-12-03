@@ -3,7 +3,7 @@ import {
   validateAreaScopeQuery, validateAreaScopeReadResponse, validateAreaScopeCommandResponse,
   buildAreaScopeCommand, normalizeAreaScopeReference, areaScopeReferenceValid, areaScopeIdentity,
 } from './attendance-area-scopes-model.js';
-
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const ENDPOINT = '/api/internal-attendance-area-scopes';
 const READ = 'attendance.area.read';
 const NO_SECTOR = 'none';
@@ -88,7 +88,7 @@ export function mountAttendanceAreaScopes(container, options = {}) {
   let context = contextOf(options.context ?? container.dataset ?? {});
   let data = null, accountId = '', withdrawing = null, prepared = null, attempt = null;
   let busy = false, stopped = false, seq = 0, controller = null;
-  const live = () => !stopped && !doc.hidden && host.isConnected && context.visible;
+  const live = () => !stopped && !pageWithdrawn(doc) && host.isConnected && context.visible;
   const status = (text, state = 'ready') => { $('status').textContent = text; $('status').dataset.state = state; };
   const option = (label, value) => { const element = node(doc, 'option', label); element.value = value; return element; };
   const account = () => data?.memberships.find(member => member.membershipId === accountId) ?? null;
@@ -389,18 +389,18 @@ export function mountAttendanceAreaScopes(container, options = {}) {
   $('confirm').addEventListener('change', controls);
   $('cancel').addEventListener('click', cancelPreparation);
   $('send').addEventListener('click', send); $('retry').addEventListener('click', send); $('discard').addEventListener('click', discard);
-  const visibility = () => { if (doc.hidden) suspend(); };
+  const visibility = () => { if (pageWithdrawn(doc)) suspend(); };
   const capabilities = () => { if (data && !busy) suspend('Cambió el acceso. Actualizá la lista antes de continuar.'); };
   const contextChanged = event => setContext(event?.detail);
   function destroy() {
     if (stopped) return;
     suspend('Página cerrada.'); stopped = true; attempt = null; controls();
-    doc.removeEventListener('visibilitychange', visibility);
+    doc.removeEventListener(PAGE_PRIVACY_EVENT, visibility);
     doc.removeEventListener('municontrol:capabilities-ready', capabilities);
     doc.removeEventListener(AREA_SCOPES_CONTEXT_EVENT, contextChanged);
     win?.removeEventListener('pagehide', destroy);
   }
-  doc.addEventListener('visibilitychange', visibility);
+  doc.addEventListener(PAGE_PRIVACY_EVENT, visibility);
   doc.addEventListener('municontrol:capabilities-ready', capabilities);
   doc.addEventListener(AREA_SCOPES_CONTEXT_EVENT, contextChanged);
   win?.addEventListener('pagehide', destroy, { once: true });

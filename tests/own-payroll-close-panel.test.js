@@ -6,6 +6,7 @@ import {OWN_CLOSE_WRITE} from '../assets/own-payroll-close-model.js';
 import {closeDetail} from './fixtures/own-payroll-close-synthetic.js';
 import {uid} from './fixtures/own-payroll-program-synthetic.js';
 import {PayrollPanelElement as Element,payrollPanelEvents as events} from './fixtures/payroll-panel-dom.js';
+import {hidePageBeyondLimit,hidePageBriefly,returnAndReload,elapseHiddenLimit} from './helpers/page-privacy.js';
 
 function harness(t){
  const host=new Element(),docEvents=events(),winEvents=events(),requests=[],timers=new Map();let timer=0;
@@ -28,7 +29,7 @@ function harness(t){
  const act=async(key,type='click')=>{await q(key).emit(type);await settled();};
  mountOwnPayrollClose(host);
  const start=async()=>{q('period').value=d.period;q('type').value=d.liquidationType;docEvents.dispatch('taskchange',{id:'cierre'});await settled();};
- return{host,q,state,requests,act,start,settled,event:docEvents.dispatch,hide:()=>{document.hidden=true;docEvents.dispatch('visibilitychange');},show:()=>{document.hidden=false;docEvents.dispatch('visibilitychange');}};
+ return{host,q,state,requests,act,start,settled,event:docEvents.dispatch,hide:()=>{hidePageBeyondLimit(document,docEvents.dispatch);},show:()=>{returnAndReload(document,docEvents.dispatch);}};
 }
 
 test('a verified empty closing period guides to calculation without enabling a municipal decision',async t=>{
@@ -93,7 +94,7 @@ test('a roster or source that the server could not verify reads as «could not v
 test('returning to the tab reads the closing again by itself; while hidden nothing is shown',async t=>{
  const h=harness(t);h.state.detail=closeDetail(2);await h.start();assert.equal(h.q('detail').hidden,false);
  const before=h.requests.filter(r=>r.method==='GET').length;
- h.hide();assert.equal(h.q('detail').hidden,true);assert.match(h.q('status').textContent,/Al volver se consultan de nuevo/);
+ h.hide();assert.equal(h.q('detail').hidden,true);assert.match(h.q('status').textContent,/Al tocar «Volver a cargar» se consultan de nuevo/);
  h.show();await h.settled();
  assert.ok(h.requests.filter(r=>r.method==='GET').length>before,'the same period is consulted again on return');
  assert.equal(h.q('detail').hidden,false);assert.equal(h.requests.filter(r=>r.method==='POST').length,0);

@@ -5,6 +5,7 @@ import {verifiedHistoricalCapture} from './own-payroll-historical-result-model.j
 import {payrollSourceReport,sourceReportCatalog,sourceReportTypeLabel} from './payroll-source-report-model.js';
 import {ownGrhComparison,grhStatementLinesExpand,ownGrhComparisonView,ownGrhComparisonDocument,OWN_GRH_JOIN,OWN_GRH_TYPES} from './own-grh-comparison-model.js';
 import {reportCsv,reportXlsx,reportPdf,saveReportBytes,reportExactShown} from './report-document.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const node=(tag,value)=>{const element=document.createElement(tag);if(value!==undefined)element.textContent=value;return element;};
 const option=(label,value)=>{const element=node('option',label);element.value=value;return element;};
 const ownEndpoint='/api/internal-own-payroll-liquidation',grhEndpoint='/api/internal-data';
@@ -48,7 +49,7 @@ export function mountOwnGrhComparisonPanel(host){
  // reviewRequired: la corrida mostrada exige permiso de revisión; se vuelve a exigir en cada verificación de sesión, sondeo,
  // cambio de capacidades y exportación, no sólo al leer el detalle (revisión de Codex).
  let stopped=false,busy=false,sequence=0,operation=null,access=null,ownCatalog=null,grhCatalog=null,model=null,selection=null,page=1,reviewRequired=false;
- const available=()=>!stopped&&host.isConnected&&!document.hidden&&!host.closest('[hidden]');
+ const available=()=>!stopped&&host.isConnected&&!pageWithdrawn()&&!host.closest('[hidden]');
  const status=message=>{$('state').textContent=message;};
  const selected=()=>({ownId:$('own').value,grhId:$('grh').value});
  const filter=()=>({view:$('view').value,status:$('filter').value,search:$('search').value,page});
@@ -232,7 +233,7 @@ export function mountOwnGrhComparisonPanel(host){
  $('prev').addEventListener('click',()=>{page=Math.max(1,page-1);render();});
  $('next').addEventListener('click',()=>{page++;render();});
  const task=event=>{if(event.detail?.id!=='comparar')suspend('La comparación se retiró al cambiar de tarea.');else controls();};
- const visibility=()=>{if(document.hidden)suspend('La página se ocultó: se retiraron las fuentes nominales.');else controls();};
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage());else controls();};
  // Un cambio de capacidades invalida lo que falte para la vista actual y, además, cualquier consulta en curso si retira el
  // permiso de revisión que la cuenta tenía: esa consulta pudo leer una corrida que lo exige y una autenticación vieja no
  // puede habilitar su resultado (Codex local, 18/11).
@@ -245,7 +246,7 @@ export function mountOwnGrhComparisonPanel(host){
   if(busy&&access&&hasOwnRunAccess(access.caps,OWN_LIQ_REVIEW)&&!hasOwnRunAccess(next,OWN_LIQ_REVIEW))suspend('Cambió el permiso de revisión durante la consulta: consultá nuevamente.');
  };
  document.addEventListener('taskchange',task);
- document.addEventListener('visibilitychange',visibility);
+ document.addEventListener(PAGE_PRIVACY_EVENT,visibility);
  document.addEventListener('municontrol:capabilities-ready',capabilities);
  document.getElementById('logoutButton')?.addEventListener('click',()=>suspend('Sesión cerrada.'));
  const poll=setInterval(()=>{if(available()&&!busy&&access)perform(async signal=>{await session(signal);});},60000);
@@ -253,7 +254,7 @@ export function mountOwnGrhComparisonPanel(host){
  // vivo y al volver se puede consultar de nuevo; si la página se descarta, se detiene del todo.
  const restore=event=>{if(event.persisted&&!stopped){status('Página restaurada: consultá nuevamente las fuentes.');controls();}};
  const unload=event=>{suspend('Página cerrada.');if(event.persisted)return;stopped=true;clearInterval(poll);
-  document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);
+  document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);
   document.removeEventListener('municontrol:capabilities-ready',capabilities);
   window.removeEventListener?.('pagehide',unload);window.removeEventListener?.('pageshow',restore);
  };

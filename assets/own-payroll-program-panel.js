@@ -21,6 +21,7 @@ import {mountProgramScaleReference} from './own-payroll-program-scale-reference-
 import {OWN_RUN_TYPES,OWN_RUN_NATURES} from './own-payroll-run-workspace-model.js';
 import {ownPayrollProgramSummary} from './own-payroll-readiness-model.js';
 import {PROGRAM_FAMILY_FIELDS,programPolicyLabel,describeProgramPolicy,PROGRAM_READ,PROGRAM_UNITS,PROGRAM_SOURCES,PROGRAM_ROUNDING,PROGRAM_OPERATIONS,PROGRAM_COMPARE,programWorkspaceAccess,programWorkspaceGuidance,programWorkspaceAttempt,verifiedProgramWorkspaceReceipt,prepareProgramWorkspace,decideProgramWorkspace,expressionChildren,expressionSize,changeExpressionOperation,describeProgramExpression,programWorkspaceChanges} from './own-payroll-program-workspace-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const endpoint='/api/internal-own-payroll-program',node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const capsFor=command=>[...PROGRAM_READ,command==='propose'?'payroll.parameter.prepare':'payroll.parameter.approve'];
@@ -94,7 +95,7 @@ export function mountOwnPayrollProgram(container){
  const scaleReference=mountProgramScaleReference($('scale-helper'),{onEdit:invalidate,onPreview:reviewScaleReference,onApply:applyScaleReference,onConfirm:controls});
  const ruleKey=r=>ownProgramRuleKey(r,draft?.namespaceVersion);
  const copySelection=new Set();let copySourcePage=1;
- const live=()=>active&&!stopped&&!document.hidden&&host.isConnected;
+ const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected;
  const can=required=>live()&&required.every(c=>access?.caps.has(c));
  // Un aviso nunca queda mudo: si el error llegó sin texto, se dice qué hacer.
  const status=(message,state='neutral')=>{$('status').textContent=typeof message==='string'&&message.trim()?message:'No pudimos completar la consulta de reglas. Tocá «Actualizar consulta» para reintentar.';$('status').dataset.state=state;};
@@ -476,7 +477,7 @@ export function mountOwnPayrollProgram(container){
  $('revise').addEventListener('click',()=>{if(!notFound||busy||ownerLocked)return;const previous=attempt.body;attempt=null;clearViews();if(previous.command==='propose'){draft=clone(previous.program);$('reason').value=previous.reason;}refresh();});
  $('login').addEventListener('click',()=>location.assign('/acceso?next=%2Fnomina%23reglas'));
  const task=e=>{active=e.detail?.id==='reglas';if(active)refresh();else suspend('Se retiró la vista al cambiar de tarea. Abrí Reglas para verificar el acceso.');};
- const visibility=()=>{if(document.hidden)suspend('Se retiró la vista al ocultar la página. Actualizá el acceso para consultar el intento.');else controls();};
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Actualizá el acceso para consultar el intento.'));else controls();};
  const capabilities=e=>{if(!access)return;const next=new Set(e.detail?.tenantCapabilities??[]);if([...access.caps].some(c=>(PROGRAM_READ.includes(c)||['payroll.parameter.prepare','payroll.parameter.approve'].includes(c))&&!next.has(c)))suspend('Se retiró la vista por un cambio de permisos.');else{access.caps=new Set([...access.caps].filter(c=>next.has(c)));invalidate();controls();}};
  owner=mountMunicipalOwnerProgram($('owner'),{
   isLive:()=>live()&&tab==='review'&&!busy&&!attempt&&!prepared&&can([...PROGRAM_READ,'employee.record.propose','payroll.parameter.prepare']),
@@ -491,11 +492,11 @@ export function mountOwnPayrollProgram(container){
    }finally{ownerPublication=false;controls();}
   }
  });
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  document.getElementById('logoutButton')?.addEventListener('click',()=>{owner?.forget();suspend('Sesión cerrada. Se retiró la vista.');});
  // El sondeo existe para retirar la vista cuando la sesión venció o cambió de cuenta: ahí se retira todo, también la decisión
  // del propietario. Mientras la sesión sea la misma, siga vigente y conserve sus permisos, no toca lo que la persona está
  // escribiendo: antes retiraba cada minuto el motivo y la confirmación del propietario y volvía a leer la propuesta.
  const poll=setInterval(()=>{if(live()&&!busy&&access)perform(async valid=>{const held=[...access.caps].sort().join();await session(attempt?capsFor(attempt.body.command):PROGRAM_READ);if(valid()){if([...access.caps].sort().join()!==held)owner?.suspend();controls();}},{keepOwner:true});},60000);
- window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();return {refresh};
+ window.addEventListener('pagehide',()=>{stopped=true;active=false;suspend('Página cerrada.');clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);},{once:true});controls();return {refresh};
 }

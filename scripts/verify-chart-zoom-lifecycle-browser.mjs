@@ -69,7 +69,7 @@ try {
  await withdrawn('redrawing the same source closes its old zoom', () => zoomQA.redraw());
  await withdrawn('a capability context change withdraws the modal and export', () => document.dispatchEvent(new CustomEvent('municontrol:capabilities-ready', {detail: {tenantCapabilities: new Set()}})));
  await withdrawn('a task context change withdraws the modal', () => document.dispatchEvent(new CustomEvent('taskchange', {detail: {id: 'otra'}})));
- await withdrawn('hiding the document withdraws the modal', () => { Object.defineProperty(document, 'hidden', {configurable: true, value: true}); document.dispatchEvent(new Event('visibilitychange')); });
+ await withdrawn('hiding the document withdraws the modal', () => { Object.defineProperty(document, 'hidden', {configurable: true, value: true}); ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
  await withdrawn('pagehide withdraws the modal before navigation or bfcache', () => window.dispatchEvent(new Event('pagehide')));
 
  await open(); const before = downloads.length;
