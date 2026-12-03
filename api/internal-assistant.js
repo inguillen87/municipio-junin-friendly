@@ -1688,8 +1688,8 @@ function payrollResult(payroll) {
 function integrationResult(integration, scope) {
   const crosswalk = integration.identityEnrichment?.crosswalk || {};
   const answer = crosswalk.status === 'available'
-    ? `GRH sigue siendo la autoridad laboral. PERSONAS sólo enriquece identidad y territorio: ${formatNumber(crosswalk.matched)} coincidencias confirmadas (${Number(crosswalk.coveragePct || 0).toLocaleString('es-AR')}%), ${formatNumber(crosswalk.ambiguous)} ambiguas y ${formatNumber(crosswalk.unmatched)} sin coincidencia sobre ${formatNumber(crosswalk.total)} personas GRH.`
-    : `GRH sigue siendo la autoridad laboral sobre ${formatNumber(scope.totalContracts)} legajos. El crosswalk con PERSONAS todavía no está disponible y no se infiere ningún vínculo.`;
+    ? `PERSONAS sólo complementa identidad y territorio, y no cambia legajos ni estados laborales: ${formatNumber(crosswalk.matched)} coincidencias confirmadas (${Number(crosswalk.coveragePct || 0).toLocaleString('es-AR')}%), ${formatNumber(crosswalk.ambiguous)} ambiguas y ${formatNumber(crosswalk.unmatched)} sin coincidencia sobre ${formatNumber(crosswalk.total)} personas del sistema anterior (GRH).`
+    : `El cruce con PERSONAS todavía no está disponible para los ${formatNumber(scope.totalContracts)} legajos consultados y no se infiere ningún vínculo. PERSONAS sólo complementa identidad y territorio.`;
   return {
     answer,
     data: {

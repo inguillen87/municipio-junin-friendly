@@ -884,7 +884,7 @@ export async function integrationQuality(sql) {
     sourcePolicy: {
       laborCore: 'GRH',
       auxiliaryRegistry: 'PERSONAS',
-      rule: 'GRH define el estado laboral. PERSONAS sólo enriquece identidad, domicilios y territorio.',
+      rule: 'El estado laboral surge del legajo. PERSONAS sólo enriquece identidad, domicilios y territorio.',
       forbiddenJoin: 'No unir GRH y PERSONAS por IDPERSONA; conservar siempre los identificadores originales.'
     },
     workforceControl: {

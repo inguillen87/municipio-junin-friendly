@@ -36,7 +36,7 @@
     integration: {
       sectionId: 'integracion', title: 'Integración de datos',
       tour: [
-        ['.policy', 'Regla de autoridad', 'GRH conserva la autoridad laboral; PERSONAS no puede cambiar contratos ni estados.'],
+        ['.policy', 'Qué aporta cada padrón', 'Los legajos definen la situación laboral; PERSONAS sólo complementa identidad y territorio y no puede cambiar contratos ni estados.'],
         ['#workforceTitle', 'Control laboral', 'Reconciliá activos administrativos y liquidables antes de informar.'],
         ['#identityTitle', 'Calidad del vínculo', 'El crosswalk distingue coincidencias automáticas, ambigüedad y pendientes.'],
         ['#contractTitle', 'Contrato técnico', 'Las vistas ausentes o incompatibles se muestran de forma explícita.']
@@ -66,7 +66,7 @@
       explain: [
         ['[data-own-coverage]', 'Qué falta para calcular', 'Lista en orden lo que falta (maestro, reglas, aprobación) con el botón al lugar exacto.'],
         ['.notice', 'Estado de corrida', 'Evita tratar una preliquidación como resultado financiero definitivo.'],
-        ['#reconciliationTitle', 'Conciliación', 'Comprueba que los totales explícitos de GRH cierren dentro de tolerancia.'],
+        ['#reconciliationTitle', 'Conciliación', 'Comprueba que los totales informados por el sistema anterior (GRH) cierren dentro de tolerancia.'],
         ['#historyTitle', 'Historial', 'Oculta importes de períodos que no superan el contrato de publicación.']
       ]
     },
@@ -76,15 +76,15 @@
       tour: [
         ['#mcTab-cargar', 'Cargar novedades', 'La carga del mes: elegís personas y concepto, y queda lista para revisar y aprobar.'],
         ['[data-n-search]', '1 · ¿A quién?', 'Escribí un legajo o un apellido. También podés pegar varios legajos separados por coma.'],
-        ['[data-n-concept]', '2 · ¿Qué novedad?', 'Buscá el concepto por código o por nombre en la lista de GRH; no hace falta saberlo de memoria.'],
+        ['[data-n-concept]', '2 · ¿Qué novedad?', 'Buscá el concepto por código o por nombre en la lista de conceptos, que viene del sistema anterior (GRH); no hace falta saberlo de memoria.'],
         ['#mcTab-fijas', 'Novedades fijas', 'Las que se repiten todos los meses hasta su vencimiento: altas, vigencias y bajas.'],
         ['#mcTab-otras', 'Archivos y lotes anteriores', 'Importar planilla o TXT/CSV, preparte de relojes, y anular o corregir lotes ya cargados.'],
         ['#aprobar', 'Aprobar todo lo del mes', 'Quien aprueba elige el mes y toca «Ver pendientes»: novedades, datos de contratos, maestro y reglas, todo junto. Lo que preparaste vos lo aprueba otra persona.'],
-        ['#aguinaldo', 'Aguinaldo', 'En junio y diciembre: «Ver bases» muestra la mejor remuneración y los días de cada persona; «Cargar novedades del aguinaldo» deja el lote para aprobar. Los meses sin recibo de GRH se toman de los cierres propios.'],
+        ['#aguinaldo', 'Aguinaldo', 'En junio y diciembre: «Ver bases» muestra la mejor remuneración y los días de cada persona; «Cargar novedades del aguinaldo» deja el lote para aprobar. Los meses sin recibo del sistema anterior (GRH) se toman de los cierres propios de MuniControl.'],
         ['[data-doc-go]', 'Convenios docentes', 'Revisa si a los convenios 5, 12, 13 y 14 les falta algo (maestro, reglas, correcciones) y prepara sólo ese paso.']
       ],
       explain: [
-        ['.boundary', 'Qué hace esta pantalla', 'Acá se cargan y se aprueban novedades. No cambia GRH ni liquida: el cálculo se hace después, en Liquidaciones.'],
+        ['.boundary', 'Qué hace esta pantalla', 'Acá se cargan y se aprueban novedades. No liquida: el cálculo se hace después, en Liquidaciones.'],
         ['#entrySection', 'De a una o de a muchas', 'Individual, rápida, planilla o archivo: todas pasan los mismos controles antes de guardar.'],
         ['#batchesTitle', 'Dos personas', 'Una persona prepara el lote y otra lo aprueba o lo rechaza. Queda registro de cada paso.']
       ]
@@ -147,14 +147,14 @@
         ['#movementLedger', 'Movimientos registrales', 'Altas, bajas y balance se cuentan al grano legajo por empresa; no son personas únicas.'],
         ['#managementYearChart', 'Años de gestión', 'Cada año comienza en la fecha real del mandato. El tramo parcial se compara sólo contra igual cantidad de días.'],
         ['#payrollPanel', 'Base normalizada', 'Los eventos se relacionan con contrato-mes liquidado y cerrado, sin presentarlos como tasa de ausentismo.'],
-        ['#breakdownPanel', 'Sectores y jardines', 'Alterná etiquetas originales y una agrupación analítica reversible sin modificar GRH.'],
+        ['#breakdownPanel', 'Sectores y jardines', 'Alterná etiquetas originales y una agrupación analítica reversible que no modifica los datos.'],
         ['#sourcePanel', 'Evidencia y límites', 'Revisá reconciliaciones, cobertura y dominios todavía sin fuente.']
       ],
       explain: [
         ['#movementLedger', 'Altas, bajas y balance', 'Describe movimientos de legajos dentro de períodos equivalentes; no mide eficiencia ni calidad de gobierno.'],
         ['#payrollPanel', 'Eventos por contrato-mes', 'Usa sólo meses cerrados completos para construir un denominador comparable.'],
         ['#breakdownPanel', 'Agrupación sectorial', 'La vista Jardines consolida claves explícitas y permite volver a las etiquetas literales.'],
-        ['#sourcePanel', 'Fuente y calidad', 'Documenta el corte GRH, exclusiones y las verificaciones que deben cerrar.']
+        ['#sourcePanel', 'Fuente y calidad', 'Documenta la fecha de corte de los datos del sistema anterior (GRH), exclusiones y las verificaciones que deben cerrar.']
       ]
     },
     budget: {
@@ -179,9 +179,9 @@
     leave: {
       sectionId: 'licencias', title: 'Licencias normativas',
       tour: [
-        ['.page-head', 'Decisión asistida', 'La pantalla separa regla legal, evidencia GRH y hechos todavía no disponibles.'],
+        ['.page-head', 'Decisión asistida', 'La pantalla separa regla legal, evidencia histórica del sistema anterior (GRH) y hechos todavía no disponibles.'],
         ['#legalPanel', 'Marco aplicable', 'Verificá la norma, el perfil municipal y el estado de aplicabilidad antes de calcular.'],
-        ['#mappingPanel', 'Motivos GRH', 'Los motivos observados se mapean con política explícita; una etiqueta no concede una licencia.'],
+        ['#mappingPanel', 'Motivos del sistema anterior (GRH)', 'Los motivos observados se mapean con política explícita; una etiqueta no concede una licencia.'],
         ['#readinessPanel', 'Preparación de datos', 'Cada bloque indica si el sistema puede calcular, orientar o debe esperar evidencia.'],
         ['#previewPanel', 'Referencia por legajo', 'La simulación es condicionada y no reemplaza saldo, aprobación ni acto administrativo.'],
         ['#limitationsPanel', 'Límites', 'Revisá fuentes faltantes y controles humanos antes de usar el resultado.']
@@ -195,9 +195,9 @@
     absence: {
       sectionId: 'ausentismo', title: 'Ausentismo operativo',
       tour: [
-        ['.page-head', 'Alcance y corte', 'La cabecera identifica la fuente GRH y el período efectivo de la consulta.'],
+        ['.page-head', 'Alcance y corte', 'La cabecera indica que los datos vienen del sistema anterior (GRH), su fecha de corte y el período efectivo de la consulta.'],
         ['#filterPanel', 'Filtros verificables', 'Acotá fecha, motivo y sector antes de interpretar los resultados.'],
-        ['#summaryMetrics', 'Tres lecturas distintas', 'Eventos, legajos alcanzados y días declarados por GRH no son medidas intercambiables.'],
+        ['#summaryMetrics', 'Tres lecturas distintas', 'Eventos, legajos alcanzados y días declarados en el sistema anterior (GRH) no son medidas intercambiables.'],
         ['#trendPanel', 'Evolución del período', 'La serie muestra registros administrativos y señala períodos parciales.'],
         ['#eventsPanel', 'Bandeja operativa', 'Desde cada fila podés continuar en la ficha laboral autorizada.'],
         ['#qualityPanel', 'Calidad y límites', 'Revisá exclusiones y semántica antes de comunicar una conclusión.']

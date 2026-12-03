@@ -358,7 +358,7 @@
               <h3>Contrato de procedencia</h3>
               <p class="panel-note">Referencias comunes para interpretar la pantalla.</p>
               <dl class="definition-list">
-                <div><dt>Fuente laboral</dt><dd>GRH</dd></div>
+                <div><dt>Datos históricos</dt><dd>Sistema anterior (GRH)</dd></div>
                 <div><dt>Padrón auxiliar</dt><dd>PERSONAS</dd></div>
                 <div><dt>Corte más reciente</dt><dd id="latestCutoff">No informado</dd></div>
                 <div><dt>Última carga</dt><dd id="latestLoad">No informada</dd></div>
@@ -895,8 +895,8 @@
       }
       function renderCaveats(overview, issues, lineage, failures) {
         var fixed = [
-          'GRH es la autoridad laboral; PERSONAS sólo enriquece identidad, domicilio y territorio.',
-          'Los identificadores IDPERSONA de GRH y PERSONAS no son interoperables y no deben cruzarse en forma directa.',
+          'La situación laboral surge de los legajos; PERSONAS sólo enriquece identidad, domicilio y territorio.',
+          'Los identificadores IDPERSONA del sistema anterior (GRH) y de PERSONAS no son interoperables y no deben cruzarse en forma directa.',
           'PERSONAS con 0 controles materializados no equivale a calidad perfecta.',
           'Un conteo nulo de filas de origen se conserva como “No informado”, incluso para GRH.'
         ];
