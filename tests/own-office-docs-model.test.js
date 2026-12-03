@@ -10,7 +10,7 @@ test('planilla: una hoja por tipo, jurisdicción y repartición, ordenada por do
  assert.deepEqual(taller.totals,{gross:'2100.50',deduction:'340.09',net:'1760.41'});
  const ana=taller.people[1];assert.deepEqual(ana.earnings.map(c=>c.code),['1','48','301','550']);assert.deepEqual(ana.deductions.map(c=>c.code),['600','601']);
  assert.deepEqual([ana.gross,ana.deduction,ana.net,ana.grossDifference,ana.deductionDifference],['1300.50','204.09','1096.41','0.00','0.00']);
- assert.equal(ana.facts.workedDays,'30 d');assert.equal(taller.people[0].facts.account,null);
+ assert.equal(ana.facts.workedDays,'30');assert.equal(taller.people[0].facts.account,null);
  assert.deepEqual(p.totals,{gross:'3535.75',deduction:'594.12',net:'2941.63'});assert.equal(p.count,4);
  // Lo que falta se cuenta; nada se inventa.
  assert.deepEqual(p.missing,{workedDays:2,category:3,positionStructure:3,account:3});assert.equal(OWN_OFFICE_ABSENT,'sin dato');
@@ -89,9 +89,9 @@ test('la fuente rechaza lo que no puede sumar exacto o identificar; nunca descar
  const source=officeSource();assert.ok(Object.isFrozen(source.records[0].concepts[0]));assert.throws(()=>{source.records[0].name='x';},TypeError);
 });
 test('cobertura: dice si están todas las liquidaciones de los cierres o sólo una parte',()=>{
- assert.equal(ownOfficeCoverageText(officeSource()),'Incluye las 5 liquidaciones de los cierres de origen.');
+ assert.equal(ownOfficeCoverageText(officeSource()),'Fuente: las 5 liquidaciones de los cierres de origen, completas.');
  const partial=officeSource(undefined,[{period:'2026-08',type:'monthly',closed:9,included:4},{period:'2026-08',type:'vacation',closed:1,included:1}]);
- assert.equal(partial.complete,false);assert.equal(ownOfficeCoverageText(partial),'PARCIAL: incluye 5 de las 10 liquidaciones de los cierres de origen.');
+ assert.equal(partial.complete,false);assert.equal(ownOfficeCoverageText(partial),'FUENTE PARCIAL: 5 de las 10 liquidaciones de los cierres de origen.');
  assert.equal(ownOfficePlanilla(partial).complete,false);
 });
 test('nombre de archivo como lo nombra la oficina, sin caracteres que el sistema de archivos rechaza',()=>{

@@ -13,11 +13,11 @@ export function officeRecords(){
  return [
   {period:'2026-08',type:'monthly',jurisdiction:'42',departmentCode:'3',agreementCode:'1',employeeNumber:'101',dni:'90000003',cuil:'27900000035',name:'PRUEBA, ANA INVENTADA',
    totals:totals('1200.50','100.00','204.09','213.13','1300.50','1096.41'),
-   facts:{workedDays:'30 d',category:'9-Z · CLASE DE PRUEBA',positionStructure:'71000009 TEMPORARIOS DE PRUEBA',jobTitle:'AUXILIAR',startDate:'2015-03-01',account:'BANCO DE PRUEBA · Caja de ahorro · ***4321 · ARS'},
+   facts:{workedDays:'30',category:'9-Z · CLASE DE PRUEBA',positionStructure:'71000009 TEMPORARIOS DE PRUEBA',jobTitle:'AUXILIAR',startDate:'2015-03-01',account:'BANCO DE PRUEBA · Caja de ahorro · ***4321 · ARS'},
    concepts:[c('1','BASICO DE PRUEBA','remuneration','1000.00',q(30,'days',' d')),c('48','ANTIGUEDAD','remuneration','200.50',q(10,'years')),c('301','HIJO/S','non_remuneration','70.00',q(2,'units')),c('550','BONO DE PRUEBA','non_remuneration','30.00'),
     c('600','JUBILACION DE PRUEBA','deduction','132.06'),c('601','OBRA SOCIAL DE PRUEBA','deduction','72.03'),c('701','PATRONAL OBRA SOCIAL','employer_contribution','84.04'),c('703','PATRONAL JUBILACION','employer_contribution','129.09')]},
   {period:'2026-08',type:'monthly',jurisdiction:'42',departmentCode:'3',agreementCode:'1',employeeNumber:'102',dni:'90000001',cuil:null,name:'ENSAYO, BRUNO INVENTADO',
-   totals:totals('800.00','0.00','136.00','142.02','800.00','664.00'),facts:{...NONE,workedDays:'30 d'},
+   totals:totals('800.00','0.00','136.00','142.02','800.00','664.00'),facts:{...NONE,workedDays:'30'},
    concepts:[c('1','BASICO DE PRUEBA','remuneration','800.00',q(30,'days',' d')),c('600','JUBILACION DE PRUEBA','deduction','88.00'),c('601','OBRA SOCIAL DE PRUEBA','deduction','48.00'),c('701','PATRONAL OBRA SOCIAL','employer_contribution','56.00'),c('703','PATRONAL JUBILACION','employer_contribution','86.02')]},
   {period:'2026-08',type:'monthly',jurisdiction:'42',departmentCode:'12',agreementCode:'5',employeeNumber:'103',dni:'90000002',cuil:null,name:'FICTICIA, CARLA',
    totals:totals('500.25','35.00','155.03','88.81','535.25','380.22'),facts:NONE,

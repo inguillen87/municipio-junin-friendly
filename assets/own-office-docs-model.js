@@ -86,7 +86,7 @@ export function ownOfficeSource({issuer,paymentDate=null,records,coverage=[],ori
 export function ownOfficeCoverageText(source){
  if(!source.coverage.length)return 'Cobertura de los cierres no informada.';
  const closed=source.coverage.reduce((n,c)=>n+c.closed,0),included=source.coverage.reduce((n,c)=>n+c.included,0);
- return source.complete?'Incluye las '+closed+' liquidaciones de los cierres de origen.':'PARCIAL: incluye '+included+' de las '+closed+' liquidaciones de los cierres de origen.';
+ return source.complete?'Fuente: las '+closed+' liquidaciones de los cierres de origen, completas.':'FUENTE PARCIAL: '+included+' de las '+closed+' liquidaciones de los cierres de origen.';
 }
 
 export function ownOfficeScope(value={}){
@@ -224,7 +224,7 @@ export function ownOfficeSummary(source,scope={},{groupBy='concept',departmentNa
  const earnings=sum([totals.withRetention,totals.withoutRetention,totals.family]);
  // Control contra los totales del cierre: lo que el cierre dice menos lo que suman los renglones.
  const official={gross:total(records,'gross'),deduction:total(records,'deduction'),employer:total(records,'employer_contribution')};
- return freeze({kind:'resumen',issuer:source.issuer,scope:ownOfficeScope(scope),groupBy,coverage:ownOfficeCoverageText(source),complete:source.complete,count:records.length,rows,occurrences,
+ return freeze({kind:'resumen',issuer:source.issuer,periods:[...new Set(records.map(r=>r.period))].sort(),scope:ownOfficeScope(scope),groupBy,coverage:ownOfficeCoverageText(source),complete:source.complete,count:records.length,rows,occurrences,
   totals:Object.fromEntries(COLUMNS.map(k=>[k,exact(totals[k],precision)])),
   earningsMinusRetentions:exact(exactSubtract(earnings,totals.retentions),precision),earningsPlusContributions:exact(exactAdd(earnings,totals.contributions),precision),
   differences:{gross:exact(exactSubtract(official.gross,earnings),precision),deduction:exact(exactSubtract(official.deduction,totals.retentions),precision),employer:exact(exactSubtract(official.employer,totals.contributions),precision)}});
@@ -242,7 +242,7 @@ export function ownOfficeConceptListing(source,scope={},codes,{agreementNames=nu
    rows.push({period:record.period,type:record.type,jurisdiction:record.jurisdiction,agreementCode:record.agreementCode,agreementName:nameOf(agreementNames,record.agreementCode),employeeNumber:record.employeeNumber,name:record.name,dni:record.dni,code:c.code,label:c.label,nature:c.nature,quantity:c.quantity?.text??null,amount:c.amount});
  const precision=rows.reduce((p,r)=>Math.max(p,places(r.amount)),2);
  const perCode=[...wanted].sort(byCode).map(code=>{const own=rows.filter(r=>r.code===code);return {code,label:own[0]?.label??null,count:own.length,total:exact(sum(own.map(r=>decimal(r.amount))),precision)};});
- return freeze({kind:'listado',issuer:source.issuer,scope:ownOfficeScope(scope),coverage:ownOfficeCoverageText(source),complete:source.complete,codes:[...wanted].sort(byCode),rows,count:rows.length,perCode,
+ return freeze({kind:'listado',issuer:source.issuer,periods:[...new Set(records.map(r=>r.period))].sort(),scope:ownOfficeScope(scope),coverage:ownOfficeCoverageText(source),complete:source.complete,codes:[...wanted].sort(byCode),rows,count:rows.length,perCode,
   total:exact(sum(rows.map(r=>decimal(r.amount))),precision)});
 }
 
