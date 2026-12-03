@@ -47,7 +47,8 @@ const fixtureSql=async(...query)=>{await httpTasks.drain();return db.run(...quer
 const deps={env,requireAccess:async req=>({mode:'managed',principal:principal(actorKey(req)),qaActor:actorKey(req)}),sessionFor:access=>session(access.qaActor),getSql:async()=>({query:async(query,values)=>{
  try{
   if(query.startsWith('SELECT public.own_run_'))return await db.query(query,values);
-  assert.match(query,/^SELECT public\.(?:own_program_(?:bootstrap|attempt|command)|native_employment_catalog_bootstrap)_v1\(/);
+  // 279/312: lecturas livianas del programa (pendientes y propuestas recientes); sin la función en el esquema QA, la de siempre.
+  assert.match(query,/^SELECT public\.(?:own_program_(?:bootstrap|bootstrap_recent|pending|attempt|command)|native_employment_catalog_bootstrap)_v1\(/);
   if(query.includes('own_program_command_v1'))writes.push({key:values[2],body:JSON.parse(values[1])});
   const result=await db.run(renderQuery(query,values),true);
   if(lose&&query.includes('own_program_command_v1')){lose=false;throw Error('QA_LOST_PROGRAM_ACK_AFTER_COMMIT');}

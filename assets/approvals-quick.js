@@ -4,7 +4,7 @@
 // se muestra como «lo preparaste vos» y no se intenta aprobar.
 import {monthSelect} from './month-select.js';
 import {participationPending, decideParticipation} from './own-period-participation-model.js';
-import {periodLabel, patientRead} from './approvals-inbox-model.js';
+import {periodLabel, patientRead, visibleApprovalSources} from './approvals-inbox-model.js';
 import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand} from './native-salary-catalog-model.js';
 import {ownProgramCommand} from './own-payroll-program-model.js';
@@ -29,6 +29,11 @@ async function post(url,body){const k=key();let last;
  throw last;}
 
 /** Lista unificada de lo que espera decisión en el período. */
+// Circuitos que lee loadQuickApprovals (novedades, fijas, maestro, programa, convenios y jornada, familia y condiciones,
+// encuadre, sincronización con GRH, altas y bajas). Una cuenta que no puede consultar ninguno (por ejemplo, quien sólo
+// pide sus licencias) no tiene nada para aprobar acá: no se hace ninguna de esas lecturas, que le contestarían 403.
+export const QUICK_APPROVAL_SOURCES=Object.freeze(['program','salary-master','family','classification','agreement-time','own-novelties','fixed-novelties','grh-sync','employment-lifecycle']);
+export const quickApprovalsVisible=caps=>visibleApprovalSources(caps).some(s=>QUICK_APPROVAL_SOURCES.includes(s.key));
 export async function loadQuickApprovals(periods,{onPartial}={}){
  periods=[].concat(periods);const items=[];const errors=[];
  // Todas las lecturas salen juntas: la lista tarda lo que la más lenta, no la suma de todas. Cada una conserva su
