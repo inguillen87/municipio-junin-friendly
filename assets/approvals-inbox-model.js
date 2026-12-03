@@ -73,6 +73,17 @@ export function salaryMaster(p) {
 }
 
 // Bajas y reingresos: cada uno se decide desde el legajo de la persona, así que el enlace abre ese legajo.
+// Lote «Bajas y altas desde GRH» (311): una fila por lote con su resumen; se aprueba todo junto.
+export function grhSyncBatches(p) {
+  const rows = list(p?.data?.batches).filter(b => b && b.status === 'pending');
+  const day = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+  const n = (k, b) => list(b.items).filter(x => x?.kind === k && x.status === 'pending').length;
+  return { count: rows.length, reviewable: rows.filter(b => b.canReview === true).length, items: rows.slice(0, 3).map(b => ({
+    who: text(b.authorLabel, 60), when: shortDate(b.createdAt),
+    what: 'Respaldo de GRH del ' + day(b.backupDate) + ' · ' + n('terminate', b) + (n('terminate', b) === 1 ? ' baja' : ' bajas') + ' · ' + n('void', b) + (n('void', b) === 1 ? ' corrección de alta' : ' correcciones de alta'),
+    href: '/personal?sincronizar=grh#legajos' })) };
+}
+
 export function lifecycleMovements(p) {
   const rows = list(p?.data?.proposals).filter(x => x && x.status === 'pending');
   const day = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
@@ -140,6 +151,8 @@ export const APPROVAL_SOURCES = Object.freeze([
       items: rows.slice(0, 3).map(r => ({ who: '', when: '', what: Number.isInteger(r.proposal.total) ? r.proposal.total + (r.proposal.total === 1 ? ' legajo' : ' legajos') : 'Propuesta de adopción' })) }; } },
   { key: 'clock-silence', area: 'Asistencia', title: 'Relojes sin datos', href: '/relojes', caps: ['attendance.read', 'attendance.review'],
     url: () => '/api/internal-clock-fleet', pick: silentClocks },
+  { key: 'grh-sync', area: 'Personas', title: 'Bajas y altas desde GRH (lote)', href: '/personal?sincronizar=grh#legajos', caps: ['workforce.employee.read', 'employee.record.approve'],
+    url: () => '/api/internal-employment-sync?resource=pending', pick: grhSyncBatches },
   { key: 'employment-lifecycle', area: 'Personas', title: 'Bajas y reingresos', href: '/personal#legajos', caps: ['workforce.employee.read', 'employee.record.approve'],
     url: () => '/api/internal-employment-lifecycle?resource=pending', pick: lifecycleMovements },
   { key: 'leave', area: 'Personas', title: 'Licencias solicitadas', href: '/acciones', caps: ['actions.read'],

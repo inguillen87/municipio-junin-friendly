@@ -17,6 +17,7 @@ import {agreementWorkingTimeBootstrap,decideAgreementWorkingTime} from './own-ag
 import {lifecycleReviewInput,validateLifecycleBootstrap,validateLifecycleProposal} from './native-employment-lifecycle-model.js';
 import {reviewedLifecycleAttempt} from './native-employment-lifecycle-review.js';
 import {periodClassificationPending,decidePeriodClassification} from './own-period-classification-model.js';
+import {validateSyncPending,validateSyncReviewReceipt,syncReviewInput,dayLabel,SYNC_VERSION} from './grh-roster-sync-model.js';
 
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const key=()=>crypto.randomUUID();
@@ -90,6 +91,11 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
   if(mine.length<=20)await Promise.all(mine.map(async i=>{try{const b=validateLifecycleBootstrap(await getJson('/api/internal-employment-lifecycle?'+new URLSearchParams({resource:'bootstrap',contractId:i.contractId})),i.contractId);
    const p=(lc.proposals??[]).find(z=>z.id===i.proposalId);if(b.employment.datesVerified===false||p?.baseVersion!==b.employment.version){i.stale=true;i.state='error';i.message='ya no aplica: el legajo cambió después de cargar el movimiento (por ejemplo, se anuló el alta). Se puede descartar.';}}catch{}}));}
  catch(e){if(e.status!==403)errors.push('Bajas y reingresos: '+e.message);}})());
+ // Lote «Bajas y altas desde GRH»: un renglón con el resumen; sus bajas no se repiten sueltas en la lista.
+ tasks.push((async()=>{try{const s=validateSyncPending(await patientRead(()=>getJson('/api/internal-employment-sync?resource=pending')));
+  for(const b of s.batches)if(b.status==='pending'){const n=k=>b.items.filter(x=>x.kind===k&&x.status==='pending').length;
+   items.push({kind:'grhSync',id:b.id,proposalIds:b.items.map(x=>x.proposalId),label:'Bajas y altas desde GRH (respaldo del '+dayLabel(b.backupDate)+') · '+n('terminate')+(n('terminate')===1?' baja':' bajas')+' · '+n('void')+(n('void')===1?' corrección de alta':' correcciones de alta')+' · preparó '+b.authorLabel,canApprove:b.canReview});}}
+ catch(e){if(e.status!==403&&e.status!==404)errors.push('Bajas y altas desde GRH: '+e.message);}})());
  // Cambios de convenio o categoría de un mes (encuadre del período): no dependen del mes elegido; se listan siempre.
  tasks.push((async()=>{try{const pc=periodClassificationPending(await patientRead(()=>getJson('/api/internal-own-period-classification?resource=pending')));
   for(const x of pc.proposals)items.push({kind:'classification',id:x.id,contractId:x.contractId,period:x.period,
@@ -98,7 +104,9 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
  // El maestro va antes que las reglas: una propuesta de reglas puede depender del maestro nuevo.
  let done=0;for(const t of tasks)t.finally(()=>{done++;if(done<tasks.length)onPartial?.([...items]);});
  await Promise.all(tasks);
- const order={fixed:0,novelty:0,classification:1,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5};items.sort((a,b)=>order[a.kind]-order[b.kind]);
+ // Las bajas que forman parte de un lote se deciden con el lote.
+ {const inBatch=new Set(items.filter(i=>i.kind==='grhSync').flatMap(i=>i.proposalIds));for(let i=items.length-1;i>=0;i--)if(items[i].kind==='lifecycle'&&inBatch.has(items[i].proposalId))items.splice(i,1);}
+ const order={fixed:0,novelty:0,classification:1,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5};order.grhSync=3;items.sort((a,b)=>order[a.kind]-order[b.kind]);
  return {items,errors};
 }
 
@@ -137,6 +145,9 @@ export async function approveOne(item){const period=item.period;
   let payload;try{payload=await decidePeriodClassification(boot,detail,'approve',reason);}
   catch(e){if(/^PERIOD_CLASSIFICATION_/.test(e.code||''))throw Object.assign(new Error('ya no aplica: '+e.message+' Se puede descartar.'),{code:'LIFECYCLE_STALE'});throw e;}
   return post(endpoint,{operation:'command',payload});}
+ if(item.kind==='grhSync'){const decision=item.decision==='reject'?'reject':'approve';
+  const r=validateSyncReviewReceipt(await post('/api/internal-employment-sync',{operation:'review',payload:syncReviewInput({version:SYNC_VERSION,batchId:item.id,decision})}));
+  if(r.notApplied)item.message=r.notApplied+(r.notApplied===1?' movimiento no se aplicó':' movimientos no se aplicaron')+' (cambiaron después de preparar)';return r;}
  if(item.kind==='lifecycle'){const q=r=>'/api/internal-employment-lifecycle?'+new URLSearchParams({resource:r,contractId:item.contractId,...(r==='proposal'?{id:item.proposalId}:{})});
   // Las mismas comprobaciones que la pantalla del legajo: la propuesta sigue pendiente y el historial no cambió desde que se preparó.
   const boot=validateLifecycleBootstrap(await patientRead(()=>getJson(q('bootstrap'))),item.contractId);

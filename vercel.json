@@ -27,6 +27,9 @@
     "api/internal-employment-catalog.js": {
       "maxDuration": 20
     },
+    "api/internal-employment-sync.js": {
+      "maxDuration": 60
+    },
     "api/internal-actions.js": {
       "maxDuration": 20
     },

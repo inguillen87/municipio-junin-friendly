@@ -54,6 +54,7 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Asientos de nómina', '/nomina#asientos', 'asiento asientos contable contabilidad imputacion libro diario'],
   ['Pase a GAF (imputación contable)', '/nomina#imputacion', 'gaf insuarte insutaco insulega imsutaco imsulega partida partidas hacienda contaduria sistema contable pase contable imputacion'],
   ['Cuentas bancarias del personal', '/nomina#cuentas', 'cuenta cuentas cbu caja de ahorro bancaria bancarias'],
+  ['Bajas y altas desde GRH (sincronizar el padrón)', '/personal?sincronizar=grh#legajos', 'bajas baja dar de baja sincronizar sincronizacion grh padron egreso egresos respaldo altas faltantes corregir alta historica'],
   ['Personas y legajos', '/personal', 'legajo legajos persona personas alta baja empleado empleados agente agentes padron ficha ingreso egreso'],
   ['Relojes y marcaciones', '/relojes', 'reloj relojes fichada fichadas marcacion marcaciones asistencia presentismo horario'],
   ['Licencias', '/licencias', 'licencia licencias vacaciones enfermedad permiso'],

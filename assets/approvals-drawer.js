@@ -14,7 +14,7 @@ import {OWN_RUN_FULL_JSON} from './own-payroll-response.js';
 import {batchCalcMoney} from './payroll-batch-calc-model.js';
 
 const LIQ='/api/internal-own-payroll-liquidation',RUN='/api/internal-own-payroll-run',ROSTER='/api/internal-data?resource=nativeroster&schema=2&status=all';
-const KIND={novelty:'Novedades',fixed:'Novedades fijas',participation:'Períodos parciales',family:'Declaración familiar',conditions:'Condiciones salariales',seniority:'Antigüedad',seniorityYears:'Antigüedad',workingTime:'Jornada',agreementTime:'Jornada por convenio',salary:'Maestro salarial',program:'Programa de reglas',lifecycle:'Bajas y reingresos',classification:'Encuadre',run:'Confirmar liquidación'};
+const KIND={novelty:'Novedades',fixed:'Novedades fijas',participation:'Períodos parciales',family:'Declaración familiar',conditions:'Condiciones salariales',seniority:'Antigüedad',seniorityYears:'Antigüedad',workingTime:'Jornada',agreementTime:'Jornada por convenio',salary:'Maestro salarial',program:'Programa de reglas',lifecycle:'Bajas y reingresos',grhSync:'Bajas y altas desde GRH',classification:'Encuadre',run:'Confirmar liquidación'};
 // «Confirmar CONVENIO · noviembre 2026 · 22 personas · neto $X»
 const runTitle=(g,net)=>{const base=runConfirmTitle(g),n=g.confirmable||g.mine||g.people;return base+' · '+n+(n===1?' persona':' personas')+(net!=null?' · neto '+batchCalcMoney(net):'');};
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
