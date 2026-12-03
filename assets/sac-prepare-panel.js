@@ -3,7 +3,7 @@
 // No liquida ni paga nada: el aguinaldo se calcula después en «Calcular», tipo aguinaldo, con las reglas del programa.
 import {sourceReportCatalog, payrollSourceReport} from './payroll-source-report-model.js';
 import {grhStatementLinesExpand} from './own-grh-comparison-model.js';
-import {sacPrepare, sacNoveltyRows, sacSemesterMonths, sacStatementsFromOwnClose} from './sac-prepare-model.js';
+import {sacPrepare, sacNoveltyRows, sacSemesterMonths, sacStatementsFromOwnClose, SAC_GRH_TYPES, SAC_OWN_TYPES} from './sac-prepare-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -26,19 +26,25 @@ async function post(payload) {
   throw new Error('Hay otra operación en curso. Probá de nuevo en un momento.');
 }
 
-// Mes sin recibos de GRH: los cierres mensuales propios del mes (censo de cierres y recibo verificado de cada grupo).
+// Mes sin recibos de GRH: los cierres propios del mes (censo de cierres y recibo verificado de cada grupo) de todos los
+// tipos que entran en el aguinaldo (mensual, suplementaria, 1.ª quincena, final, otras; no el bono ni el aguinaldo).
 // Sin cierres propios, el mes queda como faltante y el aguinaldo no se carga.
 export async function readOwnMonth(period) {
   const {fetchOwnClose} = await import('./own-payroll-close-read.js'), {verifiedOwnCloseReceipt} = await import('./own-payroll-close-model.js');
   const {verifiedOwnReportCensus} = await import('./own-payroll-report-census-model.js');
   const read = async params => { const r = await fetchOwnClose(params); if (!r.ok || r.payload?.ok !== true) throw Object.assign(new Error(r.payload?.error || 'No se pudieron leer los cierres propios de ' + period + '.'), {status: r.status, code: r.payload?.code}); return r.payload.data; };
-  let census;
-  try { census = await verifiedOwnReportCensus(await read({resource: 'report-census', period, liquidationType: 'monthly'})); }
-  catch (e) { if (e.status === 404) return null; throw e; }
-  const closed = census.groups.filter(g => g.state === 'closed');
-  if (!closed.length) return null;
   const receipts = [];
-  for (const g of closed) { const r = await verifiedOwnCloseReceipt(await read({resource: 'group', id: g.id})); if (r.snapshotSha256 !== g.snapshotSha256) throw new Error('Cambió un cierre de ' + period + ' durante la lectura. Volvé a consultar.'); receipts.push(r); }
+  for (const liquidationType of SAC_OWN_TYPES) {
+    let census;
+    try { census = await verifiedOwnReportCensus(await read({resource: 'report-census', period, liquidationType})); }
+    catch (e) { if (e.status === 404 || (liquidationType !== 'monthly' && e.status === 400)) continue; throw e; }
+    for (const g of census.groups.filter(x => x.state === 'closed')) {
+      const r = await verifiedOwnCloseReceipt(await read({resource: 'group', id: g.id}));
+      if (r.snapshotSha256 !== g.snapshotSha256) throw new Error('Cambió un cierre de ' + period + ' durante la lectura. Volvé a consultar.');
+      receipts.push({...r, liquidationType});
+    }
+  }
+  if (!receipts.length) return null;
   return {period, statements: sacStatementsFromOwnClose(receipts)};
 }
 
@@ -50,10 +56,15 @@ export async function readSemester(period) {
   const agreementOf = new Map(((await getJson(OWN_PAYROLL_READINESS_ROSTER_URL)).rows ?? []).map(r => [String(r.legajo), AGREEMENT_BY_NAME[String(r.agreement ?? '').trim().toUpperCase()] ?? null]));
   const months = [];
   for (const m of wanted) {
-    const item = catalog.items.find(i => i.type === 'M' && String(i.date).slice(0, 7) === m);
-    if (!item) { const own = await readOwnMonth(m); if (own) months.push(own); continue; }
-    const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.datasetId ?? item.id)));
-    months.push({period: m, statements: grh.statements.map(s => ({legajo: s.legajo, agreementCode: s.agreementCode ?? agreementOf.get(String(s.legajo)) ?? null, lines: s.lines.map(l => ({code: l.code, amount: l.amount, quantity: l.quantity}))}))});
+    // Todas las liquidaciones de GRH del mes que entran en el acumulador del aguinaldo (no la V del bono ni la S).
+    const items = catalog.items.filter(i => SAC_GRH_TYPES.includes(i.type) && String(i.date).slice(0, 7) === m);
+    if (!items.some(i => i.type === 'M')) { const own = await readOwnMonth(m); if (own) months.push(own); continue; }
+    const statements = [];
+    for (const item of items) {
+      const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.datasetId ?? item.id)));
+      for (const s of grh.statements) statements.push({legajo: s.legajo, agreementCode: s.agreementCode ?? agreementOf.get(String(s.legajo)) ?? null, source: 'GRH ' + item.type + ' ' + (item.datasetId ?? item.id), lines: s.lines.map(l => ({code: l.code, amount: l.amount, quantity: l.quantity}))});
+    }
+    months.push({period: m, statements});
   }
   return months;
 }
@@ -61,7 +72,7 @@ export async function readSemester(period) {
 export function mountSacPrepare(host) {
   if (!host || host.dataset.sacMounted) return null; host.dataset.sacMounted = '';
   host.className = 'mc-quick-approvals';
-  host.innerHTML = '<header><h3>Preparar aguinaldo</h3><p>Toma la mejor remuneración del semestre y los días liquidados de cada persona, como GRH, y carga las novedades del aguinaldo para que otra persona las apruebe.</p></header>'
+  host.innerHTML = '<header><h3>Preparar aguinaldo</h3><p>Toma la mejor remuneración del semestre (993 + 169 + 195 sin retroactivos, sumando todas las liquidaciones del mes salvo el bono) y los días liquidados menos suspensión, inasistencias y licencia sin goce, como GRH, y carga las novedades del aguinaldo para que otra persona las apruebe.</p></header>'
     + '<div class="mc-quick-row"><label>Aguinaldo de <select data-sac-period></select></label><button type="button" class="button secondary" data-sac-read>Ver bases</button> <button type="button" class="button" data-sac-load hidden>Cargar novedades del aguinaldo</button></div>'
     + '<p role="status" aria-live="polite" data-sac-status></p><div data-sac-table></div>';
   const $ = s => host.querySelector('[data-sac-' + s + ']');

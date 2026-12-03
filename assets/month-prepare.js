@@ -10,6 +10,7 @@ import {agreementWorkingTimeBootstrap,prepareAgreementWorkingTime} from './own-a
 import {seniorityBootstrap,prepareSeniority,seniorityPending} from './own-salary-seniority-model.js';
 import {workingTimeBootstrap,prepareWorkingTime,workingTimePending} from './own-contract-working-time-model.js';
 import {periodLabel,patientRead} from './approvals-inbox-model.js';
+import {januarySeniority} from './own-seniority-year-end.js';
 
 export function previousMonth(period){const [y,m]=period.split('-').map(Number);return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');}
 export function nextMonth(period){const [y,m]=period.split('-').map(Number);return m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');}
@@ -60,9 +61,15 @@ async function stepAgreement(from,to,reason){
  if(!o.configuration.revision)return{prepared:0,skipped:0,failed:['El mes anterior no tiene horas por convenio aprobadas.']};
  await propose(url,prepareAgreementWorkingTime(n,structuredClone(o.configuration.items),reason));return{prepared:1,skipped:0,failed:[]};
 }
+// Enero: la antigüedad del 48 se recalcula al 31/12 (fracción de 6 meses o más suma un año; ver own-seniority-year-end.js).
+// Quien no tiene fecha de ingreso en el padrón queda sin propuesta y se informa: no se copia diciembre sin decirlo.
+async function januaryStarts(){const {OWN_PAYROLL_READINESS_ROSTER_URL}=await import('./own-payroll-readiness-model.js');
+ const rows=(await read(OWN_PAYROLL_READINESS_ROSTER_URL)).rows??[];return new Map(rows.map(r=>[String(r.contractId).toLowerCase(),r.startDate??null]));}
 async function stepPerContract(kind,contractIds,from,to,reason,onTick){
+ const january=kind==='seniority'&&to.endsWith('-01'),starts=january?await januaryStarts():null,year=Number(from.slice(0,4));
  const cfg=kind==='seniority'
-  ?{url:'/api/internal-own-salary-seniority',boot:seniorityBootstrap,prepare:prepareSeniority,copy:d=>({years:d.years,months:d.months,asOfDate:d.asOfDate,documentReference:d.documentReference})}
+  ?{url:'/api/internal-own-salary-seniority',boot:seniorityBootstrap,prepare:prepareSeniority,copy:(d,contractId)=>{if(!january)return{years:d.years,months:d.months,asOfDate:d.asOfDate,documentReference:d.documentReference};
+    const r=januarySeniority({previous:d,startDate:starts.get(String(contractId).toLowerCase())??null,year});if(!r.ok)throw new Error('Antigüedad de enero sin recalcular ('+r.reason+'): revisala a mano.');return r.definition;}}
   :{url:'/api/internal-own-contract-working-time',boot:workingTimeBootstrap,prepare:prepareWorkingTime,copy:d=>({dailyHours:d.dailyHours,monthlyHours:d.monthlyHours,asOfDate:d.asOfDate,documentReference:d.documentReference})};
  let prepared=0,skipped=0,done=0;const failed=[];let next=0;
  // Cuatro a la vez: suficiente para no hacer esperar y sin saturar la base. Cada envío reintenta con su misma referencia.
@@ -71,7 +78,7 @@ async function stepPerContract(kind,contractIds,from,to,reason,onTick){
    if(busyPeriod(n)){skipped++;}
    else{const o=cfg.boot(await read(cfg.url+'?'+qs({resource:'bootstrap',contractId,period:from})));
     if(!o.configuration.revision)skipped++;
-    else{await propose(cfg.url,cfg.prepare(n,cfg.copy(o.configuration.definition),reason));prepared++;}}}
+    else{await propose(cfg.url,cfg.prepare(n,cfg.copy(o.configuration.definition,contractId),january?reason.replace(/se mantiene lo aprobado/,'antigüedad recalculada al 31/12 y lo demás como lo aprobado'):reason));prepared++;}}}
   catch(e){failed.push(e.message);}
   onTick?.(++done,contractIds.length);
  }};

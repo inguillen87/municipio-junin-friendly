@@ -1,0 +1,238 @@
+// Diciembre 2026 (Acta Paritaria Municipal N.º 007/2026, 2/11/2026): lo que cambia en el maestro y en el programa para
+// liquidar diciembre en MuniControl. Funciones puras: reciben el maestro o la definición vigentes y devuelven la versión
+// nueva con su informe. No consultan servicios ni aprueban nada: el panel «Preparar diciembre» las propone y otra
+// persona las aprueba (mismo circuito que «Habilitar docentes y aguinaldo»).
+//
+// 1. Escala: básico de la clase 3-A $402.642,71 desde diciembre y las demás clases con el coeficiente de la escala del
+//    Acta Paritaria Provincial N.º 20 (planilla «Nueva escala salarial a partir de noviembre 2026», columna dic-26).
+//    Cada escala de noviembre se conserva con fin 2026-11 y se agrega la de diciembre (vigencia abierta).
+// 2. Garantía (196): haber bruto mínimo de $535.000 en diciembre para las clases 3-A a 13-I con jornada normal (Ley 5892
+//    art. 53), excluidas asignaciones familiares; comprende remunerativos, no remunerativos y tickets. El bono no
+//    remunerativo de $240.000 se paga aparte (2.ª liquidación), por eso la garantía de quien lo cobra se calcula sobre
+//    535.000 − 240.000 = 295.000 (GRH cargó 285.000 = 525.000 − 240.000 en noviembre; confirmado por Liquidación).
+//    Ambos importes quedan como PARÁMETROS del maestro (auxiliares 900000196 y 900000550), no escritos en la regla, y el
+//    bono sólo se resta a quien lo cobra (convenios 1, 3, 4 y 6, clases 3-A a 13-I): no hay doble deducción.
+// 3. Bono (550): $240.000 no remunerativo y no bonificable, clases 3-A a 13-I de la jurisdicción 42, en la 2.ª
+//    liquidación del mes (tipo «vacation», la V de GRH), convenios 1, 3, 4 y 6 (como GRH en noviembre: 523 de 523
+//    personas de esos convenios en la V). Lleva OSEP 601, 604, 682, 685 y la contribución 701; no lleva 600 ni 703.
+//    El 260 (Día del Empleado Municipal) era por única vez en noviembre: no se agrega.
+// 4. Premios 245 y 250: sin acta o decreto de 2026 no se liquidan. Si el programa tuviera alguna regla de esos códigos
+//    vigente en diciembre, se le cierra la vigencia en noviembre y el informe lo dice.
+// 5. Aguinaldo: se agregan las reglas de tipo «sac» a cada convenio con reglas mensuales que todavía no las tenga.
+import {ownProgramRuleKey} from './own-payroll-program-model.js';
+import {buildSac} from './sac-program-compose.js';
+
+export const DEC_PERIOD = '2026-12';
+export const NOV_PERIOD = '2026-11';
+export const DEC_ACTA = 'Acta Paritaria Municipal 007/2026 (2/11/2026, Decreto 1524/2026)';
+
+// Clase -> [coeficiente provincial, básico de noviembre, básico de diciembre] (planilla de escala, columnas nov-26 y dic-26).
+export const DEC_SCALE = Object.freeze({
+  3: ['1.00', '392642.71', '402642.71'], 4: ['1.07', '420127.70', '430827.70'], 5: ['1.14', '447612.69', '459012.69'],
+  6: ['1.21', '475097.68', '487197.68'], 8: ['1.29', '506509.10', '519409.10'], 9: ['1.37', '537920.51', '551620.51'],
+  10: ['1.44', '565405.50', '579805.50'], 12: ['1.57', '616449.05', '632149.05'], 13: ['1.71', '671419.03', '688519.03']
+});
+export const BONUS_CLASSES = Object.freeze(['3', '4', '5', '6', '8', '9', '10', '12', '13']);
+export const BONUS_AGREEMENTS = Object.freeze(['1', '3', '4', '6']);
+// Convenios con la escala municipal por clase (3-A a 13-I). Los docentes, H.C.D. y funcionarios tienen escalas propias.
+export const SCALE_AGREEMENTS = Object.freeze(['1', '3', '4', '6', '8']);
+export const GUARANTEE_CODE = '900000196', BONUS_PARAMETER_CODE = '900000550';
+export const GUARANTEE_AMOUNT = '535000.00', BONUS_AMOUNT = '240000.00';
+const NO_NORM_CODES = Object.freeze(['245', '250', '260']);
+// Cita corregida del 48: el art. 38 de la Ley 5892 trata la indemnización por cargo suprimido, no la antigüedad.
+const WRONG_CITATION = /Ley 5892 art\. ?38 2 % por año/g, RIGHT_CITATION = '2 % por año (Ley 5465 art. 34 como patrón provincial; no Ley 5892 art. 38)';
+export function fixSeniorityCitation(list) {
+  let n = 0; const out = list.map(x => { if (typeof x.ruleReference !== 'string' || !WRONG_CITATION.test(x.ruleReference)) return x; WRONG_CITATION.lastIndex = 0; n++; return {...x, ruleReference: x.ruleReference.replace(WRONG_CITATION, RIGHT_CITATION).slice(0, 180).trim()}; });
+  WRONG_CITATION.lastIndex = 0; return {list: out, fixed: n};
+}
+
+const cents = v => { const [i, f = ''] = String(v).split('.'); return BigInt(i) * 100n + BigInt((f + '00').slice(0, 2)); };
+const fixed = (c, precision) => { const t = (c / 100n) + '.' + String(c % 100n).padStart(2, '0'); return precision > 2 ? t + '0'.repeat(precision - 2) : t; };
+const live = (x, p) => x.validFrom <= p && (x.validUntil == null || x.validUntil >= p);
+const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
+
+/** 3-A × coeficiente, redondeado a centavos: debe dar el valor de la planilla para cada clase. */
+export function decemberScaleCheck() {
+  const base = cents(DEC_SCALE[3][2]), out = [];
+  for (const [cls, [coef, , dec]] of Object.entries(DEC_SCALE)) {
+    const [ci, cf = ''] = coef.split('.'), k = BigInt(ci) * 100n + BigInt((cf + '00').slice(0, 2));
+    const product = (base * k + 50n) / 100n;
+    out.push({categoryCode: cls, coefficient: coef, planilla: dec, computed: fixed(product, 2), equal: fixed(product, 2) === dec});
+  }
+  return out;
+}
+
+/** Maestro de diciembre: escalas de las clases 3-A a 13-I y parámetros de garantía y bono. */
+export function decemberSalaryItems(items, {agreementsWith196 = [], bonusAgreements = [], sacAgreements = []} = {}) {
+  const cited = fixSeniorityCitation(structuredClone(items));
+  const out = cited.list, report = {scalesClosed: 0, scalesAdded: 0, skipped: [], parametersAdded: 0, conceptsAdded: [], citationsFixed: cited.fixed, already: false};
+  if (out.some(x => x.kind === 'scale' && x.validFrom === DEC_PERIOD && x.categoryCode === '3' && x.value != null && cents(x.value) === cents(DEC_SCALE[3][2]))) report.already = true;
+  const added = [];
+  for (const x of out) {
+    if (x.kind !== 'scale' || !SCALE_AGREEMENTS.includes(x.agreementCode) || x.validUntil != null || !live(x, NOV_PERIOD) || !Object.hasOwn(DEC_SCALE, x.categoryCode) || x.value == null) continue;
+    const [, nov, dec] = DEC_SCALE[x.categoryCode];
+    if (cents(x.value) !== cents(nov)) { if (cents(x.value) !== 0n) report.skipped.push(x.agreementCode + '/' + x.code + '/' + x.categoryCode); continue; }
+    if (x.validFrom > NOV_PERIOD) continue;
+    x.validUntil = NOV_PERIOD; report.scalesClosed++;
+    added.push({...structuredClone(x), value: fixed(cents(dec), x.precision), validFrom: DEC_PERIOD, validUntil: null,
+      ruleReference: ('Acta 007/2026 punto 1: 3-A 402.642,71 desde dic-2026 × coef. ' + DEC_SCALE[x.categoryCode][0] + ' (Acta Provincial 20); planilla de escala, columna dic-26.').slice(0, 180).trim()});
+    report.scalesAdded++;
+  }
+  // Una definición vigente que dependa de una escala cerrada quedaría sin cubrir diciembre: se detiene, no se adivina.
+  const closed = new Set(out.filter(x => x.kind === 'scale' && x.validUntil === NOV_PERIOD).map(x => ['scale', x.agreementCode, x.categoryCode, x.code, x.validFrom].join(':')));
+  const hanging = out.filter(x => (x.validUntil == null || x.validUntil >= DEC_PERIOD) && (x.dependencies ?? []).some(d => closed.has(d)));
+  if (hanging.length) fail('DEC_DEPENDENCY', 'Hay ' + hanging.length + ' definiciones vigentes en diciembre que dependen de una escala de noviembre: revisalas en el maestro antes de proponer.');
+  out.push(...added);
+  for (const a of agreementsWith196) {
+    for (const [code, label, value, ref] of [
+      [GUARANTEE_CODE, 'GARANTIA MINIMA BRUTA MENSUAL (ACTA 007/2026)', GUARANTEE_AMOUNT, 'Acta 007/2026 punto 1: bruto mínimo dic-2026 535.000 (rem., no rem. y tickets; sin asig. familiares). Enero 2027 requiere acta nueva.'],
+      [BONUS_PARAMETER_CODE, 'BONO NO REMUNERATIVO MENSUAL (ACTA 007/2026)', BONUS_AMOUNT, 'Acta 007/2026 punto 2: bono 240.000 nov y dic, clases 3-A a 13-I J42. La garantía lo resta sólo a quien lo cobra.']]) {
+      if (out.some(x => x.kind === 'auxiliary' && x.agreementCode === a && x.code === code && live(x, DEC_PERIOD))) continue;
+      out.push({code, kind: 'auxiliary', unit: 'money', label, value, active: true, nature: 'auxiliary', precision: 2, validFrom: DEC_PERIOD, validUntil: null, categoryCode: null, dependencies: [], agreementCode: a, ruleReference: ref.slice(0, 180).trim()});
+      report.parametersAdded++;
+    }
+  }
+  // Contribución 703: el convenio 1 tiene 10,753 % de mayo 2026 a abril 2027 y la versión siguiente desde mayo 2027. Los
+  // convenios copiados del 1 que tienen el 10,753 % sin fin reciben el mismo corte y la misma versión siguiente (la oficina
+  // cambia el convenio 1 y lo duplica a los demás).
+  report.contribution703 = [];
+  const c1 = out.filter(x => x.kind === 'auxiliary' && x.agreementCode === '1' && x.code === '900000703').sort((a, b) => a.validFrom < b.validFrom ? -1 : 1);
+  const cut = c1.find(x => x.validUntil && x.validUntil >= DEC_PERIOD), after = cut && c1.find(x => x.validFrom > cut.validUntil);
+  if (cut && after) for (const x of out.filter(y => y.kind === 'auxiliary' && y.code === '900000703' && y.agreementCode !== '1' && y.validUntil == null && y.value === cut.value && y.validFrom <= cut.validUntil)) {
+    if (out.some(y => y.kind === 'auxiliary' && y.code === '900000703' && y.agreementCode === x.agreementCode && y.validFrom === after.validFrom)) continue;
+    x.validUntil = cut.validUntil;
+    out.push({...structuredClone(after), agreementCode: x.agreementCode});
+    report.contribution703.push('C' + x.agreementCode);
+  }
+  // Definiciones de concepto que piden las reglas nuevas: 550 (bono) y 3 (aguinaldo), si el convenio no las tiene.
+  const concept = (a, code) => out.some(x => x.kind === 'concept' && x.agreementCode === a && x.code === code && (x.validUntil == null || x.validUntil >= DEC_PERIOD) && x.validFrom <= DEC_PERIOD);
+  const template = a => out.find(x => x.agreementCode === a && x.kind === 'concept' && x.code === '1' && live(x, NOV_PERIOD));
+  for (const a of bonusAgreements) if (!concept(a, '550')) {
+    const t = template(a); if (!t) fail('DEC_DEFINITION', 'El convenio ' + a + ' no tiene el concepto 1 en el maestro para copiar la definición del 550.');
+    out.push({...structuredClone(t), code: '550', unit: 'money', label: 'BONO NO REMUN.', nature: 'non_remuneration', value: null, validFrom: DEC_PERIOD, validUntil: null, ruleReference: 'Acta 007/2026 punto 2: bono no remunerativo y no bonificable (GRH concepto 550, liquidación V).'});
+    report.conceptsAdded.push('C' + a + '/550');
+  }
+  for (const a of sacAgreements) if (!concept(a, '3')) {
+    const t = template(a); if (!t) fail('DEC_DEFINITION', 'El convenio ' + a + ' no tiene el concepto 1 en el maestro para copiar la definición del 3.');
+    out.push({...structuredClone(t), code: '3', unit: 'days', label: 'S.A.C. (AGUINALDO)', nature: 'remuneration', value: null, validFrom: DEC_PERIOD, validUntil: null, ruleReference: 'Aguinaldo: mejor remuneración del semestre / 360 × días (GRH concepto 3).'});
+    report.conceptsAdded.push('C' + a + '/3');
+  }
+  return {items: out, report};
+}
+
+/** Convenios del programa que necesitan definiciones: con garantía abierta, con bono y sin aguinaldo. */
+export function decemberNeeds(definition) {
+  const monthly = [...new Set(definition.rules.filter(r => r.liquidationTypes.includes('monthly')).map(r => r.agreementCode))];
+  return {
+    agreementsWith196: [...new Set(definition.rules.filter(r => r.code === '196' && r.nature !== 'auxiliary' && r.validUntil == null && r.liquidationTypes.includes('monthly')).map(r => r.agreementCode))].sort(),
+    bonusAgreements: BONUS_AGREEMENTS.filter(a => monthly.includes(a)),
+    sacAgreements: monthly.filter(a => !definition.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac'))).sort()
+  };
+}
+
+const lit = (unit, value) => ({op: 'literal', unit, value});
+const input = (key, unit) => ({op: 'input', key, unit});
+const con = code => ({op: 'concept', code, stage: 'exact'});
+const sum = list => list.length ? list.slice(1).reduce((a, c) => ({op: 'add', left: a, right: con(c)}), con(list[0])) : lit('money', '0');
+// Clase 3-A a 13-I: una cadena de «si la clase es …» sobre el encuadre capturado.
+const classEligible = (key, thenNode, elseNode) => BONUS_CLASSES.slice().reverse().reduce((acc, cls) => ({op: 'choose', condition: {op: 'match', key, type: 'code', value: cls, operator: 'eq'}, then: thenNode, else: acc}), elseNode);
+const replaceLiteral = (node, values, replacement) => {
+  let n = 0;
+  const walk = x => { if (Array.isArray(x)) return x.map(walk); if (!x || typeof x !== 'object') return x; if (x.op === 'literal' && x.unit === 'money' && values.includes(x.value)) { n++; return structuredClone(replacement); } const o = {}; for (const [k, v] of Object.entries(x)) o[k] = walk(v); return o; };
+  const out = walk(node); return {out, n};
+};
+const classKey = (def, a) => def.bindings.find(b => b.agreementCode === a && b.sourceKind === 'classification_fact' && b.sourceField === 'categoryCode' && b.key === 'c1r7Clase')?.key
+  ?? def.bindings.find(b => b.agreementCode === a && b.sourceKind === 'classification_fact' && b.sourceField === 'categoryCode')?.key;
+const addBinding = (def, a, key, sourceCode, ref) => { if (!def.bindings.some(b => b.agreementCode === a && b.key === key)) def.bindings.push({key, unit: 'money', combine: 'single', onMissing: 'error', sourceCode, sourceKind: 'auxiliary_parameter', agreementCode: a, ruleReference: ref}); };
+const treat = (def, rule, reference, from = null) => {
+  const ns = def.namespaceVersion, key = ownProgramRuleKey(rule, ns);
+  if (def.periodParticipation.treatments.some(t => t.ruleKey === key)) return;
+  const base = from ? def.periodParticipation.treatments.find(t => t.ruleKey === ownProgramRuleKey(from, ns)) : null;
+  def.periodParticipation.treatments.push(base ? {...structuredClone(base), ruleKey: key} : {ruleKey: key, reference, treatment: 'declared_formula'});
+};
+
+/** Programa de diciembre: garantía como parámetro, bono en la 2.ª liquidación, premios sin norma y aguinaldo. */
+export function decemberProgram(definition) {
+  const def = structuredClone(definition), report = {guarantee: [], bonus: [], blocked: [], sac: [], notes: [], citationsFixed: 0};
+  {const c = fixSeniorityCitation(def.rules); def.rules = c.list; report.citationsFixed = c.fixed;}
+  const agreements = [...new Set(def.rules.filter(r => r.liquidationTypes.includes('monthly')).map(r => r.agreementCode))].sort((a, b) => Number(a) - Number(b));
+  // 4. Premios sin norma: cerrar en noviembre cualquier regla vigente en diciembre.
+  for (const r of def.rules) if (NO_NORM_CODES.includes(r.code) && r.nature !== 'auxiliary' && live(r, DEC_PERIOD)) {
+    if (r.validFrom >= DEC_PERIOD) fail('DEC_NO_NORM', 'El programa tiene una regla ' + r.code + ' nueva desde diciembre (convenio ' + r.agreementCode + '): sin acta o decreto de 2026 no se liquida. Retirala de la propuesta.');
+    r.validUntil = NOV_PERIOD; report.blocked.push('C' + r.agreementCode + '/' + r.code + ' ' + r.liquidationTypes.join(','));
+  }
+  // 2. Garantía 196: nueva versión desde diciembre con los parámetros del maestro.
+  for (const a of agreements) {
+    const old = def.rules.filter(r => r.agreementCode === a && r.code === '196' && r.nature !== 'auxiliary' && r.liquidationTypes.includes('monthly') && live(r, NOV_PERIOD) && r.validUntil == null);
+    if (def.rules.some(r => r.agreementCode === a && r.code === '196' && r.validFrom === DEC_PERIOD)) { report.notes.push('C' + a + ': la garantía de diciembre ya estaba'); continue; }
+    if (old.length !== 1) { if (old.length) fail('DEC_196', 'El convenio ' + a + ' tiene ' + old.length + ' reglas 196 abiertas.'); continue; }
+    const r = old[0], key = classKey(def, a);
+    const bonusPart = BONUS_AGREEMENTS.includes(a) && key ? classEligible(key, input('bono550Mensual', 'money'), lit('money', '0')) : lit('money', '0');
+    const minimum = {op: 'subtract', left: input('garantia196Minimo', 'money'), right: bonusPart};
+    const {out, n} = replaceLiteral(r.expression, ['255000.00', '285000.00', '295000.00'], minimum);
+    if (n !== 1) fail('DEC_196', 'No se encontró una única constante de garantía en la regla 196 del convenio ' + a + ' (' + n + ').');
+    const next = {...structuredClone(r), validFrom: DEC_PERIOD, validUntil: null, expression: out,
+      ruleReference: ('Garantía desde dic-2026: ' + DEC_ACTA + ': mínimo 535.000 (parámetro 900000196) menos el bono 240.000 (parámetro 900000550) sólo si lo cobra (C1/3/4/6, clases 3-A a 13-I). Base de la regla anterior.').slice(0, 180).trim()};
+    r.validUntil = NOV_PERIOD; def.rules.push(next); treat(def, next, '', r);
+    addBinding(def, a, 'garantia196Minimo', GUARANTEE_CODE, 'Haber bruto mínimo mensual de la garantía (196), parámetro del maestro con vigencia; Acta 007/2026.');
+    if (bonusPart.op !== 'literal') addBinding(def, a, 'bono550Mensual', BONUS_PARAMETER_CODE, 'Bono no remunerativo mensual (550), parámetro del maestro; Acta 007/2026.');
+    report.guarantee.push('C' + a + (bonusPart.op !== 'literal' ? ' (535.000 − 240.000 a quien cobra el bono)' : ' (535.000: no cobra el bono)'));
+  }
+  // 3. Bono 550 en la 2.ª liquidación (vacation) de diciembre.
+  for (const a of BONUS_AGREEMENTS.filter(x => agreements.includes(x))) {
+    if (def.rules.some(r => r.agreementCode === a && r.code === '550' && r.liquidationTypes.includes('vacation') && live(r, DEC_PERIOD))) { report.notes.push('C' + a + ': el bono de diciembre ya estaba'); continue; }
+    const key = classKey(def, a); if (!key) fail('DEC_550', 'El convenio ' + a + ' no tiene la clase del encuadre como entrada: no se puede limitar el bono a 3-A..13-I.');
+    const month = def.rules.filter(r => r.agreementCode === a && r.liquidationTypes.includes('monthly') && live(r, DEC_PERIOD));
+    const ref = t => ('Bono dic-2026 C' + a + ' (' + DEC_ACTA + ' punto 2; GRH V de noviembre): ' + t).slice(0, 180).trim();
+    const mk = (code, nature, expression, t) => ({code, unit: 'money', nature, rounding: {mode: 'half_up', precision: 2}, validFrom: DEC_PERIOD, expression, validUntil: DEC_PERIOD, agreementCode: a, ruleReference: ref(t), liquidationTypes: ['vacation']});
+    const rules = [mk('550', 'non_remuneration', classEligible(key, input('bono550Mensual', 'money'), lit('money', '0')), '240.000 a las clases 3-A a 13-I; no remunerativo, no bonificable')];
+    rules.push(mk('800000993', 'auxiliary', lit('money', '0'), '993 = 0 (el bono no es remunerativo)'));
+    rules.push(mk('800000994', 'auxiliary', con('550'), '994 = 550'));
+    for (const c of ['800000995', '800000888']) rules.push(mk(c, 'auxiliary', lit('money', '0'), c.slice(-3) + ' sin conceptos en el bono'));
+    const ded = [];
+    for (const c of ['601', '604', '682', '685', '701']) {
+      const src = month.filter(r => r.code === c && r.nature !== 'auxiliary');
+      if (src.length !== 1) fail('DEC_550', 'El convenio ' + a + ' tiene ' + src.length + ' reglas mensuales del ' + c + ' en diciembre.');
+      rules.push({...structuredClone(src[0]), validFrom: DEC_PERIOD, validUntil: DEC_PERIOD, liquidationTypes: ['vacation'], ruleReference: ref('misma fórmula del mes sobre 993 + 994')});
+      if (c !== '701') ded.push(c);
+    }
+    rules.push(mk('800000996', 'auxiliary', sum(ded), '996 = 601 + 604 + 682 + 685 (sin jubilación)'));
+    for (const c of ['800000990', '800000998', '800000999']) {
+      const src = month.find(r => r.code === c); if (!src) fail('DEC_550', 'El convenio ' + a + ' no tiene el total ' + c.slice(-3) + ' mensual.');
+      rules.push({...structuredClone(src), validFrom: DEC_PERIOD, validUntil: DEC_PERIOD, liquidationTypes: ['vacation'], ruleReference: ref('misma fórmula del mes')});
+    }
+    // Referencias a conceptos o auxiliares que no existen en la 2.ª liquidación (600, 703, …) valen cero.
+    const has = (op, c) => rules.some(x => x.code === c && (x.nature === 'auxiliary') === (op === 'auxiliary'));
+    const fix = n => { if (!n || typeof n !== 'object') return n; if (['concept', 'auxiliary'].includes(n.op) && !has(n.op, n.code)) return lit('money', '0.00'); const o = Array.isArray(n) ? [] : {}; for (const [k, v] of Object.entries(n)) o[k] = fix(v); return o; };
+    for (const r of rules) r.expression = fix(r.expression);
+    def.rules.push(...rules);
+    for (const r of rules) treat(def, r, 'Bono de la 2.ª liquidación: importe fijo del acta, sin prorrateo.');
+    addBinding(def, a, 'bono550Mensual', BONUS_PARAMETER_CODE, 'Bono no remunerativo mensual (550), parámetro del maestro; Acta 007/2026.');
+    report.bonus.push('C' + a + ': ' + rules.length + ' reglas (550, OSEP 601/604/682/685, 701; sin 600 ni 703)');
+  }
+  // 5. Aguinaldo para los convenios con mensual que no lo tienen.
+  const sacMissing = agreements.filter(a => !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
+  let result = def;
+  if (sacMissing.length) { const s = buildSac(def, sacMissing); result = s.d; report.sac.push(...s.report); }
+  return {definition: result, report};
+}
+
+/** Filas de novedades de la 2.ª liquidación: el porcentaje de OSEP adicional (682) y un 601 distinto del 5 %, tomados
+ *  del último recibo mensual (GRH los descuenta también en la V). statements: [{legajo, lines:[{code, amount}]}]. */
+export function bonusNoveltyRows(statements, subjects, period = DEC_PERIOD) {
+  const bySubject = new Map(subjects.map(s => [s.legajo, s])), rows = [], missing = [];
+  for (const s of statements) {
+    const line = c => s.lines.find(l => l.code === c), base = ['993', '994'].reduce((a, c) => a + (line(c) ? cents(line(c).amount) : 0n), 0n);
+    if (base <= 0n) continue;
+    const pct = c => line(c) ? Number(cents(line(c).amount) * 1000000n / base) / 10000 : null; // porcentaje con dos decimales
+    const p682 = pct('682'), p601 = pct('601');
+    const want = [];
+    if (p682 && Math.round(p682 * 100) > 0) want.push(['682', {quantityDecimal: '1', amountCents: String(Math.round(p682 * 100))}]);
+    if (p601 !== null && Math.abs(p601 - 5) >= 0.01) want.push(['601', {quantityDecimal: (Math.round(p601 * 100) / 100).toFixed(2), amountCents: null}]);
+    if (!want.length) continue;
+    const subj = bySubject.get(s.legajo); if (!subj) { missing.push(s.legajo); continue; }
+    for (const [code, v] of want) rows.push({legajo: subj.legajo, contractId: subj.contractId.toLowerCase(), identityToken: subj.identityToken, costCenterSourceId: null, adjustmentMonth: null, movementType: null, legalInstrument: null, forced: false,
+      rowOrdinal: rows.length + 1, conceptSourceId: code, ...v, observation: 'Bono ' + period + ': mismo porcentaje de OSEP del recibo mensual, como GRH en la 2.ª liquidación.'});
+  }
+  return {rows, missing};
+}
