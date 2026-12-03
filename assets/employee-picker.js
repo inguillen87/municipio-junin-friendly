@@ -47,6 +47,7 @@ export function createNativeEmployeePickerReader({getAccess,canUse,required,onIn
 
 import { pickerSearch, pickerQuery, pickerResult, addPickerSelection, nativePayrollPickerView, nativePayrollPickerSelection, addNativePickerSelection } from './employee-picker-model.js';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+const UNAVAILABLE='La pantalla de origen no admite elegir legajos en este momento (acceso sin verificar o envío pendiente). La selección no cambió; volvé a intentarlo.';
 const dateLabel=value=>value?new Intl.DateTimeFormat('es-AR',{timeZone:'UTC'}).format(new Date(value.slice(0,10)+'T12:00:00Z')):'fecha no informada';
 /** One modal reused by individual, agile and native-sheet entry. All state is in memory. */
 export function createEmployeePicker({canUse=()=>true,onDirectoryInvalidated=()=>{},instanceId='employeePicker',selectionIssue=()=>null,historicalAdoptionHelp=false,readNativeRoster=null}={}) {
@@ -85,14 +86,17 @@ export function createEmployeePicker({canUse=()=>true,onDirectoryInvalidated=()=
     $('[data-picker-adoption-help]').hidden=historicalAdoptionHelp!==true||!view||busy||!canUse()||!view.rows.some(item=>item.recordOrigin!=='MUNICONTROL'&&Boolean(selectionIssue(item)));
     if(!view){results.replaceChildren();return;}
     results.replaceChildren(...view.rows.map(item=>{
-      const label=node('label',undefined,'picker-row'),control=node('input');control.type=options.multiple?'checkbox':'radio';control.name='picker-employee';control.value=item.contractId;
+      const label=node('label',undefined,'picker-row'),control=node('input');control.type=options.multiple?'checkbox':'radio';control.name=instanceId+'Employee';control.value=item.contractId;
       const excluded=options.excluded.includes(native?item.contractId:item.legajo);
       const issue=selectionIssue(item),own=item.recordOrigin==='MUNICONTROL';
       control.checked=selected.some(x=>x.contractId===item.contractId);control.disabled=excluded||Boolean(issue)||busy||!canUse();control.setAttribute('aria-label','Seleccionar '+(item.nombre||'legajo')+' · '+item.legajo);
       const text=node('span',undefined,'picker-person');text.append(node('strong',item.nombre||'Nombre no informado'),node('span','Legajo '+item.legajo+' · '+(item.sector||'Sector no informado')),node('small',(item.convenio||'Convenio no informado')+' · '+(own?'Registro propio de MuniControl':'Estado al '+dateLabel(item.statusSnapshotDate))));
       if(issue){const reason=node('small',issue,'picker-selection-issue');reason.id=instanceId+'Issue'+item.contractId;control.setAttribute('aria-describedby',reason.id);text.append(reason);}
       label.append(control,text,node('span',excluded?'Ya incluido':own?'Registro propio activo':'Activo al corte',excluded?'picker-pill muted':'picker-pill'));
-      control.addEventListener('change',()=>{if(!options||!canUse())return;try{const currentIssue=selectionIssue(item);if(currentIssue)throw Error(currentIssue);if(!control.checked)selected=selected.filter(x=>x.contractId!==item.contractId);else selected=(native?addNativePickerSelection:addPickerSelection)(options.multiple?selected:[],item,options);status.textContent='Selección actualizada. Usá el botón inferior para llevarla a la carga.';}catch(error){status.textContent=error.message;}renderSelection();renderRows();results.querySelector(`input[value="${item.contractId}"]`)?.focus();});
+      control.addEventListener('change',()=>{if(!options)return;
+        // Never leave a mark the selection does not hold: an ignored change left the radio checked and «Usar selección» disabled.
+        if(!canUse()){control.checked=selected.some(x=>x.contractId===item.contractId);status.textContent=UNAVAILABLE;renderSelection();return;}
+        try{const currentIssue=selectionIssue(item);if(currentIssue)throw Error(currentIssue);if(!control.checked)selected=selected.filter(x=>x.contractId!==item.contractId);else selected=(native?addNativePickerSelection:addPickerSelection)(options.multiple?selected:[],item,options);status.textContent='Selección actualizada. Usá el botón inferior para llevarla a la carga.';}catch(error){status.textContent=error.message;}renderSelection();renderRows();results.querySelector(`input[value="${item.contractId}"]`)?.focus();});
       return label;
     }));
   }
@@ -145,7 +149,8 @@ export function createEmployeePicker({canUse=()=>true,onDirectoryInvalidated=()=
   // Search inputs consume Escape natively; close the active modal consistently.
   dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){e.preventDefault();e.stopPropagation();close();}});
   apply.addEventListener('click',async()=>{
-    if(!options||busy||!canUse()||!selected.length)return;
+    if(!options||busy||!selected.length)return;
+    if(!canUse()){status.textContent=UNAVAILABLE;renderSelection();return;}
     const version=requestVersion;
     try{
       let items=[...selected];

@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node scripts/verify-platform-baseline.mjs && node scripts/verify-friendly-containment.mjs && node --test tests/*.test.js",
     "test:browser": "node scripts/verify-friendly-browser.mjs",
+    "test:browser:shared-picker": "node scripts/build-friendly.mjs && node scripts/verify-shared-employee-picker-browser.mjs",
     "test:attendance-browser": "node scripts/verify-attendance-governance-browser.mjs",
     "test:payroll-formula-browser": "node scripts/build-friendly.mjs && node scripts/verify-payroll-formula-lab-browser.mjs",
     "test:rrhh-report-browser": "node scripts/build-friendly.mjs && node scripts/verify-rrhh-report-browser.mjs",
