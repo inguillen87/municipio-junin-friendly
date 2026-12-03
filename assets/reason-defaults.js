@@ -254,13 +254,16 @@ function beforeAction(event) {
   const button = event.target?.closest?.('button,input[type=submit]'); if (!button || button.closest('[data-mc-reason-widget]')) return;
   const k = buttonKindOf(button);
   for (const f of nearFields(button)) {
-    const st = managed.get(f); sync(f, st);
+    const st = managed.get(f); if (!shown(st)) continue; sync(f, st);
     if (k && k !== st.kind && !st.adopted && !decisionKind(f)) { st.buttonKind = k; st.choice = 'auto'; refresh(f, st, {force: true}); }
     ensure(f, st);
   }
 }
+// Sólo el motivo que está a la vista acompaña al botón: un campo de otra sección oculta (por ejemplo, el motivo de la
+// propuesta mientras se revisa una decisión) no se completa, porque escribirlo avisaría a esa pantalla de un cambio.
+function shown(st) { return !!st.widget?.isConnected && st.widget.getClientRects().length > 0; }
 function ensure(f, st) { if (!f.value.trim()) { st.adopted = ''; write(f, st, compose(f, st)); paintWidget(f, st); } }
-function onSubmit(event) { for (const f of [...managed.keys()].filter(x => event.target.contains?.(x))) { const st = managed.get(f); sync(f, st); ensure(f, st); } }
+function onSubmit(event) { for (const f of [...managed.keys()].filter(x => event.target.contains?.(x))) { const st = managed.get(f); if (!shown(st)) continue; sync(f, st); ensure(f, st); } }
 function onDecision(event) {
   const t = event.target; if (!(t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && t.type === 'radio')) || t.closest('[data-mc-reason-widget]')) return;
   for (const f of nearFields(t)) { const st = managed.get(f); st.buttonKind = null; sync(f, st); }

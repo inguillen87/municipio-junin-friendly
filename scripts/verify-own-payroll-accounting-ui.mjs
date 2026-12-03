@@ -80,9 +80,12 @@ try{
  const waitForHeldBootstrap=()=>once(server,'accounting-bootstrap-held',{signal:AbortSignal.timeout(15000)});
  const beforeVisibilityPosts=posts,oldHeld=waitForHeldBootstrap(),oldRequested=page.waitForRequest(isBootstrap);
  hold=true;await select('refresh').click();const oldRequest=await oldRequested;await oldHeld;assert.ok(held);
- const oldAborted=page.waitForEvent('requestfailed',{predicate:request=>request===oldRequest});
- await visibility(true);held();held=null;await oldAborted;
- check(await select('content').isHidden()&&await select('current').textContent()===''&&await select('send').isHidden(),'hidden page cancels the old read and clears the entire private view');
+ // Pestaña oculta (decisión 03/12): ocultar no corta la lectura en curso; el retiro llega vencido el plazo, sin operaciones en curso.
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
+ check(await page.evaluate(()=>window.MuniControlPagePrivacy.busy()&&!window.MuniControlPagePrivacy.withdrawn()),'hiding the tab keeps the read in flight running');held();held=null;await settled();
+ check(await select('content').isVisible()&&(await select('current').textContent())!=='','the read started before hiding the tab finishes and is shown');
+ await page.evaluate(()=>window.MuniControlPagePrivacy.configure({hiddenMs:0}));await page.waitForFunction(()=>window.MuniControlPagePrivacy.withdrawn());await page.waitForTimeout(80);
+ check(await select('content').isHidden()&&await select('current').textContent()===''&&await select('send').isHidden(),'once the hidden-tab deadline passes, the entire private view is withdrawn');
  const returnReadsStart=makerReads.length,freshHeld=waitForHeldBootstrap();hold=true;await visibility(false);await freshHeld;assert.ok(held);
  const returnReads=makerReads.slice(returnReadsStart);
  check(returnReads[0]==='auth'&&returnReads.includes('bootstrap'),'returning to the tab reauthenticates before a new bootstrap read');
