@@ -65,7 +65,7 @@ const HTML=`<header><p class="manual-eyebrow">Liquidaciones · desde los cierres
  <div data-manual-presentismo-table></div>
  <p class="manual-hint">Quien no figura en la nota tiene que cobrar el presentismo entero: controlalo después de liquidar. La nota se reemite entera cuando cambia; vale la última antes del corte de novedades.</p></details>
 <details data-manual-section="insumos"><summary>Arraigo (97) y garantía (195): son archivos que entran, no entregas</summary>
- <p>Los dos se calculan en Excel <b>antes</b> de liquidar y se importan como novedad. MuniControl no los genera desde un mes cerrado; acá queda escrito cómo se arman.</p>
+ <p>Los dos entran <b>antes</b> de liquidar. Hasta agosto de 2026 se calculaban en Excel y se importaban como TXT; ahora los calcula MuniControl (Novedades → «Arraigo y garantía docentes») y acá queda escrito cómo se arman.</p>
  <div data-manual-insumos-list></div></details>
 <div data-manual-deliveries hidden>
 <details data-manual-section="embargos"><summary>${OWN_MANUAL_GUIDE.embargos.title}</summary>${guide('embargos')}
@@ -117,7 +117,7 @@ export function mountOwnManualDeliveries(container,{fetchImpl=(...args)=>globalT
   for(const stage of OWN_MANUAL_AGENDA){const d=node('details');d.dataset.manualAgendaStage=stage.days;d.append(node('summary',(/^\d/.test(stage.days)?'Día '+stage.days:stage.days)+' · '+stage.title+' ('+stage.rule.charAt(0).toLowerCase()+stage.rule.slice(1)+')'),table(['Qué se produce','Con qué','A quién va','Plazo y constancia','Dónde está en MuniControl'],stage.items.map(i=>[i.what,i.tool,i.to,i.deadline,i.where])));$('agenda-stages').append(d);}
   for(const rule of OWN_MANUAL_AGENDA_RULES)$('agenda-rules').append(node('li',rule));for(const line of OWN_MANUAL_AGENDA_RECEIPTS)$('agenda-receipts').append(node('li',line));
   $('presentismo-source').textContent=OWN_MANUAL_PRESENTISMO.source;$('presentismo-table').append(table(['En la nota','Cantidad del concepto 144','Qué significa'],OWN_MANUAL_PRESENTISMO.rows.map(r=>[r.note,r.quantity===null?'no se carga':String(r.quantity),r.meaning])));
-  for(const f of OWN_MANUAL_INPUT_FILES){const box=node('div');box.append(node('h4',f.title));const list=node('ul');for(const [label,value]of [['Cómo se calcula',f.how],['Qué archivo se importa',f.files],['Por qué no sale de MuniControl',f.missing]]){const li=node('li');li.append(node('b',label+'. '),document.createTextNode(value));list.append(li);}box.append(list);$('insumos-list').append(box);}}
+  for(const f of OWN_MANUAL_INPUT_FILES){const box=node('div');box.append(node('h4',f.title));const list=node('ul');for(const [label,value]of [['Cómo se calcula',f.how],['Qué archivo se importa',f.files],['En MuniControl',f.missing]]){const li=node('li');li.append(node('b',label+'. '),document.createTextNode(value));list.append(li);}box.append(list);$('insumos-list').append(box);}}
  $('account-keys').textContent='Filas: '+CAJAS_ROWS.flatMap(row=>[row.key,...(row.children??[]).map(child=>child.key)]).join(', ')+'.';
  // Lo que la oficina carga una vez (tarifas, cuentas, firma) se recuerda en este navegador. Nunca datos de personas.
  const kept=()=>{try{return JSON.parse(storage?.getItem(STORE)??'{}')??{};}catch{return {};}};

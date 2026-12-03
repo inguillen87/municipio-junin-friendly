@@ -629,6 +629,8 @@ const shellFiles = [
   'assets/docentes-2026-11-data.js',
   'assets/diciembre-2026-compose.js',
   'assets/diciembre-2026-panel.js',
+  'assets/arraigo-garantia-compose.js',
+  'assets/arraigo-garantia-panel.js',
   'assets/month-prepare.js',
   'assets/own-seniority-year-end.js',
   'assets/attendance-month-calc.js',

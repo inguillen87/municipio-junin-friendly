@@ -25,8 +25,8 @@ pendiente justificada, si una prueba citada no existe o si una prueba de aceptac
 
 | Estado | Cantidad |
 |---|---|
-| Requisitos | 30 |
-| Con prueba nueva (sola o junto a pruebas existentes) | 12 |
+| Requisitos | 32 |
+| Con prueba nueva (sola o junto a pruebas existentes) | 14 |
 | Cubiertos sólo por pruebas existentes | 14 |
 | Cubiertos en parte por pruebas existentes y con una pendiente | 2 |
 | Sólo pendientes (`todo`) | 2 |
@@ -225,3 +225,17 @@ La prueba de cobertura recalcula esta tabla a partir de las secciones y falla si
 - Prueba existente: `tests/own-art-report.test.js` :: `Excel has the five requested nominal columns, exact cent texts, full census and source provenance without macros or formulas`
 - Prueba existente: `tests/own-art-report.test.js` :: `missing days, sex and 995 remain explicit; no 30 or zero defaults and no partial download`
 - Prueba existente: `tests/own-art-report.test.js` :: `selected liquidation types sum salary components while counting worked days once`
+
+### REQ-031 — Garantía provincial docente (195/199) calculada como la planilla de la oficina
+- Enunciado: en los convenios 5, 12, 13 y 14 la garantía provincial se calcula en MuniControl y no se importa: bruto sujeto a garantía = remunerativos del mes sin ítem aula (70), adicional carrera (49), adicionales docentes especiales (168), arraigo (90, 97, 98), 199 ni retroactivos (200–299); mínimo garantizado del mes (parámetro del maestro con vigencia, por tramo de antigüedad en el convenio 5 y único en horas cátedra) × días / 30 o × horas semanales / 18; 195 = (mínimo − bruto) × 0,81 (coeficiente, parámetro), sólo si es positivo. En el convenio 5, con 20 años o más, la diferencia entera va al 199 (cláusula 199). La planilla de la J42 suma el ítem aula (`=E−−F`) y MuniControl la reproduce como opción declarada, a confirmar con la oficina. La novedad 195/199 del mes, si se carga, manda. Agosto de 2026 con datos de GRH: 159 de 166 legajos al centavo o a menos de 5 centavos; 7 difieren por horas (2) y por el tramo de antigüedad que eligió la planilla (5).
+- Fuente: planillas `LISTADO DE GARANTIAS PROV 195 08.2026.xlsx` (J42) y `LISTADO DE CLAUSULAS GTIA 195 08.2026.xlsx` (J55: jornadas, flotantes, repartición 35, cláusula 199); entrega de la oficina «Arraigo y garantía» (`assets/own-manual-agenda.js`); garantía salarial docente de la DGE; `docs/ARRAIGO_GARANTIA_DECISION.md`.
+- Prueba nueva: `tests/acceptance-arraigo-garantia.test.js` :: `REQ-031 garantía provincial docente: MuniControl da lo mismo que las planillas 195 de la oficina`
+- Prueba existente: `tests/arraigo-garantia-compose.test.js` :: `garantía: el programa compuesto es válido en todas sus vigencias, sin ciclos, y noviembre no cambia`
+- Prueba existente: `tests/arraigo-garantia-compose.test.js` :: `garantía: sin mínimo aprobado para el mes la regla no supone cero`
+
+### REQ-032 — Arraigo municipal (97) desde el cierre de la J55, sin Excel
+- Enunciado: el 97 se carga como lote de novedades del segundo legajo (J42, repartición 40) de cada docente de Jardines: (asignación de clase 1 + estado docente 19 + antigüedad 47 del legajo J55) × porcentaje municipal / 100 − arraigo provincial 90, al centavo, sólo si es positivo. El porcentaje es el que resulta del mes anterior; sin mes anterior, la escala de la Ley 9598 / Decreto 328 (2 años 20 %, +5 % por año, 60 % desde los 10) con la antigüedad municipal del padrón; si los dos no coinciden la oficina elige. Sin segundo legajo, o con más de uno, no hay renglón y se avisa. Agosto de 2026 con datos de GRH: 57 de 58 legajos al centavo (28) o a 1–2 centavos (29) de lo liquidado; 1 cambió de porcentaje en el mes.
+- Fuente: libro `INCENTIVO ARRAIGO 97 08.2026.xls` (columnas «antigüedad municipalidad», «%», «incentivo dedicación docente municipal», «diferencia con SEOS»); Ley 9598 y Decreto 328/2025 (escala del incentivo de dedicación docente); `docs/ARRAIGO_GARANTIA_DECISION.md`.
+- Prueba nueva: `tests/acceptance-arraigo-garantia.test.js` :: `REQ-032 arraigo municipal: el lote 97 da lo mismo que el libro de la oficina`
+- Prueba existente: `tests/arraigo-garantia-compose.test.js` :: `arraigo: (1 + 19 + 47) × % − 90 al centavo; el % del mes anterior manda y se avisa si la escala dice otro`
+- Prueba existente: `tests/arraigo-garantia-compose.test.js` :: `arraigo: une el legajo de Jardines con el segundo legajo J42 de la misma persona y toma el % del mes anterior`

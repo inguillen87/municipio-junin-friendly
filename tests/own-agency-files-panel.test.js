@@ -185,7 +185,9 @@ test('la tarea está en el menú de Liquidaciones, en el armado publicado y en e
  assert.match(navigation,/\{id:'osep-seguro',label:'OSEP y Seguro Mutual',nodes:\[agencyFiles\]\}/);assert.match(navigation,/mountOwnAgencyFiles\(agencyFiles\)/);
  for(const file of ['fixed-width-1252.js','payroll-seguro-mutual-121.js','payroll-simple-fixed-files.js','own-agency-files-model.js','own-agency-files-export.js','own-agency-files-panel.js','own-agency-files-panel.css'])assert.ok(build.includes("'assets/"+file+"'"),file+' debe estar en el armado');
  const HREF='/nomina#'+OWN_AGENCY_TASK;
- for(const query of ['osep','OSEP','seguro mutual','Seguro Mutual','arraigo','garantía','garantia','mayores','full','full time','osep 206','obra social'])assert.equal(menuShortcuts(query)[0]?.href,HREF,'«'+query+'» no lleva a OSEP y Seguro Mutual');
+ for(const query of ['osep','OSEP','seguro mutual','Seguro Mutual','mayores','full','full time','osep 206','obra social'])assert.equal(menuShortcuts(query)[0]?.href,HREF,'«'+query+'» no lleva a OSEP y Seguro Mutual');
+ // Arraigo y garantía: primero el cálculo (Novedades); las constancias de OSEP y Seguro Mutual siguen en la lista.
+ for(const query of ['arraigo','garantía','garantia']){assert.equal(menuShortcuts(query)[0]?.href,'/novedades-nomina.html#arraigo-garantia');assert.ok(menuShortcuts(query).some(s=>s.href===HREF),'«'+query+'» también encuentra OSEP y Seguro Mutual');}
  assert.equal(MENU_SHORTCUTS.filter(s=>s.href===HREF).length,1);
  // No tapa los atajos que ya existían.
  assert.equal(menuShortcuts('mutual')[0].href,'/nomina#archivos-entidades');assert.equal(menuShortcuts('seguros')[0].href,'/nomina#archivos-entidades');assert.equal(menuShortcuts('sindicato')[0].href,'/nomina#archivos-entidades');
