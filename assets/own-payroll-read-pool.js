@@ -8,9 +8,11 @@
 // conjunto que antes y aplica sus mismas verificaciones. Si una lectura falla no se inicia ninguna más y se rechaza con
 // ese error: nunca se entrega un conjunto parcial. Las que ya estaban en curso terminan solas y su resultado se descarta
 // (quien llama aborta su señal cuando corresponde).
+import {reportWork} from './work-progress-bus.js';
 export const OWN_READ_CONCURRENCY=1;
-export function ownReadInOrder(items,read,{limit=OWN_READ_CONCURRENCY,onDone=null}={}){
+export function ownReadInOrder(items,read,{limit=OWN_READ_CONCURRENCY,onDone=null,label='Lecturas completas'}={}){
  const list=[...items],results=new Array(list.length);
+ const tell=done=>{if(list.length>1)reportWork({id:'reads:'+label,stage:`${label}: ${done} de ${list.length}`,done,total:list.length});};tell(0);
  if(!Number.isSafeInteger(limit)||limit<1)throw Error('Concurrencia de lectura inválida.');
  if(!list.length)return Promise.resolve(results);
  return new Promise((resolve,reject)=>{
@@ -20,6 +22,7 @@ export function ownReadInOrder(items,read,{limit=OWN_READ_CONCURRENCY,onDone=nul
    const index=next++;
    Promise.resolve().then(()=>read(list[index],index)).then(value=>{
     if(failed)return;results[index]=value;done++;
+    tell(done);
     try{onDone?.(done,list.length,index);}catch{/* el aviso de progreso nunca corta la lectura */}
     if(done===list.length)resolve(results);else launch();
    },error=>{if(failed)return;failed=true;reject(error);});

@@ -85,9 +85,9 @@ export async function loadBonusNovelties() {
 
 export function mountDecemberPrepare(host) {
   if (!host || host.dataset.decMounted) return null; host.dataset.decMounted = '';
-  host.className = 'mc-quick-approvals';
-  host.innerHTML = '<header><h3>Preparar diciembre 2026</h3><p>Acta Paritaria 007/2026: escala de diciembre, garantía (535.000; a quien cobra el bono se le resta el bono), bono de 240.000 en la segunda liquidación con OSEP y sin jubilación, y aguinaldo en todos los convenios. Los premios 245 y 250 no se liquidan sin acta o decreto de 2026. Cada paso lo aprueba otra persona en «Aprobar todo».</p></header>'
-    + '<div class="mc-quick-row"><button type="button" class="button" data-dec-go>Revisar y preparar el paso que falta</button> <button type="button" class="button secondary" data-dec-bonus>Cargar novedades de OSEP para la segunda liquidación</button></div><p role="status" aria-live="polite" data-dec-status></p>';
+  host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Preparar diciembre 2026</h3><p>Acta Paritaria 007/2026: escala de diciembre, garantía (535.000; a quien cobra el bono se le resta el bono), bono de 240.000 en la segunda liquidación con OSEP y sin jubilación, y aguinaldo en todos los convenios. Los premios 245 y 250 no se liquidan sin acta o decreto de 2026. Cada paso lo aprueba otra persona en «Aprobar todo».</p></header>'
+    + '<div class="mc-quick-row"><button type="button" class="button" data-dec-go>Preparar diciembre 2026</button> <button type="button" class="button secondary" data-dec-bonus>Cargar novedades de OSEP para la segunda liquidación</button></div><p role="status" aria-live="polite" data-dec-status></p>';
   const $ = s => host.querySelector('[data-dec-' + s + ']');
   const status = t => { $('status').textContent = t; };
   let busy = false;

@@ -105,6 +105,14 @@ export const APPROVAL_SOURCES = Object.freeze([
     url: () => '/api/internal-payroll-parameters?resource=list&status=submitted&page=1&limit=50',
     pick: p => { const rows = list(p?.proposals).filter(r => r?.status === 'submitted'); const total = Number.isSafeInteger(p?.total) ? p.total : rows.length;
       return { count: total, reviewable: null, items: rows.slice(0, 3).map(r => ({ who: '', when: shortDate(r.submittedAt ?? r.createdAt), what: text([r.draft?.ruleId, r.draft?.validFrom ? 'desde ' + periodLabel(r.draft.validFrom) : ''].filter(Boolean).join(' · ') || 'Propuesta enviada') })) }; } },
+  // Datos familiares del período (lote de contratos) y cambios de encuadre de un legajo: «Ir a aprobar» abre su pantalla.
+  { key: 'family', area: 'Liquidaciones', title: 'Datos familiares del período', href: '/nomina#familia', caps: ['workforce.employee.read', 'payroll.parameter.read', 'payroll.calculation.nominal.read'],
+    url: ctx => '/api/internal-own-contract-family-payroll-facts-selection?resource=history&period=' + ctx.period, period: true,
+    pick: p => proposals(p?.data?.proposals, x => Number.isInteger(x.itemCount) ? x.itemCount + (x.itemCount === 1 ? ' contrato' : ' contratos') : 'Propuesta de datos familiares') },
+  { key: 'classification', area: 'Liquidaciones', title: 'Encuadre del período', href: '/nomina#encuadre', caps: ['workforce.employee.read', 'payroll.parameter.read'],
+    url: () => '/api/internal-own-period-classification?resource=pending',
+    pick: p => { const rows = list(p?.data?.proposals).filter(Boolean); return { count: rows.length, reviewable: rows.filter(r => r.canReview === true).length,
+      items: rows.slice(0, 3).map(r => ({ who: text(r.authorLabel, 60), when: shortDate(r.createdAt), what: text([r.legajo ? 'Legajo ' + r.legajo : '', r.agreementCode ? 'convenio ' + r.agreementCode : '', r.categoryCode ? 'categoría ' + r.categoryCode : '', /^\d{4}-\d{2}/.test(r.period ?? '') ? periodLabel(r.period.slice(0, 7)) : ''].filter(Boolean).join(' · ')), href: '/nomina#encuadre' })) }; } },
   { key: 'agreement-time', area: 'Liquidaciones', title: 'Horas por convenio', href: '/nomina#horas-convenio', caps: ['workforce.employee.read', 'payroll.parameter.read'],
     url: ctx => '/api/internal-own-agreement-working-time?resource=bootstrap&period=' + ctx.period, pick: p => proposals(p?.data?.proposals), period: true },
   { key: 'bank-accounts', area: 'Liquidaciones', title: 'Cuentas bancarias', href: '/nomina#cuentas', caps: ['workforce.employee.read', 'payroll.parameter.read'],
@@ -146,7 +154,7 @@ export const APPROVAL_ELSEWHERE = Object.freeze([
   { title: 'Jornada de todo el padrón (aprobación por lote)', where: 'en Reglas y parámetros › Jornada contractual, sección «Jornada para varios legajos»', href: '/nomina#jornada' },
   { title: 'Antigüedad de todo el padrón (aprobación por lote)', where: 'en Reglas y parámetros › Antigüedad salarial, sección «Antigüedad para varios legajos»', href: '/nomina#antiguedad' },
   { title: 'Encuadre por período, jornada, antigüedad y datos fiscales de un legajo', where: 'en su pantalla, eligiendo legajo y mes', href: '/nomina#encuadre' },
-  { title: 'Confirmar liquidaciones calculadas', where: 'en Confirmar y anular', href: '/nomina#decisiones' },
+  { title: 'Confirmar liquidaciones calculadas', where: 'arriba, en «Liquidaciones calculadas para confirmar», o en Liquidaciones › Calcular › Confirmar', href: '/nomina#calculo' },
 ]);
 
 export function visibleApprovalSources(capabilities) {

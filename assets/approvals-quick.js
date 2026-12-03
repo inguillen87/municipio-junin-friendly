@@ -2,6 +2,7 @@
 // Cubre lotes de novedades propias enviados, novedades fijas pendientes, propuestas de participación del período y bajas o reingresos de legajos. Cada aprobación sigue siendo una
 // decisión registrada por propuesta, con el mismo control independiente del servidor: lo que preparó esta misma cuenta
 // se muestra como «lo preparaste vos» y no se intenta aprobar.
+import {monthSelect} from './month-select.js';
 import {participationPending, decideParticipation} from './own-period-participation-model.js';
 import {periodLabel, patientRead} from './approvals-inbox-model.js';
 import {readSalaryBootstrap} from './native-salary-stream-model.js';
@@ -44,7 +45,7 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
   for(const x of p.proposals)items.push({kind:'participation',id:x.proposalId,contractId:x.contractId,period,label:'Participación de '+periodLabel(period)+' · legajo '+(x.legajo??'sin número'),canApprove:x.canReview,author:x.authorLabel});}
  catch(e){if(e.status!==403)errors.push('Participación de '+periodLabel(period)+': '+e.message);}})());
  tasks.push((async()=>{for(const period of periods)try{const h=familySelectedHistory(await patientRead(()=>getJson('/api/internal-own-contract-family-payroll-facts-selection?'+new URLSearchParams({resource:'history',period}))));
-  for(const x of h.proposals)if(x.status==='pending')items.push({kind:'family',id:x.id,period,label:'Datos familiares de '+periodLabel(period)+' · '+x.itemCount+(x.itemCount===1?' contrato':' contratos'),canApprove:x.canReview===true});}
+  for(const x of h.proposals)if(x.status==='pending')items.push({kind:'family',id:x.id,period,label:'Declaración familiar · '+periodLabel(period)+' · '+x.itemCount+(x.itemCount===1?' contrato':' contratos'),canApprove:x.canReview===true});}
  catch(e){if(e.status!==403)errors.push('Datos familiares de '+periodLabel(period)+': '+e.message);}})());
  tasks.push((async()=>{for(const period of periods)try{const h=salaryNativeHistory(await patientRead(()=>getJson('/api/internal-own-contract-salary-conditions-native?'+new URLSearchParams({resource:'history',period}))));
   for(const x of h.proposals)if(x.status==='pending')items.push({kind:'conditions',id:x.id,period,label:'Condiciones salariales de '+periodLabel(period)+' · '+x.itemCount+(x.itemCount===1?' contrato':' contratos'),canApprove:x.canReview===true});}
@@ -160,14 +161,14 @@ export async function approveOne(item){const period=item.period;
 export function mountQuickApprovals(host,{onDone}={}){
  if(!host||host.dataset.quickMounted)return null;host.dataset.quickMounted='';
  const href=new URL('approvals-inbox.css',import.meta.url).href;if(![...document.querySelectorAll('link[rel=stylesheet]')].some(l=>l.href===href)){const link=document.createElement('link');link.rel='stylesheet';link.href=href;document.head.append(link);}
-host.className='mc-quick-approvals';
- host.innerHTML='<header><h3>Aprobar todo lo del mes</h3><p>Revisá la lista y aprobá todo junto. Lo que preparaste vos lo aprueba otra persona.</p></header>'
-  +'<div class="mc-quick-row"><label>Mes <input type="month" data-quick-period></label><button type="button" class="button secondary" data-quick-load>Ver pendientes</button></div>'
+host.className='mc-quick-approvals';host.dataset.cardRole='aprobar';
+ host.innerHTML='<header><span class="mc-card-role">Para quien aprueba</span><h3>Aprobar todo lo del mes</h3><p>Revisá la lista y aprobá todo junto. Lo que preparaste vos lo aprueba otra persona.</p></header>'
+  +'<div class="mc-quick-row"><label>Mes <select data-quick-period></select></label><button type="button" class="button secondary" data-quick-load>Ver pendientes</button></div>'
   +'<p role="status" aria-live="polite" data-quick-status></p><ul class="mc-quick-list" data-quick-list></ul>'
   +'<button type="button" class="button" data-quick-approve hidden></button> <button type="button" class="button secondary" data-quick-discard hidden></button>';
  const $=s=>host.querySelector('[data-quick-'+s+']');let items=[];let busy=false;let again=false;
  // Mismo mes que el tablero y «Preparar»: el mes en curso (también revisa el siguiente).
- {const now=new Date();$('period').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');}
+ monthSelect($('period'));
  const render=()=>{const list=$('list');list.replaceChildren(...items.map(x=>{const li=el('li',x.state==='ok'?'is-ok':x.state==='error'?'is-error':'');li.append(el('span',null,x.label));
    li.append(el('small',null,x.state==='ok'?(x.discarded?' · descartada':' · aprobado'):x.state==='error'?' · '+x.message:!x.canApprove?' · lo preparaste vos o no podés decidirlo':''));return li;}));
   const can=items.filter(x=>x.canApprove&&x.state!=='ok'&&!x.stale);const b=$('approve');b.hidden=!can.length;b.textContent='Aprobar todo ('+can.length+')';b.disabled=busy;

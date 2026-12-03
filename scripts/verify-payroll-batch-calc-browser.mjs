@@ -15,7 +15,7 @@ const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const rows = Array.from({ length: 292 }, (_, i) => ({ contractId: id(i + 1), legajo: String(1000 + i), name: i === 5 ? 'PÉREZ LUCÍA' : 'PERSONA SINTÉTICA ' + (1000 + i), agreement: 'CONVENIO SINTÉTICO GRANDE', status: 'active', startDate: '2020-01-01' }))
   .concat(Array.from({ length: 12 }, (_, i) => ({ contractId: id(900 + i), legajo: String(5000 + i), agreement: 'CONVENIO SINTÉTICO CHICO', status: 'active', startDate: '2021-03-01' })));
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
-const posts = [], decisions = [], runs = new Map(), closed = new Set(), closes = [], closeReads = []; let lightReads = 0, emptyReads = 0, loseClose = 1, failNext = 2, failDecision = 3, viewer = 'ana', selfConfirm = true, clock = Date.parse('2026-11-27T12:00:00Z');
+const posts = [], decisions = [], runs = new Map(), closed = new Set(), closes = [], closeReads = []; let attempts = 0, lightReads = 0, emptyReads = 0, loseClose = 1, failNext = 2, failDecision = 3, viewer = 'ana', selfConfirm = true, clock = Date.parse('2026-11-27T12:00:00Z');
 const allowed = (run, state) => state === 'confirmed' ? (selfConfirm || run.by !== viewer ? ['annul'] : []) : state === 'calculated' ? [...(selfConfirm || run.by !== viewer ? ['confirm'] : []), ...(run.by === viewer ? ['cancel'] : [])] : [];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
@@ -23,11 +23,12 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font:16px system-ui"><main style="padding:16px"><section id="host"></section></main><script type="module">import {mountBatchCalc} from "/assets/payroll-batch-calc.js";window.api=mountBatchCalc(document.getElementById("host"));</script></body></html>'); }
   if (url.pathname.startsWith('/assets/')) { const file = path.join(root, url.pathname); if (!file.startsWith(path.join(root, 'assets')) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream' }); return res.end(fs.readFileSync(file)); }
   if (url.pathname === '/api/internal-data') return send(200, { ok: true, data: { rows } });
-  if (url.pathname === '/api/internal-own-payroll-run' && req.method === 'GET') return send(200, { ok: true, data: { scopeVersion: 'a'.repeat(64), programVersion: 'b'.repeat(64), runs: [] } });
+  if (url.pathname === '/api/internal-own-payroll-run' && req.method === 'GET' && url.searchParams.get('resource') === 'attempt') { attempts++; const run = [...runs.values()].find(r => r.key === url.searchParams.get('key')); if (!run) return send(404, { ok: false, error: 'No se encontró el intento.' }); return send(200, { ok: true, data: { saved: { result: { employeeTotals: run.selection.values.map(contractId => ({ contractId, gross: '1000.10', deduction: '200.05', net: '800.05' })) } } } }); }
+  if (url.pathname === '/api/internal-own-payroll-run' && req.method === 'GET') return send(200, { ok: true, data: { scopeVersion: 'a'.repeat(64), programVersion: 'b'.repeat(64), runs: [...runs].map(([id, r]) => ({ id, key: r.key, createdAt: r.createdAt })) } });
   if (url.pathname === '/api/internal-own-payroll-run' && req.method === 'POST') {
     let raw = ''; for await (const chunk of req) raw += chunk; const body = JSON.parse(raw); posts.push({ key: req.headers['idempotency-key'], accept: req.headers.accept, body });
     if (posts.length === failNext) return send(422, { ok: false, error: 'Falta la declaración familiar aprobada del contrato y período.' });
-    const runId = id(7000 + posts.length), resultSha256 = String(posts.length % 10).repeat(64); runs.set(runId, { resultSha256, selection: body.payload.selection, by: viewer, createdAt: new Date(clock += 60000).toISOString(), states: new Map(body.payload.selection.values.map(c => [c, 'calculated'])) });
+    const runId = id(7000 + posts.length), resultSha256 = String(posts.length % 10).repeat(64); runs.set(runId, { key: req.headers['idempotency-key'], resultSha256, selection: body.payload.selection, by: viewer, createdAt: new Date(clock += 60000).toISOString(), states: new Map(body.payload.selection.values.map(c => [c, 'calculated'])) });
     return send(201, { ok: true, data: { id: runId, saved: { id: runId, resultSha256, result: { employeeTotals: body.payload.selection.values.map(contractId => ({ contractId, gross: '1000.10', deduction: '200.05', net: '800.05' })) } } } });
   }
   if (url.pathname === '/api/internal-own-payroll-close' && req.method === 'GET' && url.searchParams.get('resource') === 'detail') {
@@ -69,7 +70,7 @@ try {
   await page.goto(origin + '/'); const $ = n => page.locator('[data-bc-' + n + ']');
   const paste = async (name, text) => { const box = $(name).locator('xpath=ancestor::details'); if (!(await box.evaluate(d => d.open))) await box.locator('summary').click(); await $(name).fill(text); };
   assert.equal(posts.length, 0); assert.ok(await $('plan').isDisabled()); checks.push('opening the screen reads and calculates nothing');
-  assert.equal(await $('load').isHidden(), true); assert.equal(posts.length, 0); await $('period').fill('2026-11'); await $('agreement').focus(); await page.waitForFunction(() => document.querySelector('[data-bc-agreement]').options.length === 3);
+  assert.equal(await $('load').isHidden(), true); assert.equal(posts.length, 0); assert.equal(await $('period').evaluate(n => n.tagName), 'SELECT'); assert.equal(await $('period').locator('option[value="2026-11"]').innerText(), 'noviembre de 2026'); await $('period').selectOption('2026-11'); await $('agreement').focus(); await page.waitForFunction(() => document.querySelector('[data-bc-agreement]').options.length === 3);
   assert.ok(await $('excluded-find').isDisabled()); await $('agreement').selectOption('CONVENIO SINTÉTICO GRANDE'); assert.ok(await $('excluded-find').isEnabled());
   await $('excluded-find').fill('perez'); await $('excluded-results').locator('li', { hasText: 'PÉREZ LUCÍA' }).waitFor(); await $('excluded-find').press('Enter');
   await $('excluded-find').fill('1001'); assert.match(await $('excluded-results').innerText(), /1001/); await $('excluded-results').locator('li').first().dispatchEvent('pointerdown');
@@ -117,8 +118,15 @@ try {
   assert.deepEqual(posts.at(-1).body.payload.selection.values, [id(11), id(21)]); await $('reviewed').check(); const before = decisions.length; await $('confirm-go').click();
   await page.waitForFunction(() => /la tiene que confirmar otra persona/.test(document.querySelector('[data-bc-confirm-status]').textContent)); assert.equal(decisions.length, before);
   checks.push('whoever calculated is told up front that another person confirms, and nothing is sent');
+  await page.locator('[data-bc-mode=confirm]').click(); await $('undo-find').click(); await $('undo-self').waitFor();
+  assert.equal(await $('undo-self').innerText(), 'Esto lo calculaste vos: lo confirma otra persona con permiso para aprobar. Le aparece en su bandeja «Pendientes de aprobación», en Liquidaciones › Resumen.');
+  assert.match(await $('undo-summary').innerText(), /lo calculaste vos/); assert.equal(await $('undo-confirm').isHidden(), true); await page.locator('[data-bc-mode=calc]').click();
+  checks.push('en Confirmar, quien calculó ve el aviso de que lo confirma otra persona y dónde le aparece, con el resumen igual');
   viewer = 'beto'; await page.locator('[data-bc-mode=confirm]').click(); assert.equal(await $('undo-go').isHidden(), true); await $('undo-find').click(); await page.waitForFunction(() => /0 confirmadas y 2 calculadas/.test(document.querySelector('[data-bc-undo-status]').textContent));
-  await $('undo-reason').fill('Totales revisados contra la planilla'); await $('undo-reviewed').check(); assert.match(await $('undo-confirm').innerText(), /Confirmar 2 personas/); assert.equal(await $('undo-go').isHidden(), true); await $('undo-confirm').click();
+  await $('undo-summary').waitFor(); assert.match(await $('undo-summary').innerText(), /Personas\s*2[\s\S]*Bruto[\s\S]*2\.000,20[\s\S]*Neto[\s\S]*1\.600,10/); assert.match(await $('undo-summary').innerText(), /Calculado el \d\d\/\d\d\/2026 \d\d:\d\d · lo calculó otra persona/);
+  assert.equal(await $('undo-self').isHidden(), true); await $('undo-summary').locator('summary').click(); assert.equal(await $('undo-summary').locator('tbody tr').count(), 2); assert.match(await $('undo-summary').locator('tbody').innerText(), /1010[\s\S]*800,05/);
+  checks.push('Confirmar muestra antes del botón personas, bruto, descuentos y neto, la fecha del cálculo, quién calculó y la tabla por persona');
+  await $('undo-reason').fill('Totales revisados contra la planilla'); await $('undo-reviewed').check(); assert.match(await $('undo-confirm').innerText(), /^Confirmar 2 personas · neto \$\s?1\.600,10$/); assert.equal(await $('undo-go').isHidden(), true); await $('undo-confirm').click();
   await page.waitForFunction(() => /2 personas confirmadas/.test(document.querySelector('[data-bc-undo-status]').textContent));
   assert.equal(decisions.at(-1).body.payload.command, 'confirm'); assert.equal([...runs.values()].flatMap(r => [...r.states.values()]).filter(v => v === 'confirmed').length, 290);
   checks.push('a second person confirms an agreement calculated by someone else with one button');
@@ -147,6 +155,16 @@ try {
   assert.equal(await $('period').inputValue(), '2026-11'); assert.equal(await $('type').inputValue(), 'vacation'); assert.equal(await $('excluded').inputValue(), '1001, 1005'); assert.match(await $('status').innerText(), /Se recuperó/);
   assert.equal(await $('excluded-chips').locator('li').count(), 2); checks.push('reloading the page brings the card back with the same month, type, agreement and legajos');
   assert.ok(lightReads > 0, 'confirm and annul searches use the light states read'); checks.push('searching what is calculated or confirmed reads only the states per person, several runs at a time');
+  // Enlace directo desde la bandeja: abre Confirmar con mes, tipo y convenio ya elegidos y busca solo.
+  await page.evaluate(() => { try { sessionStorage.clear(); } catch {} });
+  await page.goto(origin + '/?' + new URLSearchParams({ periodo: '2026-11', tipo: 'monthly', convenio: 'CONVENIO SINTÉTICO GRANDE', tarea: 'confirmar' }));
+  await page.waitForFunction(() => /confirmadas|calculadas|No hay nada calculado/.test(document.querySelector('[data-bc-undo-status]')?.textContent || ''), null, { timeout: 30000 });
+  assert.equal(await page.locator('[data-bc-mode=confirm]').getAttribute('aria-selected'), 'true'); assert.equal(await $('period').inputValue(), '2026-11'); assert.equal(await $('agreement').inputValue(), 'CONVENIO SINTÉTICO GRANDE');
+  assert.equal(new URL(page.url()).search, '', 'el enlace no queda repitiendo la búsqueda al recargar');
+  for (const m of ['annul', 'close', 'calc', 'confirm']) { await page.locator('[data-bc-mode=' + m + ']').click(); assert.equal(await $('period').inputValue(), '2026-11'); }
+  await $('period').selectOption('2026-10'); await page.reload(); await page.waitForFunction(() => document.querySelector('[data-bc-period]')?.value === '2026-10');
+  assert.equal(await page.locator('[data-bc-mode=confirm]').getAttribute('aria-selected'), 'true');
+  checks.push('«Ir a confirmar» abre Confirmar con mes, tipo y convenio elegidos y busca solo; el mes se conserva entre Calcular, Confirmar, Anular y Cerrar y al recargar');
   // Recorrido guiado de la tarjeta: paso a paso, con Anterior y Siguiente, abre la pestaña de cada tarea y no cambia datos.
   await page.evaluate(() => { try { sessionStorage.clear(); } catch {} }); await page.goto(origin + '/nomina-guia'); await page.waitForFunction(() => window.MuniControlGuide && window.api);
   const untouched = decisions.length + posts.length; await $('guide').click(); const card = page.locator('.mc-tour-card'); await card.waitFor();

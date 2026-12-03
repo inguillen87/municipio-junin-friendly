@@ -1,4 +1,5 @@
 import {SalaryInputError,salaryBootstrap,salaryExact,salaryHash} from './native-salary-catalog-model.js';
+import {withPageProgress} from './work-progress-bus.js';
 
 export const SALARY_STREAM_VERSION='native-salary-stream.v1';
 export const SALARY_STREAM_PAGE_BYTES=256*1024;
@@ -18,6 +19,7 @@ export function salaryStreamFrame(frame,index,manifest=null){
 // Only a verified complete snapshot reaches the catalog model. Display filters
 // never participate in transport. No mutation is split into business requests.
 export async function readSalaryBootstrap(fetchPage,{isCurrent=()=>true,digest=bytes=>crypto.subtle.digest('SHA-256',bytes)}={}){
+ fetchPage=withPageProgress(fetchPage,'Leyendo el maestro salarial'); // sólo avisa «página X de N»; las páginas pasan intactas
  const current=()=>{if(!isCurrent())throw new DOMException('Consulta descartada','AbortError');};
  current();const first=salaryStreamFrame(await fetchPage(0,null),0);current();
  const bytes=new Uint8Array(first.totalBytes);

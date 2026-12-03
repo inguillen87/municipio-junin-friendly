@@ -204,6 +204,23 @@ const shellFiles = [
   'assets/internal-capability-gate.js',
   'assets/internal-shell-ux.js',
   'assets/mc-activity-bar.js',
+  'assets/work-progress-bus.js',
+  'assets/work-progress-model.js',
+  'assets/work-progress.js',
+  'assets/work-progress.css',
+  'assets/novelty-approver-model.js',
+  'assets/novelty-approver-banner.js',
+  'assets/novelty-roles.css',
+  'assets/batch-confirm-model.js',
+  'assets/month-select.js',
+  'assets/run-confirm-model.js',
+  'assets/run-confirm-cards.js',
+  'assets/run-confirm-home.js',
+  'assets/date-es.js',
+  'assets/date-field.js',
+  'assets/date-field.css',
+  'assets/approvals-drawer.js',
+  'assets/approvals-drawer.css',
   'assets/workday-export.js',
   'assets/workday-panel.css',
   'assets/workday-panel.js',
@@ -825,13 +842,17 @@ for (const file of [...shellFiles.filter(file => file.endsWith('.html')), 'manif
   const withShellUx = file.endsWith('.html') && /<aside\b[^>]*class="[^"]*\bsidebar\b/.test(withGate) && !withGate.includes('internal-shell-ux.js')
     ? withGate.replace('</head>', '<script src="/assets/mc-activity-bar.js"></script><script src="/assets/internal-shell-ux.js"></script></head>') : withGate;
   const navigable = file.endsWith('.html') && /<aside\b[^>]*class="[^"]*\bsidebar\b/.test(withShellUx)
-    ? withShellUx.replace('</head>', '<link rel="stylesheet" href="/assets/liquidaciones-menu.css"><script type="module" src="/assets/liquidaciones-menu.js"></script><link rel="stylesheet" href="/assets/work-area-menu.css"><script type="module" src="/assets/work-area-menu.js"></script></head>') : withShellUx;
+    ? withShellUx.replace('</head>', '<link rel="stylesheet" href="/assets/liquidaciones-menu.css"><script type="module" src="/assets/liquidaciones-menu.js"></script><link rel="stylesheet" href="/assets/work-area-menu.css"><script type="module" src="/assets/work-area-menu.js"></script><link rel="stylesheet" href="/assets/work-progress.css"><script type="module" src="/assets/work-progress.js"></script><link rel="stylesheet" href="/assets/date-field.css"><script type="module" src="/assets/date-field.js"></script><link rel="stylesheet" href="/assets/approvals-drawer.css"><script type="module" src="/assets/approvals-drawer.js"></script></head>') : withShellUx;
   const legalLinked = file.endsWith('.html') && /<aside\b[^>]*class="[^"]*\bsidebar\b/.test(navigable) && !['friendly-dashboard.html','administracion-plataforma.html','juridica-registro.html'].includes(file)
     ? navigable.replace('</aside>', '<a class="nav-button" href="juridica-registro.html" data-any-capability="legal.norm.read" data-requires-any-capability="legal.norm.read"><span>Registro normativo</span></a></aside>') : navigable;
   // The interface typeface ships with the app (no third-party font host); preload it where the shared stylesheet is used.
   const withFont = file.endsWith('.html') && legalLinked.includes('municontrol-enterprise.css') && !legalLinked.includes('inter-latin-opsz-normal.woff2')
     ? legalLinked.replace('</head>', '<link rel="preload" href="/assets/fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin></head>') : legalLinked;
-  const routed = file.endsWith('.html') ? applyCleanRouteLinks(withFont, file) : withFont;
+  // Barra de progreso compartida en toda pantalla de la aplicación (también las que no tienen menú lateral, como los
+  // documentos del expediente): sin ella, una operación larga parece colgada.
+  const withProgress = file.endsWith('.html') && !['login.html', 'activar-cuenta.html', 'seguridad-cuenta.html'].includes(file) && withFont.includes('</head>') && !withFont.includes('work-progress.js')
+    ? withFont.replace('</head>', (withFont.includes('mc-activity-bar.js') ? '' : '<script src="/assets/mc-activity-bar.js"></script>') + '<link rel="stylesheet" href="/assets/work-progress.css"><script type="module" src="/assets/work-progress.js"></script><link rel="stylesheet" href="/assets/date-field.css"><script type="module" src="/assets/date-field.js"></script></head>') : withFont;
+  const routed = file.endsWith('.html') ? applyCleanRouteLinks(withProgress, file) : withProgress;
   fs.writeFileSync(destination, routed.replaceAll('assets/pwa/', `assets/pwa/${identityVersion}/`).replaceAll('url("pwa/', `url("pwa/${identityVersion}/`));
 }
 

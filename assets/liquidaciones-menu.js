@@ -2,7 +2,7 @@
 export const LIQUIDACIONES_TASKS = Object.freeze([
   {label:'Resumen de liquidaciones',href:'/nomina#resumen',capability:'payroll.read'},
   {label:'Reportes y costo salarial',href:'/nomina#reportes',capability:'payroll.read'},
-  {label:'Novedades',href:'/novedades',capability:'payroll.novelty.read'},
+  {label:'1 · Novedades del mes',href:'/novedades',capability:'payroll.novelty.read'},
   {label:'Calcular',href:'/nomina#calculo',capability:'payroll.read'},
   {label:'Anular período',href:'/nomina#anulacion',capability:'payroll.read'},
   {label:'Confirmar y anular',href:'/nomina#decisiones',capability:'payroll.read'},

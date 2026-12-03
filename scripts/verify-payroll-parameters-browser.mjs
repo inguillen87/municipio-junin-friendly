@@ -87,7 +87,8 @@ try {
   await w.getByText(/El cálculo conserva una fracción de centavo/).waitFor();
   assert.equal(writes.length,0);assert.equal(await w.locator('dialog[aria-labelledby="pp-confirm-title"]').isVisible(),false);
   assert.equal(await w.getByLabel('Importe básico de la clase 13-I', { exact: false }).inputValue(),'100,01');
-  assert.equal(await w.getByLabel('Desde qué mes', { exact: true }).inputValue(),'2026-10');
+  // El mes se ve en castellano (campo común es-AR); el valor que viaja sigue siendo ISO en el campo original.
+  assert.equal(await w.getByLabel('Desde qué mes', { exact: true }).evaluate(n => n.closest('.mc-date')?.querySelector('.mc-date-native')?.value ?? n.value),'2026-10');
   assert.equal(await w.getByLabel('Resolución o escala que respalda el importe', { exact: false }).inputValue(),'ESCALA SINTÉTICA QA · no vigente');
   assert.equal(await w.getByRole('link',{name:'Reglas de cálculo',exact:true}).getAttribute('href'),'/nomina#reglas');
   checks.push('fractional cent blocks confirmation and POST with actionable error, original amount, period and evidence intact; no rounding selector');

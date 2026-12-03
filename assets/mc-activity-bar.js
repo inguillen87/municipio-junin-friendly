@@ -12,15 +12,25 @@
       return url.origin === global.location.origin && url.pathname.indexOf('/api/') === 0;
     } catch (_) { return false; }
   }
-  function update() {
+  // Avisa la cantidad de pedidos en curso (assets/work-progress.js marca el botón y la barra del trabajo).
+  var seq = 0;
+  function announce(extra) {
+    global.__mcApiPending = pending;
+    var detail = { pending: pending };
+    if (extra) for (var k in extra) detail[k] = extra[k];
+    try { global.document.dispatchEvent(new global.CustomEvent('mc:api-activity', { detail: detail })); } catch (_) { /* sólo presentación */ }
+  }
+  function update(extra) {
+    announce(extra);
     if (pending > 0 && !timer && !root.classList.contains('mc-loading')) timer = global.setTimeout(function () { timer = null; if (pending > 0) root.classList.add('mc-loading'); }, 250);
     if (pending === 0) { if (timer) { global.clearTimeout(timer); timer = null; } root.classList.remove('mc-loading'); }
   }
   global.fetch = function (input) {
     var promise = original.apply(this, arguments);
     if (!sameOriginApi(input)) return promise;
-    pending++; update();
-    var done = function () { pending = Math.max(0, pending - 1); update(); };
+    var id = ++seq;
+    pending++; update({ start: id });
+    var done = function () { pending = Math.max(0, pending - 1); update({ end: id }); };
     promise.then(done, done);
     return promise;
   };

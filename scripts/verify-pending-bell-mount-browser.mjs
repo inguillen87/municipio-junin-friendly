@@ -10,7 +10,8 @@ const origin = 'https://pending-bell-mount.invalid', checks = [], errors = [];
 const check = (ok, name) => { assert.ok(ok, name); checks.push(name); };
 const id = n => 'aaaaaaaa-aaaa-4aaa-8aaa-' + String(n).padStart(12, '0'), at = m => new Date(Date.now() - m * 60000).toISOString();
 const CAPS = ['workforce.employee.read', 'payroll.parameter.read', 'payroll.calculation.nominal.read'];
-const CIRCUITS = ['/api/internal-own-payroll-program', '/api/internal-native-salary', '/api/internal-payroll-parameters', '/api/internal-own-agreement-working-time', '/api/internal-own-bank-accounts', '/api/internal-own-payroll-accounting'];
+// Desde «Para aprobar»: también la declaración familiar del período y el encuadre (dos circuitos más de la bandeja).
+const CIRCUITS = ['/api/internal-own-payroll-program', '/api/internal-native-salary', '/api/internal-payroll-parameters', '/api/internal-own-contract-family-payroll-facts-selection', '/api/internal-own-period-classification', '/api/internal-own-agreement-working-time', '/api/internal-own-bank-accounts', '/api/internal-own-payroll-accounting'];
 const masterWaiting = {body: {ok: true, data: {catalog: {version: 'v8'}, proposals: [{status: 'pending', baseVersion: 'v8', canReview: true, authorLabel: 'Preparadora sintética', createdAt: at(12), reason: 'Propuesta exclusivamente sintética', items: [{}, {}]}]}}};
 const auth = caps => ({ok: true, authenticated: true, sessionVersion: 2, user: {id: 'qa-user', email: 'qa@example.invalid'}, expiresAt: at(-60), access: {context: 'tenant', tenant: {id: id(900), roleKey: 'payroll_reviewer'}, tenantCapabilities: caps}});
 const pending = (toReview, decided) => ({version: 'own-contract-salary-conditions.pending.v1', generatedAt: at(0), complete: true, decisionWindowDays: 30, toReview, decided, counts: {toReview: toReview.length, decided: decided.length}, payrollCalculated: false, payrollPosted: false});
@@ -51,7 +52,7 @@ try {
   await button.waitFor(); await s.page.waitForFunction(() => document.querySelector('.mc-bell-badge')?.textContent === '3');
   check(await s.page.locator('.top-actions > [data-pending-bell-host]').count() === 1 && await s.page.evaluate(() => document.querySelector('.top-actions').firstElementChild.hasAttribute('data-pending-bell-host')), 'la campanita queda en la barra superior, antes del resto de las acciones');
   check((await badge.innerText()) === '3', 'el número rojo cuenta la revisión pendiente, la propuesta del maestro que espera a esta cuenta y la decisión todavía no vista');
-  check(s.asked[0] === 'GET /api/internal-auth' && s.asked.every(a => a.startsWith('GET ')) && s.asked.length === 8 && s.asked.includes('GET /api/internal-own-contract-salary-conditions?resource=pending') && CIRCUITS.every(c => s.asked.filter(a => a.startsWith('GET ' + c + '?')).length === 1), 'consulta la sesión, la lectura liviana y una vez cada circuito de la bandeja que la cuenta puede ver, todo por GET');
+  check(s.asked[0] === 'GET /api/internal-auth' && s.asked.every(a => a.startsWith('GET ')) && s.asked.length === 10 && s.asked.includes('GET /api/internal-own-contract-salary-conditions?resource=pending') && CIRCUITS.every(c => s.asked.filter(a => a.startsWith('GET ' + c + '?')).length === 1), 'consulta la sesión, la lectura liviana y una vez cada circuito de la bandeja que la cuenta puede ver, todo por GET');
   await button.click(); const panel = s.page.locator('.mc-bell-panel'); await panel.waitFor();
   const text = await panel.innerText();
   check(text.includes('Condiciones salariales') && text.includes('Preparadora sintética') && text.includes('Revisora sintética'), 'la lista nombra el circuito y quién preparó o decidió, sin fundamentos');

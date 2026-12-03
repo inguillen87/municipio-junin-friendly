@@ -8,6 +8,9 @@ import { ownLiquidationCommand, ownLiquidationStates } from './own-payroll-liqui
 import { fetchOwnLiquidationDetail, OWN_LIQ_DETAIL_ENDPOINT } from './own-payroll-liquidation-read.js';
 import { fetchOwnClose, sendOwnCloseCommand } from './own-payroll-close-read.js';
 import { ownCloseCommand } from './own-payroll-close-model.js';
+import { workDurationText, workElapsedText } from './work-progress-model.js';
+import { calculatedWhen, confirmButtonLabel, confirmSummary } from './batch-confirm-model.js';
+import { monthSelect, validPeriod } from './month-select.js';
 
 const RUN = '/api/internal-own-payroll-run', ROSTER = '/api/internal-data?resource=nativeroster&schema=2&status=all';
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -127,7 +130,7 @@ async function closeRun(run, period, liquidationType, reason, onWait = null) {
 }
 
 export function mountBatchCalc(host) {
-  if (!host || host.dataset.batchCalcMounted) return null; host.dataset.batchCalcMounted = '';
+  if (!host || host.dataset.batchCalcMounted) return null; host.dataset.batchCalcMounted = ''; host.dataset.workOwnProgress = '';
   const href = new URL('payroll-batch-calc.css', import.meta.url).href;
   if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
   host.className = 'mc-batch-calc';
@@ -139,7 +142,7 @@ export function mountBatchCalc(host) {
     + '<button type="button" role="tab" data-bc-mode="annul" aria-selected="false"><b>Anular</b><small>Deshacer una liquidación para corregirla</small></button>'
     + '<button type="button" role="tab" data-bc-mode="close" aria-selected="false"><b>Cerrar</b><small>Cerrar lo confirmado para emitir recibos y banco</small></button></div>'
     + '<ol class="mc-batch-steps">'
-    + '<li><h4>Qué mes y qué convenio</h4><div class="mc-batch-form"><label>Mes <input type="month" data-bc-period></label>'
+    + '<li><h4>Qué mes y qué convenio</h4><div class="mc-batch-form"><label>Mes <select data-bc-period></select></label>'
     + '<label>Tipo <select data-bc-type>' + BATCH_CALC_TYPES.map(t => '<option value="' + t.value + '">' + t.label + '</option>').join('') + '</select></label>'
     + '<label class="mc-batch-agreement">Convenio <select data-bc-agreement><option value="">Tocá acá para ver los convenios</option></select></label>'
     + '<div class="mc-batch-actions mc-batch-reload" style="margin:0"><button type="button" class="button secondary" data-bc-load>Volver a traer</button></div></div></li>'
@@ -164,13 +167,15 @@ export function mountBatchCalc(host) {
     + '<div class="mc-batch-actions"><button type="button" class="button primary" data-bc-confirm-go disabled></button></div><p class="mc-batch-status" role="status" aria-live="polite" data-bc-confirm-status></p></div></li>'
     + '<li data-bc-undo hidden><h4 data-bc-undo-title>Buscar lo calculado</h4><p data-bc-undo-help></p>'
     + '<div class="mc-batch-actions"><button type="button" class="button primary" data-bc-undo-find>Buscar lo calculado</button><button type="button" class="button" data-bc-reopen hidden>Reabrir algo ya cerrado</button></div><p class="mc-batch-status" role="status" aria-live="polite" data-bc-undo-status></p>'
+    + '<p class="mc-batch-self" data-bc-undo-self hidden></p><div class="mc-batch-summary" data-bc-undo-summary hidden></div>'
     + '<div data-bc-undo-form hidden><label>Motivo <textarea data-bc-undo-reason data-mc-reason="module" rows="2" maxlength="500" placeholder="Se completa solo al buscar; podés agregar algo"></textarea></label>'
     + '<label class="mc-batch-check"><input type="checkbox" data-bc-undo-reviewed> Revisé a quiénes alcanza</label>'
     + '<div class="mc-batch-actions"><button type="button" class="button primary" data-bc-undo-confirm disabled></button><button type="button" class="button danger" data-bc-undo-go disabled></button><button type="button" class="button primary" data-bc-undo-close disabled></button></div></div></li>'
     + '</ol>';
   const $ = name => host.querySelector('[data-bc-' + name + ']');
-  const now = new Date(); $('period').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-  let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null;
+  // Selector de mes propio en castellano («noviembre de 2026»), igual en cualquier navegador.
+  const setPeriod = monthSelect($('period'));
+  let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null, autoFind = false;
   const status = text => { $('status').textContent = text; };
   const controls = () => {
     $('load').disabled = busy; $('load').hidden = !rows; $('agreement').disabled = busy; $('period').disabled = busy; $('type').disabled = busy; $('excluded').disabled = busy; $('only').disabled = busy;
@@ -182,7 +187,7 @@ export function mountBatchCalc(host) {
     const shown = mode === 'annul' ? people : mode === 'close' ? toClose : toConfirm;
     $('undo-form').hidden = !shown; $('undo-go').hidden = mode !== 'annul' || !people; $('undo-confirm').hidden = mode !== 'confirm' || !toConfirm; $('undo-close').hidden = mode !== 'close' || !toClose;
     $('undo-close').textContent = 'Cerrar ' + toClose + (toClose === 1 ? ' persona' : ' personas'); $('undo-close').disabled = !ready || !toClose;
-    $('undo-go').textContent = 'Anular ' + people + (people === 1 ? ' persona' : ' personas'); $('undo-confirm').textContent = 'Confirmar ' + toConfirm + (toConfirm === 1 ? ' persona' : ' personas');
+    $('undo-go').textContent = 'Anular ' + people + (people === 1 ? ' persona' : ' personas'); $('undo-confirm').textContent = confirmButtonLabel(toConfirm, undo?.summary?.others ?? null);
     $('undo-go').disabled = !ready || !people; $('undo-confirm').disabled = !ready || !toConfirm; $('undo-reason').disabled = busy; $('undo-reviewed').disabled = busy;
     $('plan').disabled = busy || !rows || !$('agreement').value; $('guide').disabled = busy;
     const pending = state.filter(s => s.state !== 'done').length;
@@ -191,7 +196,7 @@ export function mountBatchCalc(host) {
     $('run').textContent = state.some(s => s.state === 'done' || s.state === 'failed') ? 'Seguir con ' + pending + (pending === 1 ? ' tanda' : ' tandas') : 'Calcular ' + pending + (pending === 1 ? ' tanda' : ' tandas');
     for (const p of pickers) p.paint();
   };
-  const forgetUndo = () => { undo = null; $('undo-status').textContent = ''; $('undo-reason').value = ''; $('undo-reviewed').checked = false; };
+  const forgetUndo = () => { undo = null; $('undo-status').textContent = ''; $('undo-reason').value = ''; $('undo-reviewed').checked = false; $('undo-summary').hidden = true; $('undo-summary').replaceChildren(); $('undo-self').hidden = true; };
   const forget = () => { plan = null; state = []; forgetUndo(); $('list').replaceChildren(); $('notes').replaceChildren(); $('progress').hidden = true; $('total').hidden = true; $('confirm').hidden = true; $('reason').value = ''; delete $('reason').dataset.proposed; $('reviewed').checked = false; $('confirm-status').textContent = ''; controls(); };
 
   // Memoria del navegador: el formulario de esta pestaña (una recarga no lo borra) y, por convenio, los legajos que la
@@ -267,16 +272,34 @@ export function mountBatchCalc(host) {
     $('excluded').value = saved.legajos.join(', '); controls();
     excludedPicker.note('Son los que no se liquidaron en ' + monthName(saved.period) + '. Quitá a quien este mes sí se liquida.');
   }
+  // Ritmo: cuánto tardaron las tandas ya hechas (segundos por persona). Con eso, cuánto lleva y cuánto falta.
+  function rate() { const done = state.filter(s => s.state === 'done' && s.seconds > 0); const people = done.reduce((n, s) => n + s.batch.people, 0); return people ? done.reduce((n, s) => n + s.seconds, 0) / people : null; }
+  function runningText(s) { return 'Calculando · lleva ' + workElapsedText(Date.now() - (s.started || Date.now())).replace(/^hace /, ''); }
+  function runningPeople() { const r = rate(), s = state.find(x => x.state === 'running'); if (!r || !s?.started) return 0; return s.batch.people * Math.min(0.95, (Date.now() - s.started) / 1000 / (r * s.batch.people)); }
+  function pace() {
+    const s = state.find(x => x.state === 'running'); if (!s) return '';
+    const r = rate(), lasted = Date.now() - (s.started || Date.now()), left = state.filter(x => x.state !== 'done' && x.state !== 'failed').reduce((n, x) => n + x.batch.people, 0);
+    const rest = r ? Math.max(0, r * left * 1000 - lasted) : null;
+    return ' · esta tanda lleva ' + workElapsedText(lasted).replace(/^hace /, '') + (rest !== null ? ' · faltan unos ' + workDurationText(rest) : ' · cada tanda suele tardar de 1 a 5 min');
+  }
+  // Mientras calcula, el tiempo se actualiza cada segundo sin rearmar la lista (no se pierde el foco).
+  function clock() {
+    const s = state.find(x => x.state === 'running'); if (!s || !plan) return;
+    const done = state.filter(x => x.state === 'done'), people = done.reduce((n, x) => n + x.batch.people, 0), share = plan.people ? Math.min(1, (people + runningPeople()) / plan.people) : 0;
+    $('bar').style.setProperty('--mc-batch-progress', String(share)); $('bar').setAttribute('aria-valuenow', String(Math.round(share * 100)));
+    $('count').textContent = 'Tanda ' + Math.min(done.length + 1, plan.batches.length) + ' de ' + plan.batches.length + ' · ' + people + ' de ' + plan.people + ' personas' + pace();
+    const small = $('list').querySelector('[data-state=running] small'); if (small) small.textContent = runningText(s);
+  }
   function paint() {
     const done = state.filter(s => s.state === 'done'), people = done.reduce((n, s) => n + s.batch.people, 0), failed = state.some(s => s.state === 'failed');
-    const share = plan?.people ? people / plan.people : 0;
+    const share = plan?.people ? Math.min(1, (people + runningPeople()) / plan.people) : 0;
     $('progress').hidden = !plan || !plan.batches.length;
     $('bar').style.setProperty('--mc-batch-progress', String(share)); $('bar').dataset.state = failed ? 'failed' : 'ok'; $('bar').setAttribute('aria-valuenow', String(Math.round(share * 100)));
-    $('count').textContent = plan ? 'Tanda ' + Math.min(done.length + (busy ? 1 : 0), plan.batches.length) + ' de ' + plan.batches.length + ' · ' + people + ' de ' + plan.people + ' personas' : '';
+    $('count').textContent = plan ? 'Tanda ' + Math.min(done.length + (busy ? 1 : 0), plan.batches.length) + ' de ' + plan.batches.length + ' · ' + people + ' de ' + plan.people + ' personas' + pace() : '';
     $('list').replaceChildren(...state.map(s => {
       const li = node('li', null, 'mc-batch-item'), text = node('p'); li.dataset.state = s.state;
       text.append(node('span', 'Tanda ' + s.batch.index + ' · ' + s.batch.people + ' personas · legajos ' + s.batch.firstLegajo + ' a ' + s.batch.lastLegajo));
-      text.append(node('small', s.state === 'done' ? (s.confirmed ? 'Confirmada · neto ' : 'Lista en ' + s.seconds + ' s · neto ') + batchCalcMoney(s.totals.net) : s.state === 'running' ? 'Calculando…' : s.state === 'failed' ? s.error : 'En cola'));
+      text.append(node('small', s.state === 'done' ? (s.confirmed ? 'Confirmada · neto ' : 'Lista en ' + s.seconds + ' s · neto ') + batchCalcMoney(s.totals.net) : s.state === 'running' ? runningText(s) : s.state === 'failed' ? s.error : 'En cola'));
       li.append(node('b', String(s.batch.index)), text);
       if (s.state === 'failed') { const again = node('button', 'Repetir esta tanda', 'button secondary'); again.type = 'button'; again.disabled = busy; again.addEventListener('click', () => run(s)); li.append(again); }
       return li;
@@ -321,6 +344,7 @@ export function mountBatchCalc(host) {
       const restored = !!restoreAgreement && options.some(o => o.agreement === restoreAgreement); if (restored) select.value = restoreAgreement;
       restoreAgreement = null;
       status(restored ? 'Se recuperó lo que estabas haciendo. Revisá y seguí.' : options.length ? 'Elegí el convenio.' : 'El padrón propio no tiene contratos activos.');
+      if (restored && autoFind) { autoFind = false; queueMicrotask(findUndo); }
     } catch (e) { rows = null; status(e.message); } finally { busy = false; controls(); }
   }
   function arrange() {
@@ -348,9 +372,10 @@ export function mountBatchCalc(host) {
     if (busy || !plan) return; busy = true;
     const queue = only ? [only] : state.filter(s => s.state !== 'done');
     try {
+      timer ??= setInterval(clock, 1000);
       boot ??= await getJson(RUN + '?resource=bootstrap');
       for (const item of queue) {
-        item.state = 'running'; item.error = ''; paint(); status('Calculando la tanda ' + item.batch.index + ' de ' + plan.batches.length + '. Podés seguir viendo esta pantalla; no la cierres.');
+        item.state = 'running'; item.error = ''; item.started = Date.now(); paint(); status('Calculando la tanda ' + item.batch.index + ' de ' + plan.batches.length + '. Podés seguir viendo esta pantalla; no la cierres.');
         const started = Date.now();
         try { item.totals = await calculate(item.batch, plan, boot, item.key); item.seconds = Math.round((Date.now() - started) / 1000); item.state = 'done'; }
         catch (e) { item.state = 'failed'; item.error = e.message; if (!e.uncertain) item.key = crypto.randomUUID(); if (e.status === 409 || e.status === 422) boot = null; paint(); status('La tanda ' + item.batch.index + ' no se calculó: ' + e.message); return; }
@@ -359,7 +384,7 @@ export function mountBatchCalc(host) {
       const left = state.filter(s => s.state !== 'done').length;
       status(left ? 'Quedan ' + left + (left === 1 ? ' tanda' : ' tandas') + ' por calcular.' : 'Convenio calculado. Revisá los totales y confirmalo acá abajo, o tanda por tanda en «Calcular».');
       if (!left) document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
-    } catch (e) { status(e.message); } finally { busy = false; paint(); }
+    } catch (e) { status(e.message); } finally { clearInterval(timer); timer = null; busy = false; paint(); }
   }
   // Busca, de la corrida más nueva a la más vieja, el estado vigente de cada persona pedida.
   async function findUndo() {
@@ -392,7 +417,42 @@ export function mountBatchCalc(host) {
       }
       $('undo-status').textContent = (confirmed + calculated ? 'En ' + wantedPlan.period + ': ' + confirmed + ' confirmadas y ' + calculated + ' calculadas sin confirmar.' : 'No hay nada calculado vigente para esas personas en ' + wantedPlan.period + '.')
         + (own ? ' ' + own + ' las calculaste vos: las confirma otra persona, o las podés anular.' : '') + (blocked ? ' ' + blocked + ' no admiten cambios con tu cuenta o ya están cerradas.' : '');
+      if (mode === 'confirm' && targets.some(t => t.command === 'confirm' || t.command === 'cancel')) { const found = $('undo-status').textContent; try { await showConfirmSummary(targets); } finally { $('undo-status').textContent = found; } }
     } catch (e) { undo = null; $('undo-status').textContent = e.message; } finally { busy = false; controls(); }
+  }
+  // Antes de confirmar: el mismo resumen que en «Calcular» (personas, bruto, descuentos y neto), cuándo se calculó, quién
+  // (vos u otra persona) y el detalle por persona. Los totales salen de lo guardado en cada corrida (lectura del mismo
+  // intento); si alguna no se puede leer, se dice y el botón no muestra un neto incompleto.
+  async function showConfirmSummary(targets) {
+    const keys = new Map(); const totals = new Map();
+    try { for (const r of (await getJson(RUN + '?resource=bootstrap&contractVersion=2')).runs ?? []) keys.set(r.id, r); } catch { /* sin claves: sin totales */ }
+    const runs = [...new Set(targets.filter(t => t.command === 'confirm' || t.command === 'cancel').map(t => t.run.id))];
+    for (const [index, id] of runs.entries()) {
+      $('undo-status').textContent = 'Leyendo los totales calculados: corrida ' + (index + 1) + ' de ' + runs.length + '…';
+      const key = keys.get(id)?.key; if (!key) continue;
+      try {
+        const response = await fetch(RUN + '?' + new URLSearchParams({ resource: 'attempt', key }), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: OWN_RUN_FULL_JSON } });
+        const value = await response.json().catch(() => null); const result = (value?.data?.saved ?? value?.data)?.result;
+        if (response.ok && value?.ok === true && Array.isArray(result?.employeeTotals)) totals.set(id, result.employeeTotals);
+      } catch { /* esa corrida queda sin totales */ }
+    }
+    const withDates = targets.map(t => ({ ...t, run: { ...t.run, createdAt: keys.get(t.run.id)?.createdAt ?? t.run.createdAt } }));
+    const summary = confirmSummary(withDates, totals, rows ?? []); undo.summary = summary;
+    const box = $('undo-summary'), part = summary.others.count ? summary.others : summary.mine;
+    const dl = node('dl', null, 'mc-batch-total'); dl.append(...[['Personas', String(part.count)], ['Bruto', batchCalcMoney(part.total.gross)], ['Descuentos', batchCalcMoney(part.total.deduction)], ['Neto', batchCalcMoney(part.total.net)]].map(([k, v]) => { const d = node('div'); d.append(node('dt', k), node('dd', v)); return d; }));
+    const when = node('p', [calculatedWhen(part), summary.others.count ? 'lo calculó otra persona' : 'lo calculaste vos'].filter(Boolean).join(' · ') + '.', 'mc-batch-when');
+    const parts = [dl, when];
+    if (part.missing) parts.push(node('p', 'No se pudieron leer los totales de ' + part.missing + (part.missing === 1 ? ' persona' : ' personas') + ': revisalos en «Calcular» antes de confirmar.', 'mc-batch-warn'));
+    if (part.rows.length) {
+      const box2 = node('details', null, 'mc-batch-people'); box2.append(node('summary', 'Ver por persona (' + part.rows.length + ')'));
+      const table = node('table'); const head = node('tr'); for (const h of ['Legajo', 'Nombre', 'Bruto', 'Descuentos', 'Neto']) head.append(node('th', h)); const thead = node('thead'); thead.append(head);
+      const body = node('tbody'); for (const r of part.rows) { const tr = node('tr'); tr.append(node('td', r.legajo), node('td', r.name), node('td', batchCalcMoney(r.gross)), node('td', batchCalcMoney(r.deduction)), node('td', batchCalcMoney(r.net))); body.append(tr); }
+      table.append(thead, body); const wrap = node('div', null, 'mc-batch-table'); wrap.append(table); box2.append(wrap); parts.push(box2);
+    }
+    box.replaceChildren(...parts); box.hidden = false;
+    // Quien calculó no confirma lo propio: se lo decimos claro y dónde le aparece a la otra persona.
+    $('undo-self').hidden = !summary.mine.count;
+    $('undo-self').textContent = summary.mine.count ? (summary.others.count ? summary.mine.count + (summary.mine.count === 1 ? ' persona la calculaste vos' : ' personas las calculaste vos') + ': esas' : 'Esto lo calculaste vos: lo') + ' confirma otra persona con permiso para aprobar. Le aparece en su bandeja «Pendientes de aprobación», en Liquidaciones › Resumen.' : '';
   }
   async function undoAll(kind) {
     if (busy || !undo) return; const mine = undo.targets.filter(t => kind === 'confirm' ? t.command === 'confirm' : t.command !== 'confirm'), verb = kind === 'confirm' ? ['Confirmando', 'confirmaron', 'confirmada', 'confirmadas'] : ['Anulando', 'anularon', 'anulada', 'anuladas']; const reason = $('undo-reason').value.trim(); if (reason.length < 10 || !$('undo-reviewed').checked) return;
@@ -454,6 +514,8 @@ export function mountBatchCalc(host) {
     else host.scrollIntoView({ block: 'start' });
   });
   $('agreement').addEventListener('change', () => { offerExcluded(); saveForm(); });
+  // El mes y el tipo elegidos se conservan al pasar entre Calcular, Confirmar, Anular y Cerrar, y al volver a la pantalla.
+  $('period').addEventListener('change', saveForm); $('type').addEventListener('change', saveForm);
   // Una decisión en curso no se corta por cerrar la pestaña sin querer.
   addEventListener('beforeunload', event => { if (busy) { event.preventDefault(); event.returnValue = ''; } });
   // El padrón se trae al primer toque sobre la lista de convenios: nada se lee al abrir la pantalla.
@@ -480,12 +542,23 @@ export function mountBatchCalc(host) {
   // Después de una recarga, la tarjeta vuelve como estaba: mismo mes, tipo, convenio y legajos elegidos.
   const saved = recall(sessionStorage, 'form');
   if (saved && typeof saved === 'object') {
-    if (typeof saved.period === 'string' && /^\d{4}-\d{2}$/.test(saved.period)) $('period').value = saved.period;
+    if (validPeriod(saved.period)) setPeriod(saved.period);
     if (BATCH_CALC_TYPES.some(t => t.value === saved.type)) $('type').value = saved.type;
     if (typeof saved.excluded === 'string') $('excluded').value = saved.excluded.slice(0, 5000);
     if (typeof saved.only === 'string') $('only').value = saved.only.slice(0, 5000);
     if (HELP[saved.mode]) setMode(saved.mode);
     if (typeof saved.agreement === 'string' && saved.agreement) { restoreAgreement = saved.agreement; load(); }
+  }
+  // Un enlace de la bandeja («Ir a confirmar») trae mes, tipo, convenio y tarea: la tarjeta abre ya filtrada y busca sola.
+  {
+    const q = new URLSearchParams(location.search), task = { confirmar: 'confirm', anular: 'annul', cerrar: 'close', calcular: 'calc' }[q.get('tarea')];
+    if (task && validPeriod(q.get('periodo'))) {
+      setPeriod(q.get('periodo')); if (BATCH_CALC_TYPES.some(t => t.value === q.get('tipo'))) $('type').value = q.get('tipo');
+      $('only').value = ''; $('excluded').value = ''; setMode(task);
+      const agreement = (q.get('convenio') ?? '').slice(0, 200);
+      if (agreement) { restoreAgreement = agreement; autoFind = task !== 'calc'; load(); }
+      saveForm(); try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* sin historial */ }
+    }
   }
   controls();
   return { load, arrange, run, setMode };
