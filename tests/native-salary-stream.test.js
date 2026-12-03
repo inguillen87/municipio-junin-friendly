@@ -6,9 +6,9 @@ import {fullSalaryCatalogFixture} from './fixtures/native-salary-full-catalog-sy
 import {salaryStreamFixture} from './fixtures/native-salary-stream-synthetic.js';
 import {salaryItems,salarySerialized} from '../assets/native-salary-catalog-model.js';
 
-function complete(){
+function complete(count=3){
  const {items,history,classification}=fullSalaryCatalogFixture(),all=salaryItems([...history,...items]);
- return bootstrap({classification:{version:'c'.repeat(64),items:classification},catalog:{version:'b'.repeat(64),revision:1,items:all},proposals:Array.from({length:3},(_,n)=>proposal(all,{id:uid(20+n),baseItems:all}))});
+ return bootstrap({classification:{version:'c'.repeat(64),items:classification},catalog:{version:'b'.repeat(64),revision:1,items:all},proposals:Array.from({length:count},(_,n)=>proposal(all,{id:uid(20+n),baseItems:all}))});
 }
 test('multi-page history larger than4.5MB is returned only as one fully verified unchanged bootstrap',async()=>{
  const value=complete(),before=salarySerialized(value),{bytes,frames,snapshotSha256}=salaryStreamFixture(value),calls=[];
@@ -74,10 +74,16 @@ test('las páginas de 2 MiB en base64 reconstruyen el mismo documento y la misma
  // Mezclar formatos dentro de una misma consulta no se acepta.
  await assert.rejects(readSalaryBootstrap(async index=>index===0?v2.frames[0]:v1.frames[index],{memory:null}),e=>e.code==='CONTRACT_INVALID');
 });
-test('el resto de las páginas se pide en paralelo con límite, cualquiera sea el orden de llegada',async()=>{
- const value=complete(),{frames}=salaryStreamFixture(value);let inFlight=0,peak=0;
+test('con la lectura de la 312 (v2) el resto de las páginas se pide en paralelo con límite, cualquiera sea el orden de llegada',async()=>{
+ const value=complete(5),{frames}=salaryStreamFixture(value,{format:'v2'});let inFlight=0,peak=0;
+ assert.ok(frames.length>SALARY_STREAM_PARALLEL+1,'frames '+frames.length);
  const result=await readSalaryBootstrap(async index=>{inFlight++;peak=Math.max(peak,inFlight);await new Promise(r=>setTimeout(r,(frames.length-index)%5));inFlight--;return frames[index];},{memory:null});
  assert.deepEqual(result,value);assert.equal(peak,SALARY_STREAM_PARALLEL);
+});
+test('sin la 312 (lectura v1, bloqueo exclusivo) las páginas van de a una: en paralelo chocarían con …_BUSY',async()=>{
+ const value=complete(),{frames}=salaryStreamFixture(value);let inFlight=0,peak=0;
+ const result=await readSalaryBootstrap(async index=>{inFlight++;peak=Math.max(peak,inFlight);await new Promise(r=>setTimeout(r,(frames.length-index)%5));inFlight--;return frames[index];},{memory:null});
+ assert.deepEqual(result,value);assert.equal(peak,1);
 });
 test('ante un error en paralelo no se piden más páginas que las que ya estaban en camino',async()=>{
  const {frames}=salaryStreamFixture(complete());let calls=0;

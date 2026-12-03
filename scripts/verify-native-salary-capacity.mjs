@@ -28,7 +28,8 @@ export async function verifyNativeSalaryCapacity({major,transport='local',source
   let streamQueries=0,sqlQueries=0,readRevoked=false;const timings=[];
   const streamAdapter={query:async(query,values)=>{
    sqlQueries++;
-   if(!query.startsWith('SELECT public.native_salary_stream_v1('))return adapter.query(query,values);
+   // 312: primero la lectura en páginas de 2 MiB (v2); sin esa función en el esquema QA, PostgreSQL contesta que no existe y se usa la v1.
+   if(!/^SELECT public\.native_salary_stream_v[12]\(/.test(query))return adapter.query(query,values);
    streamQueries++;
    assert.equal(values.length,3);return[{result:await db.run(query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,k)=>values[Number(k)-1]===null?'NULL':q(values[Number(k)-1])),true)}];
   }};

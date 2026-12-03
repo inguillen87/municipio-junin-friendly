@@ -56,7 +56,9 @@ export async function verifyNativeSalaryCapacityBrowser({handler,env,actor,outpu
   const refresh=async()=>{const start=performance.now();await master.getByRole('button',{name:'Consultar maestro propio',exact:true}).click();await settled();await loaded(start);};
   const initialEvents=await eventCount(),beforeOpen=reads.length;let start=performance.now();await open();await loaded(start);const automatic=streamReads(beforeOpen);
   const firstRead=reads.length;await refresh();const frames=streamReads(firstRead);
-  ok(wholeRead(automatic)&&wholeRead(frames),'compiled browser verifies all real SQL blocks in order under the response budget');
+  // 312: «Actualizar» pide la primera página; si la huella es la misma que la ya verificada, no vuelve a pedir las demás.
+  const sameSnapshot=frames.length===1&&Number(frames[0].page)===0&&frames[0].status===200&&frames[0].snapshot===automatic[0]?.snapshot;
+  ok(wholeRead(automatic)&&(wholeRead(frames)||sameSnapshot),'compiled browser verifies all real SQL blocks in order under the response budget');
   const history=await announcedHistory(),firstPage=await gridRows().first().innerText();
   ok(await gridRows().count()===50&&await counted()===all.length+' de '+all.length+' definiciones'&&await paged()===all.length+' filas del filtro · página 1'&&await pendingProposals().count()===2&&await proposalHistory().count()===history,'complete3291 master uses50-row display pages while preserving all pending proposals');
   await master.getByRole('button',{name:'Siguiente',exact:true}).click();ok(await gridRows().count()===50&&await paged()===all.length+' filas del filtro · página 2'&&await gridRows().first().innerText()!==firstPage,'next display page remains available after full transport');
@@ -92,7 +94,8 @@ export async function verifyNativeSalaryCapacityBrowser({handler,env,actor,outpu
   await master.getByRole('button',{name:'Consultar confirmación',exact:true}).click();await master.getByText('Se recuperó la confirmación del mismo envío.',{exact:true}).waitFor({timeout:240000});
   assert.equal(posts.length,1);assert.equal(salarySerialized(posts[0]),salarySerialized(pending));assert.equal(await eventCount(),initialEvents+1);ok(true,'actual SQL lost-ACK recovery preserves all3291 rows and the same body/key without another POST');
   // Hold an actual next block, withdraw the local page, then release it.
-  holdPage='1';const beforeHide=reads.length;await master.getByRole('button',{name:'Consultar maestro propio',exact:true}).click();
+  // 312: con la misma huella «Actualizar» ya no relee las demás páginas; abrir la pantalla de nuevo sí lee el maestro completo.
+  holdPage='1';const beforeHide=reads.length;await open();
   for(let n=0;!releasePage&&n<2400;n++)await new Promise(resolve=>setTimeout(resolve,25));assert.ok(releasePage,'SECOND_BLOCK_NOT_REACHED');
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));const resume=releasePage;releasePage=null;resume();
   await master.getByText('La sesión terminó.',{exact:false}).waitFor();await page.waitForFunction(()=>![...document.querySelectorAll('[data-native-salary] button')].find(b=>b.textContent==='Consultar maestro propio')?.disabled,null,{timeout:60000});
