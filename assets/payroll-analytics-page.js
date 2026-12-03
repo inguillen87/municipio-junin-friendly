@@ -17,6 +17,8 @@ export async function mountPayrollAnalytics(host) {
     if (!r.ok) return null; // sin sesión o sin permiso: la sección no se muestra
     data = (await r.json()).data;
   } catch { return null; }
+  // Una respuesta sin las tres series (lectura incompleta o API anterior) no muestra la sección, igual que sin permiso.
+  if (!Array.isArray(data?.payroll) || !Array.isArray(data?.clocks) || !Array.isArray(data?.attendance)) return null;
   const series = monthlySeries(data.payroll, 'M').slice(-18), h = headline(series);
   if (!h) return null;
   host.hidden = false;
