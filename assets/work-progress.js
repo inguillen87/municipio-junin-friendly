@@ -86,7 +86,8 @@ export function createWorkProgress({stage='',done=null,total=null,startedAt,show
 export function markButtonWorking(button){
  if(!button||button.dataset.mcWorking!==undefined)return ()=>{};
  const rect=button.getBoundingClientRect?.(),previous=button.style.minWidth;
- if(rect?.width&&!previous)button.style.minWidth=rect.width+'px';
+ // Mantiene el ancho mientras trabaja, pero nunca más ancho que su lugar (si la ventana se achica, no desborda).
+ if(rect?.width&&!previous)button.style.minWidth='min('+rect.width+'px, 100%)';
  const view=button.ownerDocument?.defaultView;
  if(view?.getComputedStyle(button).position==='static')button.classList.add('mc-work-anchor');
  button.dataset.mcWorking='';button.setAttribute('aria-busy','true');

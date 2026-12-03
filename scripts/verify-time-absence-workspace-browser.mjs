@@ -109,7 +109,7 @@ try{
  await page.locator('#fromInput').fill('2026-08-05');
  await openHistory.click();const modal=page.locator('#absencePersonDialog');
  await modal.locator('[data-absence-history-rows] tr').first().waitFor();
- assert.equal(await modal.getByLabel('Historial desde').inputValue(),'2026-08-01');
+ assert.equal(await modal.getByLabel('Historial desde').inputValue(),'01/08/2026');
  assert.equal(page.url(),beforeHistory.url);assert.match(await modal.innerText(),/Todos los motivos del vínculo/);
  await modal.getByLabel('Historial desde').fill('2026-07-01');
  await modal.getByRole('button',{name:'Consultar período',exact:true}).click();
@@ -219,7 +219,7 @@ try{
  checks.push('PDF de impresión renderizado y extraído: incluye el final de los 61 registros y excluye navegación, paginación y borradores.');
  await page.setViewportSize({width:390,height:844});await modal.evaluate(node=>node.scrollTop=0);await page.screenshot({path:path.join(out,'absence-report-mobile.png')});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.keyboard.press('Escape');assert.equal(await preview.count(),0);assert.equal(await modal.count(),1);await page.setViewportSize({width:1440,height:1050});
- assert.equal(await modal.getByLabel('Historial hasta').inputValue(),'2026-09-30');assert.equal(await page.locator('#eventSearch').inputValue(),'borrador sin aplicar');
+ assert.equal(await modal.getByLabel('Historial hasta').inputValue(),'30/09/2026');assert.equal(await page.locator('#eventSearch').inputValue(),'borrador sin aplicar');
  checks.push('Escape vuelve del informe al historial sin perder fechas ni el borrador del listado; controles adaptados a 390 píxeles.');
  historyMode='delay';const filesBeforeCancel=downloads;await modal.getByRole('button',{name:'Descargar CSV completo'}).click();await page.waitForTimeout(100);await modal.getByRole('button',{name:'Cancelar consulta',exact:true}).click();if(historyRelease)historyRelease();await page.waitForTimeout(100);assert.equal(downloads,filesBeforeCancel);assert.equal(await modal.locator('[data-absence-history-rows] tr').count(),0);
  historyMode='ok';await modal.getByRole('button',{name:'Reintentar historial'}).click();await modal.locator('[data-absence-history-rows] tr').first().waitFor();
