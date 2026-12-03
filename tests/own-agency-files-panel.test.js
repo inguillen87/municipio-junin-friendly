@@ -181,7 +181,8 @@ test('legajos concursados: se aceptan comas, espacios y punto y coma; cualquier 
 
 test('la tarea está en el menú de Liquidaciones, en el armado publicado y en el buscador con las palabras de la oficina',()=>{
  const navigation=fs.readFileSync('assets/payroll-navigation.js','utf8'),build=fs.readFileSync('scripts/build-friendly.mjs','utf8');
- assert.match(navigation,/label:'Datos del período',tasks:\[[^\]]*'f931','osep-seguro'\]/);
+ // Menú por pasos del mes: OSEP y Seguro Mutual van en «6 · Banco y archivos», junto al F.931.
+ assert.match(navigation,/label:'6 · Banco y archivos',tasks:\[[^\]]*'f931','osep-seguro'/);
  assert.match(navigation,/\{id:'osep-seguro',label:'OSEP y Seguro Mutual',nodes:\[agencyFiles\]\}/);assert.match(navigation,/mountOwnAgencyFiles\(agencyFiles\)/);
  for(const file of ['fixed-width-1252.js','payroll-seguro-mutual-121.js','payroll-simple-fixed-files.js','own-agency-files-model.js','own-agency-files-export.js','own-agency-files-panel.js','own-agency-files-panel.css'])assert.ok(build.includes("'assets/"+file+"'"),file+' debe estar en el armado');
  const HREF='/nomina#'+OWN_AGENCY_TASK;

@@ -133,7 +133,7 @@ test('the family task is wired into Liquidaciones: navigation, month preload and
  assert.ok(navigation.includes("import {mountOwnContractFamilyPayrollFacts} from './own-contract-family-payroll-facts-panel.js';"));
  assert.ok(navigation.includes("const familyFacts=document.createElement('div');mountOwnContractFamilyPayrollFacts(familyFacts);"));
  assert.ok(navigation.includes("{id:'condiciones',label:'Condiciones salariales',nodes:[salaryConditions]},{id:'familia',label:'Asignaciones familiares',nodes:[familyFacts]},"));
- assert.ok(navigation.includes("'horas-convenio','encuadre','condiciones','familia']}")&&navigation.includes("const monthOnly=['art','f931','horas-convenio','condiciones','familia','reglas'];"));
+ assert.ok(navigation.includes("{label:'2 · Familia y datos del mes',tasks:['familia',")&&navigation.includes("const monthOnly=['art','f931','horas-convenio','condiciones','familia','reglas'];"));
  assert.ok(fs.existsSync('api/internal-own-contract-family-payroll-facts.js')&&fs.existsSync('scripts/migrations/226-own-contract-family-payroll-facts.sql'));
 });
 
