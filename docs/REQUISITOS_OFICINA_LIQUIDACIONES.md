@@ -27,9 +27,9 @@ pendiente justificada, si una prueba citada no existe o si una prueba de aceptac
 |---|---|
 | Requisitos | 30 |
 | Con prueba nueva (sola o junto a pruebas existentes) | 12 |
-| Cubiertos sólo por pruebas existentes | 14 |
+| Cubiertos sólo por pruebas existentes | 15 |
 | Cubiertos en parte por pruebas existentes y con una pendiente | 2 |
-| Sólo pendientes (`todo`) | 2 |
+| Sólo pendientes (`todo`) | 1 |
 
 La prueba de cobertura recalcula esta tabla a partir de las secciones y falla si no coincide.
 
@@ -129,14 +129,18 @@ La prueba de cobertura recalcula esta tabla a partir de las secciones y falla si
 ### REQ-016 — Transferencias varias
 - Enunciado: «Credicoop otros», llamado «Transferencias varias», en Excel y TXT igual que GRH.
 - Fuente: MOD-1/2 p.2 (punto 4).
-- Prueba existente: `tests/own-bank-output-transfers-var.test.js` :: `VAR167 uses every explicit channel in the complete own approved emission, not the bank label or search page`
+- Prueba existente: `tests/own-bank-output-transfers-var.test.js` :: `VAR167 keeps every declared-channel receipt of the complete approved emission, ordered by legajo like the office file`
+- Prueba existente: `tests/own-bank-output-transfers-var.test.js` :: `office rule: without any declared channel, every approved account outside Nación, Santander and Credicoop goes to VAR167`
 - Prueba existente: `tests/own-bank-output-transfers-var.test.js` :: `observed ten-position cents reject zero, negatives, fractional cents and overflow with no rounding`
 
 ### REQ-017 — Archivo de pago Santander
 - Enunciado: un archivo de pago por banco, incluido Santander.
 - Fuente: MOD-1/2 p.2 (punto 1); A11.
-- Pendiente (todo): `tests/acceptance-pendientes.test.js` :: `REQ-017 archivo de pago Santander`
-- Habilita: que la oficina entregue una muestra o el diseño del banco; hasta entonces no hay contra qué comparar bytes.
+- Prueba existente: `tests/own-bank-output-office.test.js` :: `Santander: the bank template sheets and titles, and one typed row per approved Santander account of the jurisdiction`
+- Prueba existente: `tests/own-bank-output-office.test.js` :: `Santander: reading the workbook and building it again gives identical bytes; amounts are exact numbers`
+- Prueba existente: `tests/own-bank-output-office.test.js` :: `Santander: 42 and 55 are separate complete workbooks; a missing account, a pending channel or a repeated CBU blocks the file`
+- Prueba existente: `tests/own-bank-output-office-period.test.js` :: `Santander, Tribunal de Cuentas y planilla general: el mes en partes da los mismos archivos`
+- Nota: la planilla sigue la muestra de la oficina de agosto de 2026 (hojas, títulos y tipo de cada celda de «Pagos»); la comparación con esa muestra se hizo fuera del repositorio y sólo con cantidades (ver `docs/SALIDA_BANCARIA_PROPIA_20261009.md`). Queda por confirmar con el banco que acepte un libro generado sin las instrucciones ni los logos de su plantilla.
 
 ### REQ-018 — Planillas de sueldos: J42 con una firma y J55 con dos
 - Enunciado: las planillas por repartición salen separadas por jurisdicción; las de la J42 llevan la firma de Liquidación y las de la J55 además la de la coordinadora de Jardines Maternales.

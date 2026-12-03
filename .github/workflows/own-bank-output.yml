@@ -46,8 +46,10 @@ jobs:
         run: node scripts/verify-own-bank-output-ui.mjs --transport=ci --major=${{ matrix.pg }} --source-commit=${{ github.sha }} --browser=chromium --output=verification/bank-output-ci-pg${{ matrix.pg }}
       - name: Transferencias varias complete offline field review and incidence download
         run: node scripts/verify-transfers-var-review-ui.mjs --browser=chromium --output=verification/transfers-var-ci-pg${{ matrix.pg }}
-      - name: Own Transferencias varias complete review output, synthetic browser authority and byte custody
+      - name: Own Transferencias varias output, synthetic browser authority and byte custody
         run: node scripts/verify-own-transfers-var-output-ui.mjs --browser=chromium --assets=built --output=verification/own-transfers-var-ci-pg${{ matrix.pg }}
+      - name: Office-compatible outputs (BNA office layout, Credicoop 66, Santander, HTC, general control), synthetic browser
+        run: node scripts/verify-own-bank-office-outputs-ui.mjs --browser=chromium --assets=built --output=verification/own-bank-office-ci-pg${{ matrix.pg }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -56,4 +58,5 @@ jobs:
             verification/bank-output-ci-*
             verification/transfers-var-ci-*
             verification/own-transfers-var-ci-*
+            verification/own-bank-office-ci-*
           retention-days: 5

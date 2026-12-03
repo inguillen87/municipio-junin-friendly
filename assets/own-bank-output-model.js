@@ -4,6 +4,7 @@ import {ownReceiptBatch, ownReceiptVerifyHash, OWN_RECEIPT_READ} from './own-pay
 import {isoDay, validCuil} from './native-employee-contract.js';
 import {verifiedOwnCloseReceipt} from './own-payroll-close-model.js';
 import {ownClosedJurisdiction} from './own-payroll-jurisdiction-model.js';
+import {BNA_GT_LAYOUTS, bnaGtFile, bnaGtOfficeReference, byEmployeeNumber} from './own-bank-output-layouts.js';
 
 export const BANK_OUTPUT_READ = Object.freeze([...new Set([...OWN_RECEIPT_READ, 'payroll.parameter.read'])]);
 export const BNA_GT_GUIDE = 'https://www.bna.com.ar/Downloads/InstructivoDisenoDeArchivoPagosGT.pdf';
@@ -28,6 +29,8 @@ export const BANK_OUTPUT_ISSUES = Object.freeze({
   ACCOUNT_TYPE_UNKNOWN: 'Falta el tipo aprobado de una cuenta Nación. No se deduce del CBU.',
   PAYMENT_CHANNEL_UNKNOWN: 'Hay una cuenta con canal de acreditación pendiente. Revisalo con respaldo antes de generar el TXT.',
   EMPTY_DESTINATION: 'No hay cajas de ahorro Nación en la jurisdicción elegida.',
+  BNA_TYPE_LETTER: 'Este tipo de liquidación no tiene letra para la referencia del archivo de la oficina. Usá el diseño del instructivo o agregá la letra a la configuración.',
+  BNA_REFERENCE_LAYOUT: 'El legajo no es numérico o no entra en la referencia de 15 posiciones del archivo de la oficina.',
   PERIOD_INCOMPLETE: 'Hay recibos de cierres vigentes del período que no figuran en ninguna emisión vigente: el mes no está completo. Conservá y aprobá lo que falta en Recibos, «Mes entero».',
 });
 export const BNA_DESTINATION_LABELS = Object.freeze({nacion_ca:'Caja de ahorro Banco Nación',all:'Todos los destinos del convenio GT'});
@@ -35,14 +38,17 @@ const need = (value, message) => { if (!value) throw Error(message); };
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 const reviews = new WeakSet();
 
+// El diseño del detalle es optativo para no invalidar perfiles guardados: sin él vale el del instructivo.
+const BNA_PROFILE_FIELDS = ['destinationScope','jurisdictionCode','payerCbu','currency','compensationDate','creditDate','agreementCode','sendNumber','information','loanIdentifier','calendarConfirmed','allowRepeatedDestinations'];
+export const bankOutputLayout = profile => BNA_GT_LAYOUTS[profile.detailLayout ?? 'instructivo'];
 export function bankOutputProfile(v) {
-  need(salaryExact(v, ['destinationScope','jurisdictionCode','payerCbu','currency','compensationDate','creditDate','agreementCode','sendNumber','information','loanIdentifier','calendarConfirmed','allowRepeatedDestinations']), 'Completá el perfil BNA declarado.');
+  need(salaryExact(v, BNA_PROFILE_FIELDS) || salaryExact(v, [...BNA_PROFILE_FIELDS,'detailLayout']) && Object.hasOwn(BNA_GT_LAYOUTS, v.detailLayout), 'Completá el perfil BNA declarado.');
   need(['nacion_ca','all'].includes(v.destinationScope), 'Elegí los destinos: caja de ahorro Nación o todos los destinos del convenio GT.');
   need(['42','55'].includes(v.jurisdictionCode), 'Elegí expresamente la jurisdicción 42 o 55 del archivo.');
   need(bankAccountCbu(v.payerCbu) && v.payerCbu.startsWith('011'), 'Informá el CBU completo y válido de la cuenta ordenante de Banco Nación.');
   need(['ARS','USD'].includes(v.currency), 'Elegí expresamente la moneda de esta emisión. No se convierte el neto.');
   need(isoDay(v.compensationDate) && isoDay(v.creditDate) && v.compensationDate < v.creditDate && v.calendarConfirmed === true, 'Confirmá con el banco el día hábil de compensación anterior a la acreditación. No se deducen feriados.');
-  need(typeof v.agreementCode === 'string' && /^\d{1,8}$/.test(v.agreementCode) && BigInt(v.agreementCode) > 0n, 'Informá el convenio BNA asignado, hasta ocho dígitos, conservando sus ceros.');
+  need(typeof v.agreementCode === 'string' && /^\d{1,10}$/.test(v.agreementCode) && BigInt(v.agreementCode) > 0n, 'Informá el convenio BNA asignado tal como figura en el archivo que se manda hoy, hasta diez dígitos, con sus ceros.');
   need(typeof v.sendNumber === 'string' && /^\d{1,6}$/.test(v.sendNumber) && BigInt(v.sendNumber) > 0n, 'Informá el número de envío del día, entre 1 y 999999. No se asigna automáticamente.');
   need(typeof v.information === 'string' && /^[A-Z0-9 ]{0,20}$/.test(v.information), 'La referencia del ordenante admite hasta 20 letras mayúsculas, números y espacios.');
   need(['0000','0003'].includes(v.loanIdentifier) && typeof v.allowRepeatedDestinations === 'boolean', 'Elegí haberes ordinarios o extraordinarios y revisá los destinos repetidos.');
@@ -97,6 +103,7 @@ export const bankReceiptSummary = review => review.receiptParts ? {id:review.rec
 // (bankReceiptPart). `closeValues` son los cierres originales tal como llegan o ya verificados (bankClosePart).
 async function prepareSource(batchValue, accountsValue, profile, closeValues, kind) {
   const many = Array.isArray(batchValue), banking = kind === 'bna', nacionOnly = banking && profile.destinationScope === 'nacion_ca';
+  const office = banking && bankOutputLayout(profile).reference === 'legajo_periodo_tipo' ? bankOutputLayout(profile) : null;
   const slimCloses = Array.isArray(closeValues) && closeValues.length > 0 && closeValues.every(v => closeParts.has(v));
   let parts, accounts;
   // Keep the complete reviewed source stable across asynchronous hash checks.
@@ -118,6 +125,7 @@ async function prepareSource(batchValue, accountsValue, profile, closeValues, ki
   if (parts.some(p => !p.sourceCurrent || !p.permissions.canDownload || p.state === 'withdrawn')) add('UNAVAILABLE');
   if (!accounts.configuration.revision) add('ACCOUNTS_UNAPPROVED');
   if (banking && snapshot.params.types.length !== 1) add('MIXED_TYPES');
+  else if (office && !office.typeLetters[snapshot.params.types[0]]) add('BNA_TYPE_LETTER');
   if (!validCuil(snapshot.params.issuer.taxId)) add('ISSUER_INVALID');
   if (snapshot.params.paymentDate !== null && snapshot.params.paymentDate !== profile.creditDate) add('PAYMENT_DATE_CHANGED');
   const identities = new Map(accounts.sources.contracts.map(r => [r.contractId.toLowerCase(), r])), groups = new Map(snapshot.sources.map(g => [g.id.toLowerCase(),g]));
@@ -155,6 +163,7 @@ async function prepareSource(batchValue, accountsValue, profile, closeValues, ki
     const selected = !banking || (!channel.paymentChannelVersion||channel.paymentChannel==='bank_payroll') && jurisdiction.code === profile.jurisdictionCode && (!nacionOnly || account?.cbu.startsWith('011') && account.accountType === 'CA');
     const selectionReason = selected ? 'Incluido' : !account ? 'Destino no informado' : channel.paymentChannelVersion&&channel.paymentChannel===null ? 'Canal de acreditación pendiente' : channel.paymentChannel==='credicoop_transfers' ? 'Otro canal declarado: Transferencias varias' : jurisdiction.code === null ? 'Jurisdicción no informada' : nacionOnly && !account.cbu.startsWith('011') ? 'Otra entidad bancaria' : jurisdiction.code !== profile.jurisdictionCode ? 'Otra jurisdicción' : !account.accountType ? 'Tipo de cuenta no informado' : 'Otro tipo de cuenta';
     if(nacionOnly && account?.cbu.startsWith('011') && !account.accountType)codes.push('ACCOUNT_TYPE_UNKNOWN');
+    if(office && selected){try{bnaGtOfficeReference({employeeNumber:r.employeeNumber,period:snapshot.params.period,letter:office.typeLetters[snapshot.params.types[0]]??'X'});}catch{codes.push('BNA_REFERENCE_LAYOUT');}}
     return {ordinal:index+1,jurisdiction,selected,selectionReason,contractId:r.contractId,registrationId:r.registrationId,sourceGroupId:r.sourceGroupId,closeSha256:groups.get(r.sourceGroupId.toLowerCase()).snapshotSha256,runId:r.runId,liquidationVersion:r.liquidationVersion,employeeNumber:r.employeeNumber,name:r.name,cuil:r.cuil,departmentCode:r.departmentCode,agreementCode:r.agreementCode,liquidationType:source.value.snapshot.liquidationType,net:r.totals.net,cents:cents === null ? null : cents.toString(),account:account ? {id:account.id,bankLabel:account.bankLabel,accountType:account.accountType,accountNumber:account.accountNumber,cbu:account.cbu,currency:account.currency,validFrom:account.validFrom,validUntil:account.validUntil,...channel} : null,issues:codes,...(many?{receiptId:part.id,receiptSha256:part.snapshotSha256,receiptReviewId:part.review?.id ?? null}:{})};
   });
   // Período entero: cada persona de cada cierre vigente tiene que estar en alguna emisión. Si falta alguien, se dice y no hay TXT.
@@ -182,15 +191,21 @@ export function bankOutputPage(review, search='', page=1) {
   return {rows:rows.slice((current-1)*25,current*25),page:current,pages,total:review.recordCount,filtered:rows.length};
 }
 
-// Public BNA GT design: three record types, exactly 200 ASCII/ANSI positions.
+// Banco Nación GT: tres tipos de registro, 200 posiciones ASCII. El detalle sale con el diseño elegido
+// en el perfil: «oficina» (byte a byte el GT_PAGOS que se manda hoy) o «instructivo» (el público del banco).
 export function createBankOutputTxt(review) {
   need(reviews.has(review) && review.kind === 'bna' && review.ready, 'No se generó un TXT parcial. Corregí todas las observaciones y revisá nuevamente.');
-  const p=review.profile, zero=(v,n)=>{const s=String(v);need(/^\d+$/.test(s)&&s.length<=n,'Un importe o referencia supera el diseño BNA.');return s.padStart(n,'0');}, spaces=n=>' '.repeat(n);
-  const lines = ['1'+review.issuer.taxId+p.payerCbu.slice(3,7)+p.payerCbu.slice(8)+(p.currency==='ARS'?'0':'1')+p.compensationDate.replaceAll('-','')+p.information.padEnd(20,' ')+'SUE1'+zero(p.agreementCode,10)+zero(p.sendNumber,6)+spaces(121)];
-  for (const r of review.rows.filter(r=>r.selected)) { const cbu=r.account.cbu; lines.push('2'+'0'+cbu.slice(0,3)+cbu.slice(3,7)+cbu[7]+cbu.slice(8)+zero(r.cents,10)+zero(p.sendNumber,6)+zero(r.ordinal,9)+r.cuil.padEnd(22,' ')+'102'+r.cuil+'00'+spaces(13)+p.loanIdentifier+spaces(96)); }
-  lines.push('3'+zero(review.totalCents,15)+zero(review.selectedCount,7)+'0'.repeat(94)+spaces(83));
-  need(lines.every(s=>s.length===200&&/^[A-Z0-9 ]{200}$/.test(s)), 'El TXT no cumple el diseño completo.');
-  return {bytes:new TextEncoder().encode(lines.join('\r\n')+'\r\n'),filename:'haberes-propios-bna-'+review.period+'-j'+p.jurisdictionCode+'-'+(p.destinationScope==='nacion_ca'?'nacion-ca':'todos-destinos')+'-envio-'+p.sendNumber+'.txt',recordCount:review.selectedCount,totalCents:review.totalCents};
+  const p=review.profile, layout=bankOutputLayout(p), office=layout.reference==='legajo_periodo_tipo', zero=(v,n)=>{const s=String(v);need(/^\d+$/.test(s)&&s.length<=n,'Un importe o referencia supera el diseño BNA.');return s.padStart(n,'0');};
+  const selected=review.rows.filter(r=>r.selected);
+  if(layout.order==='legajo')selected.sort((a,b)=>byEmployeeNumber(a.employeeNumber,b.employeeNumber)||a.ordinal-b.ordinal);
+  const letter=layout.typeLetters[review.types[0]];
+  const bytes=bnaGtFile({
+    header:{taxId:review.issuer.taxId,branch:p.payerCbu.slice(3,7),account:p.payerCbu.slice(8),currencyCode:p.currency==='ARS'?'0':'1',date:p[layout.headerDate].replaceAll('-',''),information:p.information,agreementCode:p.agreementCode,sendNumber:p.sendNumber},
+    details:selected.map(r=>({cbu:r.account.cbu,cents:r.cents,cuil:r.cuil,loanIdentifier:p.loanIdentifier,reference:office?bnaGtOfficeReference({employeeNumber:r.employeeNumber,period:review.period,letter}):zero(p.sendNumber,6)+zero(r.ordinal,9)})),
+  },layout);
+  need(bytes.length===(review.selectedCount+2)*202, 'El TXT no cumple el diseño completo.');
+  const scope=p.destinationScope==='nacion_ca'?'nacion-ca':'todos-destinos';
+  return {bytes,filename:office?'GT_PAGOS-'+review.period+'-j'+p.jurisdictionCode+'-'+scope+'-envio-'+p.sendNumber+'.txt':'haberes-propios-bna-'+review.period+'-j'+p.jurisdictionCode+'-'+scope+'-envio-'+p.sendNumber+'.txt',recordCount:review.selectedCount,totalCents:review.totalCents,layoutId:layout.id};
 }
 const csvCell = (v, literal=false) => {let s=String(v??'');if(literal||/^[\s\u0000-\u001f]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
 export function createBankOutputCsv(review) {
