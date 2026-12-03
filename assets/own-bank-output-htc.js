@@ -24,16 +24,17 @@ export const HTC_ISSUES = Object.freeze({...OFFICE_OUTPUT_ISSUES,
 });
 const need = (value, message) => { if (!value) throw Error(message); };
 /**
- * Número de cuenta como lo guarda GRH (hasta 7 dígitos, sin ceros a la izquierda).
- * Credicoop: los seis dígitos de la cuenta más el verificador de «SSS-NNNNNN-V».
- * Santander: el número aprobado si son hasta 7 dígitos. En cualquier otro caso, null.
+ * Número de cuenta para el Tribunal (hasta 7 dígitos).
+ * Credicoop: los seis dígitos de la cuenta más el verificador de «SSS-NNNNNN-V», sin los ceros de la
+ * izquierda (así los escribe GRH en la mayoría de los renglones de la muestra; ver HTC_OFFICE en el informe).
+ * Santander: el número aprobado tal cual, si son hasta 7 dígitos (no se le quitan ni agregan ceros).
+ * En cualquier otro caso, null: no se deduce del CBU.
  */
 export function htcAccountNumber(account, file) {
   const text = account?.accountNumber ?? '';
-  const m = file === 'credicoop' ? /^\d{3}-(\d{6})-(\d)$/.exec(text) : /^(\d{1,7})()$/.exec(text);
-  if (!m) return null;
-  const number = (m[1] + m[2]).replace(/^0+/, '');
-  return number || null;
+  if (file === 'santander') return /^\d{1,7}$/.test(text) && /[1-9]/.test(text) ? text : null;
+  const m = file === 'credicoop' ? /^\d{3}-(\d{6})-(\d)$/.exec(text) : null;
+  return m ? (m[1] + m[2]).replace(/^0+/, '') || null : null;
 }
 export function htcProfile(value) {
   need(salaryExact(value, ['jurisdictionCode', 'liquidationDate', 'currency', 'creditDate', 'profileConfirmed']) && ['all', '42', '55'].includes(value.jurisdictionCode) && isoDay(value.liquidationDate) && ['ARS', 'USD'].includes(value.currency) && isoDay(value.creditDate) && value.profileConfirmed === true, 'Elegí jurisdicción, la fecha de la liquidación que va en el archivo, moneda y fecha de acreditación, y confirmá la revisión.');

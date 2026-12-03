@@ -12,5 +12,6 @@ test('QA rejects database, executable and partial-scope overrides before any syn
 test('the «Salida» selector offers the office outputs through the registry, with the control TXT of 66 and the BNA layout choice',()=>{
  const panel=read('assets/own-bank-output-panel.js');assert.match(panel,/from '\.\/own-bank-output-office\.js'/);assert.match(panel,/Object\.entries\(OFFICE_BANK_OUTPUTS\)\.map\(\(\[id,o\]\)=>`<option value="\$\{id\}">\$\{o\.option\}<\/option>`\)/);
  for(const text of ['data-bo-officeFields','data-bo-txt2','data-bo-detailLayout','pattern="[0-9]{1,10}" maxlength="10"','Igual al que manda hoy la oficina','createCredicoopControlTxt','Transferencias varias · TXT de 167 posiciones (otros bancos)'])assert.ok(panel.includes(text),text);
- assert.doesNotMatch(panel,/revisión TXT de 167|preparación para revisión|createTransfersVarReviewTxt/);
+ assert.doesNotMatch(panel,/revisión TXT de 167|preparación para revisión|createTransfersVarReviewTxt/); const workflow=read('.github/workflows/own-bank-output.yml');assert.ok(workflow.includes('node scripts/verify-own-bank-office-outputs-ui.mjs --browser=chromium --assets=built'));assert.ok(workflow.includes('verification/own-bank-office-ci-*'));
+ for(const option of ['--rows=1','--url=https://example.invalid','--assets=otro']){const r=spawnSync(process.execPath,['scripts/verify-own-bank-office-outputs-ui.mjs',option],{cwd:root,encoding:'utf8',windowsHide:true});assert.notEqual(r.status,0);assert.match(r.stderr,/BANK_OFFICE_QA_OPTION/);}
 });
