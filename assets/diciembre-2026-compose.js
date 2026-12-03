@@ -11,7 +11,8 @@
 //    remunerativo de $240.000 se paga aparte (2.ª liquidación), por eso la garantía de quien lo cobra se calcula sobre
 //    535.000 − 240.000 = 295.000 (GRH cargó 285.000 = 525.000 − 240.000 en noviembre; confirmado por Liquidación).
 //    Ambos importes quedan como PARÁMETROS del maestro (auxiliares 900000196 y 900000550), no escritos en la regla, y el
-//    bono sólo se resta a quien lo cobra (convenios 1, 3, 4 y 6, clases 3-A a 13-I): no hay doble deducción.
+//    bono sólo se resta a quien lo cobra (convenios 1, 3, 4 y 6, clases 3-A a 13-I): no hay doble deducción. Fuera de
+//    las clases 3-A a 13-I, o con menos horas de contrato que las del convenio, no hay garantía (196 = 0).
 // 3. Bono (550): $240.000 no remunerativo y no bonificable, clases 3-A a 13-I de la jurisdicción 42, en la 2.ª
 //    liquidación del mes (tipo «vacation», la V de GRH), convenios 1, 3, 4 y 6 (como GRH en noviembre: 523 de 523
 //    personas de esos convenios en la V). Lleva OSEP 601, 604, 682, 685 y la contribución 701; no lleva 600 ni 703.
@@ -146,6 +147,13 @@ const replaceLiteral = (node, values, replacement) => {
 };
 const classKey = (def, a) => def.bindings.find(b => b.agreementCode === a && b.sourceKind === 'classification_fact' && b.sourceField === 'categoryCode' && b.key === 'c1r7Clase')?.key
   ?? def.bindings.find(b => b.agreementCode === a && b.sourceKind === 'classification_fact' && b.sourceField === 'categoryCode')?.key;
+// Horas mensuales del contrato (L[17]) y del convenio (L[15]) ya declaradas en el programa del convenio, si las hay.
+const workingHoursKeys = (def, a) => {
+  const find = kind => def.bindings.find(b => b.agreementCode === a && b.sourceKind === kind && b.sourceField === 'monthlyHours' && b.key.startsWith('c1r7'))?.key
+    ?? def.bindings.find(b => b.agreementCode === a && b.sourceKind === kind && b.sourceField === 'monthlyHours')?.key;
+  const contract = find('working_time_fact'), agreement = find('agreement_time_fact');
+  return contract && agreement ? {contract, agreement} : null;
+};
 const addBinding = (def, a, key, sourceCode, ref) => { if (!def.bindings.some(b => b.agreementCode === a && b.key === key)) def.bindings.push({key, unit: 'money', combine: 'single', onMissing: 'error', sourceCode, sourceKind: 'auxiliary_parameter', agreementCode: a, ruleReference: ref}); };
 const treat = (def, rule, reference, from = null) => {
   const ns = def.namespaceVersion, key = ownProgramRuleKey(rule, ns);
@@ -229,10 +237,21 @@ export function decemberProgram(definition) {
     const r = old[0], key = classKey(def, a);
     const bonusPart = BONUS_AGREEMENTS.includes(a) && key ? classEligible(key, input('bono550Mensual', 'money'), lit('money', '0')) : lit('money', '0');
     const minimum = {op: 'subtract', left: input('garantia196Minimo', 'money'), right: bonusPart};
-    const {out, n} = replaceLiteral(r.expression, ['255000.00', '285000.00', '295000.00'], minimum);
+    const {out: replaced, n} = replaceLiteral(r.expression, ['255000.00', '285000.00', '295000.00'], minimum);
     if (n !== 1) fail('DEC_196', 'No se encontró una única constante de garantía en la regla 196 del convenio ' + a + ' (' + n + ').');
+    // Acta 007 punto 1: la garantía es sólo para las clases 3-A a 13-I que cumplen la jornada normal (Ley 5892 art. 53).
+    // GRH no lo controla en la fórmula (en 2023–2026 la cobró sólo personal de jornada completa: 461 de 462 pagos en
+    // C1/3/4/6); acá se exige: fuera de esas clases o con menos horas de contrato que las del convenio, 196 = 0.
+    // Habilitación como coeficiente 1/0 (clase y jornada) y una sola copia de la fórmula: no se repite por clase.
+    let eligible = lit('coefficient', '1');
+    if (key) eligible = classEligible(key, eligible, lit('coefficient', '0'));
+    else report.notes.push('C' + a + ': sin la clase del encuadre como entrada; la garantía no puede limitarse a 3-A..13-I');
+    const hours = workingHoursKeys(def, a);
+    if (hours) eligible = {op: 'choose', condition: {op: 'compare', left: input(hours.contract, 'hours'), right: input(hours.agreement, 'hours'), operator: 'ge'}, then: eligible, else: lit('coefficient', '0')};
+    else report.notes.push('C' + a + ': sin horas de contrato y de convenio en el programa; la garantía no puede exigir la jornada normal');
+    const out = eligible.op === 'literal' ? replaced : {op: 'choose', condition: {op: 'compare', left: eligible, right: lit('coefficient', '0'), operator: 'gt'}, then: replaced, else: lit('money', '0')};
     const next = {...structuredClone(r), validFrom: DEC_PERIOD, validUntil: null, expression: out,
-      ruleReference: ('Garantía desde dic-2026: ' + DEC_ACTA + ': mínimo 535.000 (parámetro 900000196) menos el bono 240.000 (parámetro 900000550) sólo si lo cobra (C1/3/4/6, clases 3-A a 13-I). Base de la regla anterior.').slice(0, 180).trim()};
+      ruleReference: ('Garantía dic-2026 (Acta 007/2026): clases 3-A a 13-I con jornada normal; 535.000 (900000196) menos bono 240.000 (900000550) si lo cobra. Base anterior.').slice(0, 180).trim()};
     r.validUntil = NOV_PERIOD; def.rules.push(next); treat(def, next, '', r);
     addBinding(def, a, 'garantia196Minimo', GUARANTEE_CODE, 'Haber bruto mínimo mensual de la garantía (196), parámetro del maestro con vigencia; Acta 007/2026.');
     if (bonusPart.op !== 'literal') addBinding(def, a, 'bono550Mensual', BONUS_PARAMETER_CODE, 'Bono no remunerativo mensual (550), parámetro del maestro; Acta 007/2026.');

@@ -79,6 +79,7 @@ test('maestro: cierra la escala de noviembre, agrega la de diciembre, los parám
 test('programa: garantía con parámetros que resta el bono sólo a quien lo cobra, premios sin norma cerrados', () => {
   const {definition: d, report} = decemberProgram(definition());
   assert.deepEqual(report.guarantee, ['C1 (535.000 − 240.000 a quien cobra el bono)', 'C8 (535.000: no cobra el bono)']);
+  assert.deepEqual(report.notes.filter(n => /jornada normal/.test(n)), ['C1: sin horas de contrato y de convenio en el programa; la garantía no puede exigir la jornada normal', 'C8: sin horas de contrato y de convenio en el programa; la garantía no puede exigir la jornada normal']);
   assert.deepEqual(report.blocked, ['C1/245 first_fortnight']);
   assert.equal(d.rules.find(r => r.code === '245').validUntil, '2026-11');
   const g = d.rules.filter(r => r.agreementCode === '1' && r.code === '196');
@@ -87,7 +88,7 @@ test('programa: garantía con parámetros que resta el bono sólo a quien lo cob
   const rules = d.rules.filter(r => r.liquidationTypes.includes('monthly') && live(r, '2026-12'));
   const r = run(rules, 'monthly', [employee(1, '1', '3', '200000.00'), employee(2, '1', '18', '200000.00'), employee(3, '8', '3', '200000.00'), employee(4, '1', '3', '402642.71')]);
   assert.equal(amounts(r, 1)['196'], '95000.00', 'clase 3-A con bono: 535.000 − 240.000 − 200.000');
-  assert.equal(amounts(r, 2)['196'], '335000.00', 'clase 18 sin bono: no se le resta un bono que no cobra');
+  assert.equal(amounts(r, 2)['196'] ?? '0.00', '0.00', 'clase 18: fuera de 3-A..13-I no hay garantía (Acta 007 punto 1)');
   assert.equal(amounts(r, 3)['196'], '335000.00', 'convenio 8 sin bono en diciembre');
   assert.equal(amounts(r, 4)['196'] ?? '0.00', '0.00', 'el básico de diciembre supera 295.000');
   // Noviembre sigue igual (255.000 de la regla anterior).
@@ -96,6 +97,20 @@ test('programa: garantía con parámetros que resta el bono sólo a quien lo cob
   // Una regla de premio nueva desde diciembre no se acepta.
   const bad = definition(); bad.rules.push({...rule('1', '250', 'non_remuneration', lit('money', '150000'), '2026-12'), liquidationTypes: ['first_fortnight']});
   assert.throws(() => decemberProgram(bad), /sin acta o decreto/);
+});
+
+test('garantía de diciembre: sólo con la jornada normal del convenio (Ley 5892 art. 53), sin proporcional por horas', () => {
+  const def = definition();
+  for (const a of ['1', '8']) def.bindings.push(bind(a, 'c1r7HorasContrato', 'working_time_fact', {unit: 'hours', sourceField: 'monthlyHours'}), bind(a, 'c1r7HorasConvenio', 'agreement_time_fact', {unit: 'hours', sourceField: 'monthlyHours'}));
+  const {definition: d, report} = decemberProgram(def);
+  assert.equal(report.notes.filter(n => /jornada normal/.test(n)).length, 0);
+  const rules = d.rules.filter(r => r.liquidationTypes.includes('monthly') && live(r, '2026-12'));
+  const h = (contrato, convenio) => [{key: 'c1r7HorasContrato', unit: 'hours', value: contrato, sourceReference: 'sintético'}, {key: 'c1r7HorasConvenio', unit: 'hours', value: convenio, sourceReference: 'sintético'}];
+  const r = run(rules, 'monthly', [employee(1, '1', '3', '200000.00', h('180', '180')), employee(2, '1', '3', '120000.00', h('120', '180')), employee(3, '8', '13', '200000.00', h('200', '180')), employee(4, '1', '18', '200000.00', h('180', '180'))]);
+  assert.equal(amounts(r, 1)['196'], '95000.00', 'jornada completa: 295.000 − 200.000');
+  assert.equal(amounts(r, 2)['196'] ?? '0.00', '0.00', 'jornada reducida: sin garantía');
+  assert.equal(amounts(r, 3)['196'], '335000.00', 'más horas que el convenio también es jornada normal');
+  assert.equal(amounts(r, 4)['196'] ?? '0.00', '0.00', 'clase fuera de 3-A..13-I');
 });
 
 test('bono 550 de diciembre en la 2.ª liquidación: 240.000 a clases 3-A..13-I, con OSEP y 701, sin 600 ni 703', () => {
