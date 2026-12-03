@@ -12,7 +12,12 @@ import { buildReactIslands, buildLeaveRulesIsland } from './build-react-islands.
 import { buildCharts } from './build-charts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const output = path.join(root, 'public');
+// El sitio se arma en una carpeta aparte y recién al final se pasa a public/ archivo por archivo (cada uno con un
+// reemplazo atómico). public/ nunca queda vacía ni a medio armar: si la plataforma de publicación está leyendo esa
+// carpeta mientras corre la compilación (venía de la compilación anterior), ya no encuentra archivos borrados
+// (ENOENT public/nomina-control.html, que cortaba una de cada dos publicaciones).
+const publishedOutput = path.join(root, 'public');
+const output = path.join(root, '.public-staging');
 const shellFiles = [
   'assets/own-fiscal-facts-model.js',
   'assets/own-fiscal-correction-context.js',
@@ -789,6 +794,7 @@ const cacheVersion = `build-${versionHash.digest('hex').slice(0, 16)}`;
 fs.writeFileSync(swOutput, swTemplate.replaceAll(versionToken, cacheVersion));
 
 buildReleaseIdentity(root, output);
+publishStagedOutput(output, publishedOutput);
 console.log(`Friendly static shell built (PWA ${cacheVersion}).`);
 
 // Optional owner-approved operation runs only after the full build succeeds.
@@ -849,4 +855,29 @@ function addModulePreloads(outputRoot) {
     const links = hrefs.map(href => `<link rel="modulepreload" href="${href}">`).join('');
     fs.writeFileSync(pagePath, html.replace('</head>', links + '</head>'));
   }
+}
+
+// Pasa lo armado a public/: reemplaza cada archivo de una vez, y después quita lo que ya no forma parte del sitio.
+function publishStagedOutput(staging, target) {
+  const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full, base) : [path.relative(base, full)];
+  });
+  const staged = walk(staging);
+  fs.mkdirSync(target, { recursive: true });
+  for (const file of staged) {
+    const destination = path.join(target, file);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    const temporary = destination + '.staging-' + process.pid;
+    fs.copyFileSync(path.join(staging, file), temporary);
+    fs.renameSync(temporary, destination);
+  }
+  const keep = new Set(staged);
+  for (const file of walk(target)) if (!keep.has(file)) fs.rmSync(path.join(target, file), { force: true });
+  const prune = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) prune(path.join(dir, entry.name));
+    if (dir !== target && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+  };
+  prune(target);
+  fs.rmSync(staging, { recursive: true, force: true });
 }
