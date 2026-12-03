@@ -113,6 +113,20 @@ export function ownReceiptMonthStatus(monthValue,baseValue){
   approved:participations.length>0&&missing.length===0&&duplicates.length===0&&others.concat(parts).every(emission=>emission.state==='approved')});
 }
 
+// Para el banco: emisiones vigentes del período (no retiradas y con fuentes vigentes) agrupadas por lo que una salida
+// bancaria exige que compartan: tipos, emisor y fecha de pago declarada. Cada grupo de dos o más emisiones se ofrece
+// como «Mes entero». Que el grupo esté completo, aprobado y sin recibos repetidos lo comprueba la salida bancaria.
+export function ownReceiptPeriodGroups(monthValue){
+ const month=ownReceiptMonth(monthValue),groups=new Map();
+ for(const emission of month.emissions){
+  if(emission.state==='withdrawn'||!emission.sourceCurrent)continue;
+  const token='mes:'+salarySerialized({period:month.period,types:[...emission.params.types].sort(),issuer:emission.params.issuer,paymentDate:emission.params.paymentDate});
+  if(!groups.has(token))groups.set(token,{token,period:month.period,types:[...emission.params.types],issuer:emission.params.issuer,paymentDate:emission.params.paymentDate,emissions:[],recordCount:0,approvedCount:0});
+  const group=groups.get(token);group.emissions.push(emission);group.recordCount+=emission.recordCount;if(emission.state==='approved')group.approvedCount++;
+ }
+ return [...groups.values()].filter(group=>group.emissions.length>1);
+}
+
 // Arma las partes de lo que falta. La unidad es el contrato (una emisión se elige por contratos exactos): un contrato
 // entra entero, con todos sus recibos de los tipos elegidos. Si un contrato tiene un recibo ya emitido y otro pendiente
 // (dos tipos de liquidación emitidos por separado), elegirlo repetiría el que ya está: queda en `blocked` y se informa.

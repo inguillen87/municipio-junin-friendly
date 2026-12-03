@@ -313,6 +313,8 @@ const shellFiles = [
   'assets/own-payroll-pdf-kit.js',
   'assets/own-payroll-receipt-pdf.js',
   'assets/own-payroll-receipt-panel.js',
+  'assets/own-payroll-receipt-month.js',
+  'assets/own-payroll-receipt-month-panel.js',
   'assets/own-payroll-receipt-panel.css',
   'assets/own-payroll-receipt-self.js',
   'assets/annual-position-budget-model.js',
