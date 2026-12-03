@@ -28,6 +28,7 @@ export const BANK_OUTPUT_ISSUES = Object.freeze({
   ACCOUNT_TYPE_UNKNOWN: 'Falta el tipo aprobado de una cuenta Nación. No se deduce del CBU.',
   PAYMENT_CHANNEL_UNKNOWN: 'Hay una cuenta con canal de acreditación pendiente. Revisalo con respaldo antes de generar el TXT.',
   EMPTY_DESTINATION: 'No hay cajas de ahorro Nación en la jurisdicción elegida.',
+  PERIOD_INCOMPLETE: 'Hay recibos de cierres vigentes del período que no figuran en ninguna emisión vigente: el mes no está completo. Conservá y aprobá lo que falta en Recibos, «Mes entero».',
 });
 export const BNA_DESTINATION_LABELS = Object.freeze({nacion_ca:'Caja de ahorro Banco Nación',all:'Todos los destinos del convenio GT'});
 const need = (value, message) => { if (!value) throw Error(message); };
@@ -68,15 +69,53 @@ export async function prepareBankOutput(batchValue, accountsValue, profileValue,
 export async function prepareBankControl(batchValue, accountsValue, profileValue, closeValues) {
   return prepareSource(batchValue, accountsValue, bankControlProfile(profileValue), closeValues, 'control');
 }
-async function prepareSource(batchValue, accountsValue, profile, closeValues, kind) {
-  // Keep the complete reviewed source stable across asynchronous hash checks.
-  batchValue=structuredClone(batchValue);accountsValue=structuredClone(accountsValue);closeValues=structuredClone(closeValues);
-  const batch = ownReceiptBatch(batchValue), accounts = bankAccountsBootstrap(accountsValue), banking = kind === 'bna', nacionOnly = banking && profile.destinationScope === 'nacion_ca';
+// Un mes entero no entra en una emisión (32 MiB): se conserva en varias emisiones comunes. Para armar una salida del
+// período, cada emisión se lee y verifica de a una (misma validación y misma huella que una emisión sola) y de ella queda
+// sólo lo que usa la salida bancaria: identidad, cierre, corrida y totales de cada recibo. Así nunca hay en memoria más
+// de una emisión completa. Una parte sólo vale si salió de bankReceiptPart en esta misma página.
+const receiptParts = new WeakSet(), closeParts = new WeakSet();
+const RECEIPT_ROW_FIELDS = ['sourceGroupId','contractId','registrationId','employeeNumber','name','cuil','runId','liquidationVersion','agreementCode','departmentCode','precision'];
+const receiptPartOf = batch => ({id:batch.id,snapshotSha256:batch.snapshotSha256,state:batch.state,sourceCurrent:batch.sourceCurrent,permissions:{...batch.permissions},preparedAt:batch.preparedAt,preparedBy:batch.preparedBy,review:structuredClone(batch.review),params:structuredClone(batch.snapshot.params),sourceVersion:batch.snapshot.sourceVersion,sources:structuredClone(batch.snapshot.sources),recordCount:batch.snapshot.recordCount,records:batch.snapshot.records.map(r=>({...Object.fromEntries(RECEIPT_ROW_FIELDS.map(k=>[k,r[k]])),totals:{...r.totals}}))});
+export async function bankReceiptPart(batchValue) {
+  batchValue=structuredClone(batchValue);
+  const batch = ownReceiptBatch(batchValue);
   await ownReceiptVerifyHash(batch.snapshot, batch.snapshotSha256);
-  const snapshot = batch.snapshot, issues = [], add = code => issues.push(code);
+  const part = freeze(receiptPartOf(batch)); receiptParts.add(part); return part;
+}
+// Lo mismo para cada cierre original: se verifica entero (verifiedOwnCloseReceipt) y queda su padrón, sin los renglones.
+export async function bankClosePart(closeValue) {
+  const c = await verifiedOwnCloseReceipt(structuredClone(closeValue));
+  const part = freeze({groupId:c.groupId,command:c.body.command,snapshotSha256:c.snapshotSha256,snapshot:{version:c.snapshot.version,period:c.snapshot.period,liquidationType:c.snapshot.liquidationType,employeeCount:c.snapshot.employeeCount,populationCount:c.snapshot.populationCount,employees:structuredClone(c.snapshot.employees)}});
+  closeParts.add(part); return part;
+}
+const sourceIdentity = sources => salarySerialized(sources.map(({selectedCount, ...source}) => source));
+// De qué emisión sale cada fila y cómo se nombra el origen en los controles. Con una emisión sola, lo de siempre.
+export const bankRowReceipt = (review, row) => review.receiptParts ? {id:row.receiptId,sha256:row.receiptSha256,reviewId:row.receiptReviewId} : {id:review.receiptId,sha256:review.receiptSha256,reviewId:review.receiptReviewId};
+export const bankReceiptSummary = review => review.receiptParts ? {id:review.receiptParts.length+' emisiones del período: '+review.receiptParts.map(p=>p.id).join(' / '),sha256:review.receiptSha256,reviewId:review.receiptParts.map(p=>p.reviewId??'Sin revisión').join(' / ')} : {id:review.receiptId,sha256:review.receiptSha256,reviewId:review.receiptReviewId};
+
+// `batchValue` es una emisión (como siempre) o, para el período entero, la lista de sus partes ya verificadas
+// (bankReceiptPart). `closeValues` son los cierres originales tal como llegan o ya verificados (bankClosePart).
+async function prepareSource(batchValue, accountsValue, profile, closeValues, kind) {
+  const many = Array.isArray(batchValue), banking = kind === 'bna', nacionOnly = banking && profile.destinationScope === 'nacion_ca';
+  const slimCloses = Array.isArray(closeValues) && closeValues.length > 0 && closeValues.every(v => closeParts.has(v));
+  let parts, accounts;
+  // Keep the complete reviewed source stable across asynchronous hash checks.
+  accountsValue=structuredClone(accountsValue);if(!slimCloses)closeValues=structuredClone(closeValues);
+  if (many) {
+    need(batchValue.length > 0 && batchValue.length <= 1000 && batchValue.every(p => receiptParts.has(p)) && new Set(batchValue.map(p => p.id)).size === batchValue.length, 'Leé y verificá cada emisión del período antes de armar la salida.');
+    parts = [...batchValue].sort((a,b) => a.id < b.id ? -1 : 1); accounts = bankAccountsBootstrap(accountsValue);
+    const first = parts[0], types = p => salarySerialized([...p.params.types].sort());
+    need(parts.every(p => p.params.period === first.params.period && types(p) === types(first) && salarySerialized(p.params.issuer) === salarySerialized(first.params.issuer) && p.params.paymentDate === first.params.paymentDate && p.sourceVersion === first.sourceVersion && sourceIdentity(p.sources) === sourceIdentity(first.sources)), 'Las emisiones vigentes del período no comparten tipos, emisor, fecha de pago o cierres. Elegí una emisión sola o retirá la que no corresponde.');
+  } else {
+    batchValue=structuredClone(batchValue);
+    const batch = ownReceiptBatch(batchValue); accounts = bankAccountsBootstrap(accountsValue);
+    await ownReceiptVerifyHash(batch.snapshot, batch.snapshotSha256);
+    parts = [receiptPartOf(batch)];
+  }
+  const batch = parts[0], snapshot = {params:batch.params,sources:batch.sources,recordCount:parts.reduce((n,p) => n+p.recordCount, 0)}, issues = [], add = code => issues.push(code);
   if (!snapshot.recordCount) add('EMPTY');
-  if (batch.state !== 'approved') add('UNAPPROVED');
-  if (!batch.sourceCurrent || !batch.permissions.canDownload || batch.state === 'withdrawn') add('UNAVAILABLE');
+  if (parts.some(p => p.state !== 'approved')) add('UNAPPROVED');
+  if (parts.some(p => !p.sourceCurrent || !p.permissions.canDownload || p.state === 'withdrawn')) add('UNAVAILABLE');
   if (!accounts.configuration.revision) add('ACCOUNTS_UNAPPROVED');
   if (banking && snapshot.params.types.length !== 1) add('MIXED_TYPES');
   if (!validCuil(snapshot.params.issuer.taxId)) add('ISSUER_INVALID');
@@ -85,13 +124,16 @@ async function prepareSource(batchValue, accountsValue, profile, closeValues, ki
   need(Array.isArray(closeValues) && closeValues.length === groups.size, 'Consultá todos los cierres originales de la emisión.');
   const closed = new Map();
   for (const value of closeValues) {
-    const c = await verifiedOwnCloseReceipt(value), source = groups.get(c.groupId.toLowerCase());
+    const c = slimCloses ? {groupId:value.groupId,body:{command:value.command},snapshotSha256:value.snapshotSha256,snapshot:value.snapshot} : await verifiedOwnCloseReceipt(value), source = groups.get(c.groupId.toLowerCase());
     need(source && !closed.has(c.groupId.toLowerCase()) && c.body.command === 'close' && c.snapshotSha256 === source.snapshotSha256 && c.snapshot.period === source.period && c.snapshot.liquidationType === source.type && c.snapshot.employeeCount === source.employeeCount && c.snapshot.populationCount === source.populationCount, 'Un cierre original no coincide con la emisión aprobada.');
     closed.set(c.groupId.toLowerCase(), {value:c, employees:new Map(c.snapshot.employees.map(e=>[e.contractId.toLowerCase(),e]))});
   }
+  const records = parts.flatMap(part => part.records.map(r => ({r, part})));
+  // Un recibo en dos emisiones vigentes se pagaría dos veces: no se elige una ni se descarta la otra.
+  need(new Set(records.map(({r}) => recordKey(r))).size === records.length, 'Un mismo recibo figura en dos emisiones vigentes del período. Retirá la emisión repetida; no se eligió una arbitrariamente.');
   const destinations = new Map(), accountsByContract = new Map();
   for (const a of accounts.configuration.definition?.accounts ?? []) { const k=a.contractId.toLowerCase(), list=accountsByContract.get(k) ?? [];list.push(a);accountsByContract.set(k,list); }
-  const rows = [...snapshot.records].sort((a,b) => recordKey(a) < recordKey(b) ? -1 : 1).map((r, index) => {
+  const rows = records.sort((a,b) => recordKey(a.r) < recordKey(b.r) ? -1 : 1).map(({r, part}, index) => {
     const source=closed.get(r.sourceGroupId.toLowerCase()), employee=source?.employees.get(r.contractId.toLowerCase());
     need(employee && ['employeeNumber','runId','liquidationVersion','agreementCode','departmentCode','precision'].every(k=>employee[k]===r[k]) && ['remuneration','non_remuneration','deduction','employer_contribution','gross','net'].every(k=>employee.totals[k]===r.totals[k]), 'Un recibo no coincide con su participación original cerrada.');
     const jurisdiction=ownClosedJurisdiction(employee,source.value.snapshot.version);
@@ -113,8 +155,11 @@ async function prepareSource(batchValue, accountsValue, profile, closeValues, ki
     const selected = !banking || (!channel.paymentChannelVersion||channel.paymentChannel==='bank_payroll') && jurisdiction.code === profile.jurisdictionCode && (!nacionOnly || account?.cbu.startsWith('011') && account.accountType === 'CA');
     const selectionReason = selected ? 'Incluido' : !account ? 'Destino no informado' : channel.paymentChannelVersion&&channel.paymentChannel===null ? 'Canal de acreditación pendiente' : channel.paymentChannel==='credicoop_transfers' ? 'Otro canal declarado: Transferencias varias' : jurisdiction.code === null ? 'Jurisdicción no informada' : nacionOnly && !account.cbu.startsWith('011') ? 'Otra entidad bancaria' : jurisdiction.code !== profile.jurisdictionCode ? 'Otra jurisdicción' : !account.accountType ? 'Tipo de cuenta no informado' : 'Otro tipo de cuenta';
     if(nacionOnly && account?.cbu.startsWith('011') && !account.accountType)codes.push('ACCOUNT_TYPE_UNKNOWN');
-    return {ordinal:index+1,jurisdiction,selected,selectionReason,contractId:r.contractId,registrationId:r.registrationId,sourceGroupId:r.sourceGroupId,closeSha256:groups.get(r.sourceGroupId.toLowerCase()).snapshotSha256,runId:r.runId,liquidationVersion:r.liquidationVersion,employeeNumber:r.employeeNumber,name:r.name,cuil:r.cuil,departmentCode:r.departmentCode,agreementCode:r.agreementCode,liquidationType:source.value.snapshot.liquidationType,net:r.totals.net,cents:cents === null ? null : cents.toString(),account:account ? {id:account.id,bankLabel:account.bankLabel,accountType:account.accountType,accountNumber:account.accountNumber,cbu:account.cbu,currency:account.currency,validFrom:account.validFrom,validUntil:account.validUntil,...channel} : null,issues:codes};
+    return {ordinal:index+1,jurisdiction,selected,selectionReason,contractId:r.contractId,registrationId:r.registrationId,sourceGroupId:r.sourceGroupId,closeSha256:groups.get(r.sourceGroupId.toLowerCase()).snapshotSha256,runId:r.runId,liquidationVersion:r.liquidationVersion,employeeNumber:r.employeeNumber,name:r.name,cuil:r.cuil,departmentCode:r.departmentCode,agreementCode:r.agreementCode,liquidationType:source.value.snapshot.liquidationType,net:r.totals.net,cents:cents === null ? null : cents.toString(),account:account ? {id:account.id,bankLabel:account.bankLabel,accountType:account.accountType,accountNumber:account.accountNumber,cbu:account.cbu,currency:account.currency,validFrom:account.validFrom,validUntil:account.validUntil,...channel} : null,issues:codes,...(many?{receiptId:part.id,receiptSha256:part.snapshotSha256,receiptReviewId:part.review?.id ?? null}:{})};
   });
+  // Período entero: cada persona de cada cierre vigente tiene que estar en alguna emisión. Si falta alguien, se dice y no hay TXT.
+  const expectedCount = [...closed.values()].reduce((n,c) => n+c.employees.size, 0);
+  if (many && rows.length !== expectedCount) add('PERIOD_INCOMPLETE');
   if (!profile.allowRepeatedDestinations) for (const indexes of destinations.values()) if (indexes.length > 1) for (const i of indexes) rows[i].issues.push('REPEATED_DESTINATION');
   const selected=rows.filter(r=>r.selected);
   if(banking && rows.some(r=>r.issues.includes('JURISDICTION_MISSING')))add('JURISDICTION_MISSING');
@@ -125,7 +170,7 @@ async function prepareSource(batchValue, accountsValue, profile, closeValues, ki
   if(banking && !selected.length)add(nacionOnly?'EMPTY_DESTINATION':'EMPTY_JURISDICTION');
   const ready = issues.length === 0 && selected.every(r => r.issues.length === 0), sum = ready ? selected.reduce((n,r) => n+BigInt(r.cents),0n) : null;
   need(!banking || sum === null || sum <= 999999999999999n, 'El total supera las quince posiciones BNA. No se dividió el archivo.');
-  const result = {version:'own-bank-output.v1',kind,period:snapshot.params.period,types:[...snapshot.params.types],selection:structuredClone(snapshot.params),issuer:structuredClone(snapshot.params.issuer),receiptId:batch.id,receiptSha256:batch.snapshotSha256,receiptReviewId:batch.review?.id ?? null,receiptDecision:structuredClone({preparedAt:batch.preparedAt,preparedBy:batch.preparedBy,review:batch.review}),accountsVersion:accounts.configuration.version,accountsApprovalId:accounts.configuration.approvalId,accountsSourceVersion:accounts.sources.version,scopeVersion:accounts.scopeVersion,profile,rows,recordCount:rows.length,selectedCount:selected.length,otherJurisdictionCount:banking?rows.filter(r=>r.jurisdiction.code!==null&&r.jurisdiction.code!==profile.jurisdictionCode).length:0,otherBankCount:nacionOnly?rows.filter(r=>r.account&&!r.account.cbu.startsWith('011')).length:0,otherChannelCount:banking?rows.filter(r=>r.account?.paymentChannel==='credicoop_transfers').length:0,otherAccountTypeCount:nacionOnly?rows.filter(r=>r.account?.cbu.startsWith('011')&&r.jurisdiction.code===profile.jurisdictionCode&&r.account.accountType!=='CA').length:0,issues,ready,totalCents:sum === null ? null : sum.toString(),repeatedDestinationCount:[...destinations.values()].filter(v => v.length>1&&(!nacionOnly||v.some(i=>rows[i].selected))).length,currencyBasis:'declared_at_export',bankSubmitted:false,paymentExecuted:false};
+  const result = {version:'own-bank-output.v1',kind,period:snapshot.params.period,types:[...snapshot.params.types],selection:many?{period:snapshot.params.period,types:[...snapshot.params.types],filters:{employeeFrom:'',employeeTo:'',departmentFrom:'',departmentTo:'',agreementFrom:'',agreementTo:''},issuer:structuredClone(snapshot.params.issuer),paymentDate:snapshot.params.paymentDate,legend:parts.every(p=>p.params.legend===batch.params.legend)?batch.params.legend:''}:structuredClone(snapshot.params),issuer:structuredClone(snapshot.params.issuer),receiptId:many?null:batch.id,receiptSha256:many?await bankAccountsHash(parts.map(p=>({id:p.id,snapshotSha256:p.snapshotSha256}))):batch.snapshotSha256,receiptReviewId:many?null:batch.review?.id ?? null,receiptDecision:many?null:structuredClone({preparedAt:batch.preparedAt,preparedBy:batch.preparedBy,review:batch.review}),...(many?{receiptParts:parts.map(p=>({id:p.id,sha256:p.snapshotSha256,reviewId:p.review?.id ?? null,state:p.state,preparedAt:p.preparedAt,preparedBy:p.preparedBy,review:structuredClone(p.review),recordCount:p.recordCount})),expectedCount}:{}),accountsVersion:accounts.configuration.version,accountsApprovalId:accounts.configuration.approvalId,accountsSourceVersion:accounts.sources.version,scopeVersion:accounts.scopeVersion,profile,rows,recordCount:rows.length,selectedCount:selected.length,otherJurisdictionCount:banking?rows.filter(r=>r.jurisdiction.code!==null&&r.jurisdiction.code!==profile.jurisdictionCode).length:0,otherBankCount:nacionOnly?rows.filter(r=>r.account&&!r.account.cbu.startsWith('011')).length:0,otherChannelCount:banking?rows.filter(r=>r.account?.paymentChannel==='credicoop_transfers').length:0,otherAccountTypeCount:nacionOnly?rows.filter(r=>r.account?.cbu.startsWith('011')&&r.jurisdiction.code===profile.jurisdictionCode&&r.account.accountType!=='CA').length:0,issues,ready,totalCents:sum === null ? null : sum.toString(),repeatedDestinationCount:[...destinations.values()].filter(v => v.length>1&&(!nacionOnly||v.some(i=>rows[i].selected))).length,currencyBasis:'declared_at_export',bankSubmitted:false,paymentExecuted:false};
   result.fingerprint = await bankAccountsHash(result);
   freeze(result); reviews.add(result); return result;
 }
@@ -154,7 +199,7 @@ export function createBankOutputCsv(review) {
   const columns=['Fila de origen','Legajo','Nombre','CUIL','CBU','Neto original','Moneda declarada','Observaciones','Contrato propio','Registro propio','Cierre propio','Huella cierre','Corrida propia','Versión liquidación','Cuenta propia','Emisión aprobada','Huella emisión','Revisión emisión','Aprobación cuentas','Versión cuentas','Compensación declarada','Acreditación declarada','Convenio BNA','Envío BNA','Identificador préstamo','Huella revisión completa','Jurisdicción conservada','Procedencia jurisdicción','Huella captura jurisdicción','Jurisdicción del TXT','Incluido en el TXT elegido','Destinos elegidos','Entidad del CBU aprobado','Tipo de cuenta aprobado','Motivo de selección','Número de cuenta declarado','Banco declarado'];
   if(declared)columns.push('Canal de acreditación declarado');
   const lines=[columns.map(v=>csvCell(v)).join(';')];
-  for(const r of review.rows)lines.push([r.ordinal,r.employeeNumber,r.name,r.cuil,r.account?.cbu,r.net,review.profile.currency,[...review.issues,...r.issues].map(c=>BANK_OUTPUT_ISSUES[c]).join(' | '),r.contractId,r.registrationId,r.sourceGroupId,r.closeSha256,r.runId,r.liquidationVersion,r.account?.id,review.receiptId,review.receiptSha256,review.receiptReviewId,review.accountsApprovalId,review.accountsVersion,review.profile.compensationDate,review.profile.creditDate,review.profile.agreementCode,review.profile.sendNumber,review.profile.loanIdentifier,review.fingerprint,r.jurisdiction.code,r.jurisdiction.basis,r.jurisdiction.sourceSha256,review.profile.jurisdictionCode,r.selected?'Sí':'No',BNA_DESTINATION_LABELS[review.profile.destinationScope],r.account?.cbu.slice(0,3),r.account?.accountType,r.selectionReason,r.account?.accountNumber,r.account?.bankLabel,...(declared?[BANK_PAYMENT_CHANNELS[r.account?.paymentChannel]??'No declarado']:[])].map((v,i)=>csvCell(v,[1,3,4,22,23,24,32,35].includes(i))).join(';'));
+  for(const r of review.rows)lines.push([r.ordinal,r.employeeNumber,r.name,r.cuil,r.account?.cbu,r.net,review.profile.currency,[...review.issues,...r.issues].map(c=>BANK_OUTPUT_ISSUES[c]).join(' | '),r.contractId,r.registrationId,r.sourceGroupId,r.closeSha256,r.runId,r.liquidationVersion,r.account?.id,bankRowReceipt(review,r).id,bankRowReceipt(review,r).sha256,bankRowReceipt(review,r).reviewId,review.accountsApprovalId,review.accountsVersion,review.profile.compensationDate,review.profile.creditDate,review.profile.agreementCode,review.profile.sendNumber,review.profile.loanIdentifier,review.fingerprint,r.jurisdiction.code,r.jurisdiction.basis,r.jurisdiction.sourceSha256,review.profile.jurisdictionCode,r.selected?'Sí':'No',BNA_DESTINATION_LABELS[review.profile.destinationScope],r.account?.cbu.slice(0,3),r.account?.accountType,r.selectionReason,r.account?.accountNumber,r.account?.bankLabel,...(declared?[BANK_PAYMENT_CHANNELS[r.account?.paymentChannel]??'No declarado']:[])].map((v,i)=>csvCell(v,[1,3,4,22,23,24,32,35].includes(i))).join(';'));
   return {bytes:new TextEncoder().encode('\uFEFF'+lines.join('\r\n')+'\r\n'),filename:'control-bancario-propio-'+review.period+'.csv',recordCount:review.recordCount};
 }
 export const sameBankOutput = (a,b) => reviews.has(a) && reviews.has(b) && a.fingerprint === b.fingerprint && salarySerialized(a.profile) === salarySerialized(b.profile);
@@ -169,7 +214,7 @@ export function bankControlGroups(review) {
   return groupedRows(review);
 }
 export function verifiedBankOutputControl(review) {
-  need(reviews.has(review) && review.kind === 'bna' && !review.issues.some(c=>['EMPTY','UNAPPROVED','UNAVAILABLE','ACCOUNTS_UNAPPROVED','ISSUER_INVALID','PAYMENT_DATE_CHANGED'].includes(c)) && !review.rows.some(r=>r.issues.includes('IDENTITY_CHANGED')), 'No se verificó la emisión y cuentas propias aprobadas para descargar el control Nación completo.');
+  need(reviews.has(review) && review.kind === 'bna' && !review.issues.some(c=>['EMPTY','UNAPPROVED','UNAVAILABLE','ACCOUNTS_UNAPPROVED','ISSUER_INVALID','PAYMENT_DATE_CHANGED','PERIOD_INCOMPLETE'].includes(c)) && !review.rows.some(r=>r.issues.includes('IDENTITY_CHANGED')), 'No se verificó la emisión y cuentas propias aprobadas para descargar el control Nación completo.');
   return review;
 }
 export function bankOutputGroups(review) {

@@ -10,6 +10,7 @@ import {mountOwnPayrollReceipts} from '../assets/own-payroll-receipt-panel.js';
 import {OWN_RECEIPT_READ,OWN_RECEIPT_PREPARE,OWN_RECEIPT_APPROVE,ownReceiptParams,ownReceiptCommand} from '../assets/own-payroll-receipt-model.js';
 import {receiptPreview,receiptBatch} from './fixtures/own-payroll-receipt-synthetic.js';
 import {uid,hash} from './fixtures/own-payroll-program-synthetic.js';
+import {monthServer} from './fixtures/own-payroll-receipt-month-synthetic.js';
 import {ownRunHash} from '../lib/internal-own-payroll-run.js';
 import {receiptError} from '../lib/internal-own-payroll-receipts.js';
 import {municipalDocumentIssuerProfile} from '../lib/municipal-document-issuer.js';
@@ -60,6 +61,8 @@ function harness(t){
  };
  globalThis.fetch=async(url,options={})=>{
   const body=options.body?JSON.parse(options.body):null,key=options.headers?.['Idempotency-Key'];requests.push({url,method:options.method??'GET',body,key});await state.hold?.(url,body);
+  // Rutas propias de una prueba (mes entero, servidor ocupado): si devuelven una respuesta, reemplazan a las de abajo.
+  if(state.route){const routed=await state.route({url,body,key,query:new URL(url,'https://synthetic.example.test').searchParams,fail:code=>fail(code),json:data=>new Response(JSON.stringify({ok:true,data}))});if(routed!==undefined)return routed;}
   if(url==='/api/internal-auth'){state.authCount++;await state.onAuth?.(state.authCount);return new Response(JSON.stringify({ok:true,authenticated:true,sessionVersion:2,user:{id:state.operator,email:'synthetic@example.test'},access:{context:'tenant',tenant:{id:state.tenantId,roleKey:state.role},tenantCapabilities:state.caps},expiresAt:'2099-01-01T00:00:00Z'}));}
   const q=new URL(url,'https://synthetic.example.test').searchParams;
   if(q.get('resource')==='issuer')return new Response(JSON.stringify({ok:true,data:issuer()}));
@@ -84,7 +87,8 @@ function harness(t){
  const missingAfterRejection=async(code='OWN_RECEIPT_STATE_CHANGED')=>{state.postError=code;await act('prepare');assert.equal(q('correct').hidden,true);await act('recover');assert.equal(q('correct').hidden,false);};
  const posts=()=>requests.filter(r=>r.body?.operation==='command');
  mountOwnPayrollReceipts(host);
- return{host,q,state,requests,saved,batches,start,act,chooseTypes,settled,missingAfterRejection,posts,commit,hide:()=>{document.hidden=true;docEvents.dispatch('visibilitychange');},show:()=>{document.hidden=false;docEvents.dispatch('visibilitychange');},event:docEvents.dispatch};
+ const fireLast=()=>{const id=Math.max(...timers.keys()),fn=timers.get(id);timers.delete(id);fn();},month=key=>{const element=host.querySelector('[data-month-'+key+']');assert.ok(element,'Actual month control '+key);return element;};
+ return{host,q,state,requests,saved,batches,start,act,chooseTypes,settled,missingAfterRejection,posts,commit,timers,fireLast,month,open:async()=>{docEvents.dispatch('taskchange',{id:'recibos'});await settled();q('period').value=receiptPreview(1).snapshot.params.period;chooseTypes(['monthly']);},hide:()=>{document.hidden=true;docEvents.dispatch('visibilitychange');},show:()=>{document.hidden=false;docEvents.dispatch('visibilitychange');},event:docEvents.dispatch};
 }
 
 for(const code of ['OWN_RECEIPT_STATE_CHANGED','OWN_RECEIPT_IDENTITY_REQUIRED'])test('definitive '+code+' and same-key404 offer explicit correction with fresh full preview',async t=>{
@@ -374,4 +378,70 @@ test('al ocultar la pestaña no queda ningún dato, y al volver hay una salida: 
  assert.match(h.q('status').textContent,/Volver a cargar esta pantalla/);
  h.show();await h.settled();assert.equal(h.q('reload').hidden,true,'al volver se cargan de nuevo el acceso y el emisor');assert.equal(h.q('consult').disabled,false,'la pantalla vuelve a quedar usable');
  h.hide();h.show();await h.q('reload').emit('click');await h.settled();assert.equal(h.q('consult').disabled,false);assert.equal(h.q('reload').hidden,true);
+});
+
+// ---- Servidor ocupado y mes entero por partes ----
+const until=async(check,what)=>{const deadline=Date.now()+5000;while(!check()&&Date.now()<deadline)await delay(1);assert.ok(check(),what);};
+test('una previa que encuentra al servidor ocupado espera y se repite sola; no hay que reintentar a mano',async t=>{
+ const h=harness(t);await h.open();h.q('scope').value='all';await h.act('scope','change');
+ let busy=2;h.state.route=({body,fail})=>body?.operation==='preview'&&busy-->0?fail('OWN_RECEIPT_BUSY'):undefined;
+ const run=h.q('query').emit('submit');
+ for(const attempt of [1,2]){await until(()=>new RegExp('intento '+attempt).test(h.q('status').textContent),'aviso de espera '+attempt);assert.match(h.q('status').textContent,/todavía está terminando otra operación de recibos/);assert.equal(h.q('status').dataset.state,'warning');assert.equal(h.host.getAttribute('aria-busy'),'true');h.fireLast();}
+ await run;await h.settled();
+ assert.equal(h.requests.filter(r=>r.body?.operation==='preview').length,3);assert.equal(h.q('result').hidden,false);assert.match(h.q('status').textContent,/Previa completa verificada/);
+});
+test('ocultar la pestaña durante la espera retira los datos y no deja pedidos dando vueltas',async t=>{
+ const h=harness(t);await h.open();h.q('scope').value='all';await h.act('scope','change');
+ h.state.route=({body,fail})=>body?.operation==='preview'?fail('OWN_RECEIPT_BUSY'):undefined;
+ const run=h.q('query').emit('submit');await until(()=>/intento 1/.test(h.q('status').textContent),'aviso de espera');
+ const before=h.requests.length;h.hide();await run;await delay(5);
+ assert.equal(h.requests.length,before);assert.match(h.q('status').textContent,/Se retiraron los datos al ocultar la página/);assert.equal(h.q('result').hidden,true);
+});
+const monthRoutes=server=>({url,body,key,query,fail,json})=>{
+ const wrap=fn=>{try{return json(fn());}catch(e){if(e.code)return new Response(JSON.stringify({ok:false,code:e.code,error:e.message}),{status:e.status});throw e;}};
+ if(query.get('resource')==='month')return wrap(()=>server.month());
+ if(body?.operation==='preview'&&body.params.contracts)return wrap(()=>server.rawPreview(body.params));
+ if(body?.operation==='command')return wrap(()=>server.command(body.payload,key));
+ if(query.get('resource')==='attempt'){const event=server.attempt(query.get('key'));return event?json(event):fail('OWN_RECEIPT_NOT_FOUND');}
+ if(query.get('resource')==='batch')return wrap(()=>server.rawBatch(query.get('id')));
+ return undefined;
+};
+// Las dos pruebas siguientes comparten el servidor sintético: primero prepara una persona, después revisa y aprueba otra.
+const sharedMonth=monthServer({count:35,limitRecords:9});
+test('«Mes entero» conserva todo el mes por partes y lo retoma después de ocultar la pestaña',async t=>{
+ const server=sharedMonth,h=harness(t);h.state.route=monthRoutes(server);await h.open();
+ assert.equal(h.q('month').hidden,false);
+ await h.month('consult').emit('click');await h.settled();
+ assert.match(h.month('summary').textContent,/35 recibos en 1 cierre vigente/);assert.match(h.month('status').textContent,/Faltan conservar 35 recibos de 35/);assert.equal(h.month('prepare').disabled,true,'sin motivo no se conserva');
+ h.month('reason').value='Emisión sintética del mes entero';await h.month('reason').emit('input');assert.equal(h.month('prepare').disabled,false);assert.match(h.month('prepare').textContent,/35 recibos/);
+ // Se oculta la pestaña después de conservar dos partes: los datos se retiran y lo conservado queda.
+ let hidden=false;const original=h.state.route;h.state.route=async request=>{const response=await original(request);if(request.body?.operation==='command'&&server.emissions.size===2&&!hidden){hidden=true;h.hide();}return response;};
+ await h.month('prepare').emit('click');await until(()=>hidden,'la pestaña se ocultó después de la segunda parte');await delay(10);
+ assert.equal(server.emissions.size,2);assert.match(h.month('status').textContent,/Se interrumpió la operación del mes/);assert.match(h.q('status').textContent,/Se retiraron los datos al ocultar la página/);assert.equal(h.month('view').hidden,true);
+ h.state.route=original;h.show();await h.settled();h.q('period').value=receiptPreview(1).snapshot.params.period;h.chooseTypes(['monthly']);
+ await h.month('consult').emit('click');await h.settled();
+ const kept=[...server.emissions.values()].reduce((n,e)=>n+e.snapshot.recordCount,0);assert.match(h.month('status').textContent,new RegExp('Faltan conservar '+(35-kept)+' recibos de 35'));
+ h.month('reason').value='Emisión sintética del mes entero';await h.month('reason').emit('input');
+ await h.month('prepare').emit('click');await until(()=>/El mes tiene sus 35 recibos conservados/.test(h.month('status').textContent),'el mes termina de conservarse');await h.settled();
+ const keys=[...server.emissions.values()].flatMap(e=>e.snapshot.records.map(r=>r.contractId));assert.equal(keys.length,35);assert.equal(new Set(keys).size,35);
+ assert.match(h.month('status').textContent,/El mes tiene sus 35 recibos conservados/);assert.match(h.month('summary').textContent,/Faltan conservar: 0/);assert.equal(h.month('prepare').disabled,true);
+ assert.equal(h.month('parts').children.length,server.emissions.size);assert.match(h.month('parts').children[0].textContent,/Parte 1 de \d+ · \d+ recibos · legajos? \d+/);
+ // Quien preparó puede revisar pero no aprobar.
+ await h.month('review').emit('click');await h.settled();assert.match(h.month('reviewed').textContent,/35 recibos, neto total/);
+ h.month('confirm').checked=true;await h.month('confirm').emit('change');assert.equal(h.month('approve').disabled,true,'regla de dos personas');
+});
+test('otra persona revisa todas las partes del mes y las aprueba; «Abrir» muestra una parte en la vista de siempre',async t=>{
+ const server=sharedMonth,other=harness(t);assert.equal(server.emissions.size>=4,true,'el mes quedó conservado por la prueba anterior');other.state.operator='receipt-synthetic-reviewer';server.state.actor='revisora';other.state.route=monthRoutes(server);await other.open();
+ await other.month('consult').emit('click');await other.settled();assert.match(other.month('status').textContent,/falta la revisión y aprobación/);
+ other.month('reason').value='Revisión independiente sintética del mes';await other.month('reason').emit('input');assert.equal(other.month('approve').disabled,true,'sin revisar no se aprueba');
+ await other.month('review').emit('click');await other.settled();other.month('confirm').checked=true;await other.month('confirm').emit('change');assert.equal(other.month('approve').disabled,false);
+ await other.month('approve').emit('click');await other.settled();
+ assert.ok([...server.emissions.values()].every(e=>e.review?.decision==='approved'));assert.match(other.month('status').textContent,/partes aprobadas\. El mes está completo y aprobado/);
+ // «Abrir» lleva una parte a la vista de siempre.
+ const open=other.month('parts').children[0].children.find(n=>n.tagName==='button');await open.emit('click');await other.settled();assert.equal(other.q('result').hidden,false);assert.match(other.q('state').textContent,/disponibilidad aprobada/);
+});
+test('sin la migración 304 el mes entero lo dice y el resto de la pantalla sigue igual',async t=>{
+ const h=harness(t);h.state.route=({query})=>query.get('resource')==='month'?new Response(JSON.stringify({ok:false,code:'OWN_RECEIPT_MONTH_UNAVAILABLE',error:'La emisión del mes entero todavía no está habilitada en este municipio. Mientras tanto, emití por convenio o por rango de legajos.'}),{status:503}):undefined;
+ await h.start();await h.month('consult').emit('click');await h.settled();
+ assert.match(h.month('status').textContent,/todavía no está habilitada/);assert.equal(h.month('view').hidden,true);assert.equal(h.q('result').hidden,false,'la previa común sigue a la vista');
 });
