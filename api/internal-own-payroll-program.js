@@ -42,12 +42,18 @@ export function createOwnProgramHandler(deps = {}) {
           if (kind === 'unavailable') programFail('UNAVAILABLE', 503, 'No se pudo leer el envío completo. Reintentá el mismo contenido.');
           programFail('INPUT_INVALID', 400, 'El formulario contiene datos ambiguos o inválidos.');
         } });
-        if (!salaryExact(body, ['operation', 'payload']) || body.operation !== 'command') programFail('INPUT_INVALID', 400, 'Operación o formulario no admitidos.');
-        const command = ownProgramCommand(body.payload);
-        if (!principalHasCapabilities(access.principal, PROGRAM_CAPS[command.command])) programFail('FORBIDDEN', 403, 'La membresía no permite esta operación.');
-        operation = 'command'; input = { body: command, key: schoolCertificateHttp.header(req, 'idempotency-key') };
+        if (!salaryExact(body, ['operation', 'payload']) || !['command', 'part', 'command_parts'].includes(body.operation)) programFail('INPUT_INVALID', 400, 'Operación o formulario no admitidos.');
+        if (body.operation === 'command') {
+          const command = ownProgramCommand(body.payload);
+          if (!principalHasCapabilities(access.principal, PROGRAM_CAPS[command.command])) programFail('FORBIDDEN', 403, 'La membresía no permite esta operación.');
+          operation = 'command'; input = { body: command, key: schoolCertificateHttp.header(req, 'idempotency-key') };
+        } else {
+          // 308: propuesta por partes. Cada parte y el registro final exigen el permiso de preparar.
+          if (!principalHasCapabilities(access.principal, PROGRAM_CAPS.propose)) programFail('FORBIDDEN', 403, 'La membresía no permite esta operación.');
+          operation = body.operation; input = { body: body.payload, key: schoolCertificateHttp.header(req, 'idempotency-key') };
+        }
       }
-      const data = await programOperation((operation === 'command' && input.body?.command === 'propose') || operation === 'bootstrap' || operation === 'current' ? await getLongSql(env) : method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
+      const data = await programOperation((operation === 'command' && input.body?.command === 'propose') || operation === 'command_parts' || operation === 'bootstrap' || operation === 'current' ? await getLongSql(env) : method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
       if (data.replayed) res.setHeader('Idempotency-Replayed', 'true');
       return res.status(method === 'POST' && !data.replayed ? 201 : 200).json({ ok: true, data });
     } catch (e) {

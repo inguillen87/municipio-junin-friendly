@@ -10,6 +10,7 @@ import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand} from './native-salary-catalog-model.js';
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
+import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
 import {decemberSalaryItems, decemberProgram, decemberNeeds, bonusNoveltyRows, DEC_PERIOD, NOV_PERIOD} from './diciembre-2026-compose.js';
 
 async function getJson(url) {
@@ -54,11 +55,12 @@ export async function proposeDecemberSalary(st) {
     reason: 'Diciembre 2026, Acta Paritaria 007/2026: escala desde dic (3-A 402.642,71 y coeficientes del Acta Provincial 20; ' + r.scalesAdded + ' escalas), garantía mínima 535.000 y bono 240.000 como parámetros, y definiciones ' + (r.conceptsAdded.join(', ') || 'existentes') + '.'}));
 }
 
-export async function proposeDecemberProgram(st) {
+// El programa con todos los convenios más diciembre supera los 4 MiB de un único envío: va por partes (308) cuando hace falta.
+export async function proposeDecemberProgram(st, {send = ownProgramSender(), onProgress} = {}) {
   const {programme, programNext} = st;
-  return post('/api/internal-own-payroll-program', ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
+  return postOwnProgramCommand(ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
     program: programNext.definition, reviewConfirmed: false,
-    reason: 'Diciembre 2026 (Acta 007/2026): garantía 196 con parámetros (535.000 − 240.000 sólo a quien cobra el bono), bono 550 en la 2.ª liquidación con OSEP y 701 sin jubilación, premios 245/250 sin norma cerrados, aguinaldo en ' + (programNext.report.sac.length ? programNext.report.sac.map(x => x.split(':')[0]).join(', ') : 'los convenios que ya lo tenían') + '.'}, programme.salaryCatalog.items));
+    reason: 'Diciembre 2026 (Acta 007/2026): garantía 196 con parámetros (535.000 − 240.000 sólo a quien cobra el bono), bono 550 en la 2.ª liquidación con OSEP y 701 sin jubilación, premios 245/250 sin norma cerrados, aguinaldo en ' + (programNext.report.sac.length ? programNext.report.sac.map(x => x.split(':')[0]).join(', ') : 'los convenios que ya lo tenían') + '.'}, programme.salaryCatalog.items), {send, onProgress});
 }
 
 /** Lote de novedades de la 2.ª liquidación de diciembre (682 y 601 especiales), desde el último mes cerrado propio. */
@@ -104,7 +106,7 @@ export function mountDecemberPrepare(host) {
       if (!st.programMissing) { status('Listo: el maestro y el programa ya tienen diciembre (escala, garantía, bono y aguinaldo).'); return; }
       if (st.programPending) { status('Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo» y volvé a tocar el botón.'); return; }
       status('Proponiendo el programa (tarda unos minutos; no cierres esta pestaña)…');
-      await proposeDecemberProgram(st);
+      await proposeDecemberProgram(st, {onProgress: ({index, count}) => status(index < count ? 'Enviando el programa por partes: ' + (index + 1) + ' de ' + count + '…' : 'Partes enviadas. Validando y registrando el programa completo (tarda unos minutos; no cierres esta pestaña)…')});
       const r = st.programNext.report;
       status('Paso 2 de 2 listo: garantía en ' + r.guarantee.length + ' convenios, bono en ' + r.bonus.length + ', aguinaldo agregado en ' + r.sac.length + (r.blocked.length ? ', premios sin norma cerrados: ' + r.blocked.join(', ') : '') + '. Que otra persona lo apruebe en «Aprobar todo».' + (r.notes.length ? ' Para revisar: ' + r.notes.join('; ') + '.' : '') + ' Al calcular el bono, elegí sólo a quienes lo cobran (clases 3-A a 13-I): un neto en cero detiene la corrida.');
     } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; $('go').disabled = false; }
