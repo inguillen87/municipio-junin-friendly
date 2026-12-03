@@ -1,5 +1,6 @@
 import {ownF931Params} from './own-f931-contract.js';
-import {prepareOwnF931,prepareOwnF931Historical} from './own-f931-preparation-model.js';
+import {prepareOwnF931,prepareOwnF931Historical,trustedOwnF931} from './own-f931-preparation-model.js';
+import {ownF931ExportInput,buildOwnF931Export} from './own-f931-export-model.js';
 import {verifiedOwnReportCensus} from './own-payroll-report-census-model.js';
 import {ownReportBundle} from './own-payroll-report-model.js';
 import {verifiedOwnLiquidationDetail} from './own-payroll-liquidation-model.js';
@@ -56,5 +57,23 @@ export async function loadOwnF931HistoricalPreparation(value,{read,readCapture,r
  // Un censo que cambia durante la revisión invalida el conjunto aunque cada respuesta sea válida.
  for(const census of censuses){const fresh=await verifiedOwnReportCensus(await read({resource:'report-census',period:census.period,liquidationType:census.liquidationType}));current();if(fresh.sourceVersion!==census.sourceVersion||fresh.scopeVersion!==census.scopeVersion)throw Error('Cambió el histórico durante la revisión. Consultá de nuevo el conjunto completo.');}
  if(fiscal){const fresh=await verifiedFiscalFactsCensus(await readFiscal({resource:'census',period:params.period}),params.period);current();if(fresh.scopeVersion!==fiscal.scopeVersion||fresh.stateVersion!==fiscal.stateVersion)throw Error('Cambió el registro fiscal durante la revisión. Consultá de nuevo el conjunto completo.');}
+ await session();current();return result;
+}
+
+// Archivos de exportación para Casa de Gobierno / Tribunal de Cuentas. Dos lecturas más, de a una y en
+// este orden (el servidor rechaza lecturas pesadas simultáneas): la identidad propia de los cierres
+// (la misma fuente verificada que usa ART: CUIL y nombre) y el censo fiscal del período. El adaptador
+// comprueba que sean exactamente los cierres y los datos fiscales de la revisión que está en pantalla.
+export async function loadOwnF931Export(preparation,{readIdentity,readFiscal,session,valid=()=>true,progress=()=>{},layoutId,confirmedDecisions=[],imponible1Cap=null}){
+ const prep=trustedOwnF931(preparation),current=()=>{if(!valid())throw Object.assign(Error('La consulta fue retirada.'),{name:'AbortError'});};
+ if(prep.fiscalProof===null)throw Error('La revisión en pantalla no consultó los datos fiscales. Consultá de nuevo el período.');
+ await session();current();
+ progress('Leyendo la identidad conservada en los cierres…');
+ const identity=await readIdentity({period:prep.params.period,types:prep.params.types.join(',')});current();
+ progress('Leyendo los datos fiscales del período…');
+ const census=await readFiscal({resource:'census',period:prep.params.period});current();
+ progress('Armando los archivos…');
+ const input=await ownF931ExportInput(prep,identity,census);current();
+ const result=buildOwnF931Export({...input,layoutId,confirmedDecisions,imponible1Cap});
  await session();current();return result;
 }

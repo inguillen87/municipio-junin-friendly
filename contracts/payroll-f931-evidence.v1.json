@@ -72,7 +72,7 @@
   "populationRelationship": {
     "status": "unmapped",
     "partitionAssumed": false,
-    "note": "Los conteos y solapamientos físicos observados no prueban la semántica de las tres poblaciones."
+    "note": "Los conteos y solapamientos físicos observados no prueban por sí solos la semántica de las tres poblaciones; este contrato no la afirma. La relación (General = unión de 42 y 55) se comprobó después y está en decodedElsewhere."
   },
   "fieldManifest": [
     {
@@ -99,5 +99,37 @@
     "accounting_owner_and_maker_checker_roles",
     "human_submission_and_acknowledgement_procedure",
     "retention_privacy_and_access_policy"
-  ]
+  ],
+  "decodedElsewhere": {
+    "asOf": "2026-12-03",
+    "scopeOfThisContract": "Sólo prevalidación física (ancho, CRLF, codificación, huellas). Los valores false de semanticMappingComplete, populationFiltersVerified, generationAllowed y officialSubmissionAllowed describen a este prevalidador, que no interpreta campos ni genera archivos; no describen el estado del proyecto.",
+    "layoutRegistry": "assets/own-f931-export-layout.js",
+    "layoutIds": [
+      "grh-463.2026-08",
+      "aplicativo-463.2026-08",
+      "sicoss-499.v47-5",
+      "aplicativo-499.v47-5"
+    ],
+    "generator": "assets/own-f931-export-model.js",
+    "documentation": "docs/F931_EXPORTACION_CASA_GOBIERNO_20261203.md",
+    "submission": "El municipio no presenta el F.931 ante ARCA: entrega los archivos a Casa de Gobierno y la Provincia presenta el global.",
+    "requirementStatus": {
+      "current_official_layout_and_effective_date": "pending_office_confirmation",
+      "field_boundaries_meanings_padding_and_alignment": "resolved_for_463_observed__499_manual_only",
+      "person_and_liquidation_business_keys": "resolved",
+      "monthly_and_supplementary_inclusion_rules": "resolved",
+      "three_output_population_semantics": "resolved",
+      "jurisdiction_42_and_55_filter_contract": "resolved",
+      "amount_fields_rounding_and_control_totals": "resolved",
+      "approved_file_naming_and_transport": "pending_office_confirmation",
+      "accounting_owner_and_maker_checker_roles": "pending_office_confirmation",
+      "human_submission_and_acknowledgement_procedure": "partial",
+      "retention_privacy_and_access_policy": "pending_office_confirmation"
+    },
+    "notVerified": [
+      "Comparación contra GRH de un mes cerrado en MuniControl",
+      "Versión y forma de importes que pide hoy Casa de Gobierno",
+      "Diseño de 499 posiciones contra un archivo aceptado"
+    ]
+  }
 }

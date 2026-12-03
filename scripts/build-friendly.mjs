@@ -27,6 +27,8 @@ const shellFiles = [
   'assets/own-f931-history-admission.js',
   'assets/own-f931-preparation-model.js',
   'assets/own-f931-preparation-client.js',
+  'assets/own-f931-export-layout.js',
+  'assets/own-f931-export-model.js',
   'assets/own-f931-preparation-panel.js',
   'assets/own-f931-preparation-panel.css',
   'assets/own-period-participation-model.js',
