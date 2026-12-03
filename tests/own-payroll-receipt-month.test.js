@@ -187,7 +187,7 @@ test('los módulos nuevos se publican y la migración 304 no toca el tope por em
  const build=fs.readFileSync(new URL('../scripts/build-friendly.mjs',import.meta.url),'utf8');
  for(const file of ['assets/own-payroll-receipt-month.js','assets/own-payroll-receipt-month-panel.js'])assert.ok(build.includes("'"+file+"'"),file);
  const sql=fs.readFileSync(new URL('../scripts/migrations/304-own-receipt-month-parts.sql',import.meta.url),'utf8');
- assert.ok(!/BEGIN;|COMMIT;/.test(sql));assert.match(sql,/M304_ALREADY_INSTALLED/);assert.match(sql,/M304_NEEDLE/);assert.ok(!sql.includes('33546240 THEN RAISE EXCEPTION')||sql.includes("octet_length(result_value::text)>33546240"));
+ assert.ok(!/BEGIN;|COMMIT;/.test(sql));assert.match(sql,/M304_ALREADY_INSTALLED/);assert.match(sql,/M304_NEEDLE/);assert.match(sql,/M304_UNEXPECTED_BEFORE/);assert.match(sql,/M304_PARAMS_MISMATCH/);assert.ok(!sql.includes('33546240 THEN RAISE EXCEPTION')||sql.includes("octet_length(result_value::text)>33546240"));
  assert.match(sql,/REVOKE ALL ON FUNCTION public\.own_receipt_month_v1\(jsonb,text\) FROM PUBLIC,municontrol_actions_runtime_app/);assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.own_receipt_month_v1\(jsonb,text\) TO municontrol_actions_runtime_app/);
  assert.equal(OWN_RECEIPT_MAX_BYTES,32*1024*1024);assert.equal(OWN_RECEIPT_MONTH_FIRST_PART,40);
 });

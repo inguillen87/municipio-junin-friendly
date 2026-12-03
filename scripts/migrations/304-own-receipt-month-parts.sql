@@ -29,18 +29,31 @@
 --    suyo. Mismo resultado (comprobado en laboratorio contra la función anterior, byte a byte) y mismas verificaciones
 --    sobre cada recibo que se entrega.
 --
--- No cambian firmas, lenguaje, SECURITY DEFINER, volatilidad, search_path, dueño ni permisos de las dos funciones
+-- 4. own_receipt_list_v1 (historial del período). Para saber de qué período era cada emisión abría la copia de TODAS
+--    las emisiones del municipio (20 a 30 MB cada una): con un año de meses enteros, cada consulta del historial
+--    descomprimiría varios GB. Ahora lee el período del pedido guardado (body.params, unos cientos de bytes, que son los
+--    mismos parámetros con los que own_receipt_command_v1 arma y guarda la copia) y abre sólo las emisiones de ese
+--    período. Misma salida.
+--
+-- No cambian firmas, lenguaje, SECURITY DEFINER, volatilidad, search_path, dueño ni permisos de las tres funciones
 -- parchadas; las funciones que fijan su huella (own_run_release_attest_c1_v1 y municipal_adoption_ready_v1 fijan la de
--- own_receipt_self_v1) se actualizan en cadena, como en 300, 301 y 303. La migración exige el texto exacto de las dos
+-- own_receipt_self_v1) se actualizan en cadena, como en 300, 301 y 303. La migración exige el texto exacto de las tres
 -- funciones sobre el que se probó (huella de prosrc); con otro texto corta con M304_UNEXPECTED_BEFORE sin cambiar nada.
+-- También corta (M304_PARAMS_MISMATCH) si alguna emisión ya guardada tiene en su copia un período o una lista de
+-- contratos distintos de los de su pedido, que es lo que los puntos 3 y 4 dan por cierto.
 -- Archivo sin BEGIN/COMMIT: se instala dentro de una única transacción revisada.
 DO $m304$
 DECLARE
  fn_command constant text := 'public.own_receipt_command_v1(jsonb,jsonb,uuid)';
  fn_self constant text := 'public.own_receipt_self_v1(jsonb)';
+ fn_list constant text := 'public.own_receipt_list_v1(jsonb,text)';
  -- Texto exacto sobre el que se probó (huella de prosrc de producción al 02/12/2026).
  before_command constant text := '1a16b07d7c359c2ec7015645e46cddb15b3737ac1ac3b0dfc97f3dc84cb8a0fc';
  before_self constant text := 'cfc96029375be944c0f4372f7e606ded6a13362d03ea8d99bc31b3cd0a7d23f6';
+ before_list constant text := '1b9fe55d9909bad28e27c9bff5ae67317c82dfdce66d6dd33ecc0aad2cfed6cb';
+ list_pairs text[][] := ARRAY[
+  [$a$ AND command='prepare' AND snapshot#>>'{params,period}'=period_value;$a$,
+   $b$ AND command='prepare' AND /* 304: el período se lee del pedido guardado (mismos parámetros que la copia), sin abrir las copias de otros meses */ body#>>'{params,period}'=period_value;$b$]];
  command_pairs text[][] := ARRAY[
   [$a$(SELECT coalesce(sum(coalesce(octet_length(le.snapshot::text),0)+octet_length(le.body::text)),0) FROM public.own_payroll_receipt_event le)+coalesce(octet_length(s::text),0)+octet_length(body::text)>268435456 THEN$a$,
    $b$/* 304: bytes guardados (comprimidos), sin descomprimir la tabla; tope 1 GiB */(SELECT coalesce(sum(coalesce(pg_column_size(le.snapshot),0)+pg_column_size(le.body)),0) FROM public.own_payroll_receipt_event le)+coalesce(octet_length(s::text),0)+octet_length(body::text)>1073741824 THEN$b$]];
@@ -63,10 +76,14 @@ DECLARE
  pairs text[][]; fn text; expected text; step int;
  def text; before text; after text; changed jsonb := '{}'::jsonb; f record; k text; pass int := 0; touched int; cnt int; i int;
 BEGIN
- IF to_regprocedure(fn_command) IS NULL OR to_regprocedure(fn_self) IS NULL THEN RAISE EXCEPTION 'M304_FUNCTION_MISSING';END IF;
- IF position('/* 304' IN pg_get_functiondef(to_regprocedure(fn_command)))>0 OR position('-- 304:' IN pg_get_functiondef(to_regprocedure(fn_self)))>0 OR to_regprocedure('public.own_receipt_month_v1(jsonb,text)') IS NOT NULL THEN RAISE EXCEPTION 'M304_ALREADY_INSTALLED';END IF;
- FOR step IN 1..2 LOOP
-  IF step=1 THEN fn:=fn_command;pairs:=command_pairs;expected:=before_command;ELSE fn:=fn_self;pairs:=self_pairs;expected:=before_self;END IF;
+ IF to_regprocedure(fn_command) IS NULL OR to_regprocedure(fn_self) IS NULL OR to_regprocedure(fn_list) IS NULL THEN RAISE EXCEPTION 'M304_FUNCTION_MISSING';END IF;
+ IF position('/* 304' IN pg_get_functiondef(to_regprocedure(fn_command)))>0 OR position('-- 304:' IN pg_get_functiondef(to_regprocedure(fn_self)))>0 OR position('/* 304' IN pg_get_functiondef(to_regprocedure(fn_list)))>0 OR to_regprocedure('public.own_receipt_month_v1(jsonb,text)') IS NOT NULL THEN RAISE EXCEPTION 'M304_ALREADY_INSTALLED';END IF;
+ -- Los puntos 3 y 4 leen período y contratos del pedido guardado (body.params) en lugar de abrir la copia. Eso es exacto
+ -- porque own_receipt_snapshot_v1 guarda en la copia los mismos parámetros del pedido; acá se comprueba (período y
+ -- contratos) sobre TODAS las emisiones ya guardadas, una sola vez, al instalar. Si alguna difiere, no se instala nada.
+ IF EXISTS(SELECT 1 FROM public.own_payroll_receipt_event e WHERE e.command='prepare' AND(e.body#>>'{params,period}' IS DISTINCT FROM e.snapshot#>>'{params,period}' OR e.body#>'{params,contracts}' IS DISTINCT FROM e.snapshot#>'{params,contracts}')) THEN RAISE EXCEPTION 'M304_PARAMS_MISMATCH';END IF;
+ FOR step IN 1..3 LOOP
+  IF step=1 THEN fn:=fn_command;pairs:=command_pairs;expected:=before_command;ELSIF step=2 THEN fn:=fn_self;pairs:=self_pairs;expected:=before_self;ELSE fn:=fn_list;pairs:=list_pairs;expected:=before_list;END IF;
   SELECT pg_get_functiondef(p.oid),encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') INTO def,before FROM pg_proc p WHERE p.oid=to_regprocedure(fn);
   IF before<>expected THEN RAISE EXCEPTION 'M304_UNEXPECTED_BEFORE % %',fn,before;END IF;
   FOR i IN 1..array_length(pairs,1) LOOP
@@ -114,8 +131,10 @@ DECLARE ctx jsonb;g record;e public.own_payroll_receipt_event;r public.own_payro
  IF jsonb_array_length(closes)>1000 THEN RAISE EXCEPTION 'OWN_RECEIPT_LIMIT';END IF;
  -- Emisiones conservadas del período: estado, huella y qué recibos (cierre, contrato) contiene cada una. Los permisos se
  -- calculan con la misma regla que own_receipt_batch_value_v1; la decisión la vuelve a comprobar own_receipt_command_v1.
- FOR e IN SELECT pe.* FROM public.own_payroll_receipt_event pe WHERE pe.tenant_id=(ctx->>'tenantId')::uuid AND pe.source_binding_id=(ctx->>'sourceBindingId')::uuid AND pe.command='prepare' AND pe.snapshot#>>'{params,period}'=period_value ORDER BY pe.recorded_at,pe.id LOOP
+ FOR e IN SELECT pe.* FROM public.own_payroll_receipt_event pe WHERE pe.tenant_id=(ctx->>'tenantId')::uuid AND pe.source_binding_id=(ctx->>'sourceBindingId')::uuid AND pe.command='prepare' AND pe.body#>>'{params,period}'=period_value ORDER BY pe.recorded_at,pe.id LOOP
   s:=e.snapshot;state_value:='prepared';r:=NULL;
+  -- El período se filtró por el pedido guardado (liviano); la copia tiene que decir lo mismo.
+  IF s#>>'{params,period}' IS DISTINCT FROM period_value THEN RAISE EXCEPTION 'OWN_RECEIPT_CONTRACT_INVALID';END IF;
   SELECT * INTO r FROM public.own_payroll_receipt_event d WHERE d.tenant_id=e.tenant_id AND d.source_binding_id=e.source_binding_id AND d.batch_id=e.id AND d.command<>'prepare' ORDER BY CASE d.command WHEN 'withdraw' THEN 0 ELSE 1 END LIMIT 1;
   IF r.id IS NOT NULL THEN state_value:=CASE r.command WHEN 'approve' THEN 'approved' ELSE 'withdrawn' END;END IF;
   current_value:=s->>'sourceVersion'=public.own_receipt_source_version_v1(ctx,s->'params');
