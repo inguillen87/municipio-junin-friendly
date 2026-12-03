@@ -25,13 +25,20 @@ export function generalControlProfile(value) {
   return {...value};
 }
 export async function prepareGeneralControl(batch, accounts, value, closes) {
-  const profile = generalControlProfile(value); closes = structuredClone(closes);
-  // No frena por observaciones: su trabajo es mostrarlas. Cada fila queda en un archivo o en «Sin archivo».
-  const review = await officeSelection({kind: 'general', version: GENERAL_CONTROL_VERSION, batch, accounts, profile, closes, strict: false, select: (r, route) => ({selected: route.file !== 'none', reason: route.file === 'none' ? 'Sin archivo · ' + route.reason : BANK_OFFICE_FILES[route.file] + (route.file === 'transfers' ? '' : r.jurisdiction.code ? ' · J' + r.jurisdiction.code : ' · jurisdicción no informada'), issues: []})});
-  // Los cierres ya fueron verificados contra la emisión por la revisión; de ahí sale el neto independiente.
+  const profile = generalControlProfile(value);
+  // El neto independiente sale de los cierres tal como llegan, antes de cualquier espera: el total del cierre o, si el
+  // cierre llega resumido (un mes emitido en partes conserva sólo el padrón de cada cierre), la suma de su padrón.
   let cents = 0n, exact = true, employees = 0;
-  for (const c of closes) { const n = bankOutputCents(c.snapshot.totals.net); if (n === null) exact = false; else cents += n; employees += c.snapshot.employeeCount; }
-  closeTotals.set(review, Object.freeze({closeCount: closes.length, employeeCount: employees, netCents: exact ? cents.toString() : null}));
+  for (const c of Array.isArray(closes) ? closes : []) {
+    const s = c?.snapshot, nets = s?.totals ? [s.totals.net] : Array.isArray(s?.employees) ? s.employees.map(e => e.totals?.net) : [undefined];
+    for (const text of nets) { let n = null; try { n = bankOutputCents(text); } catch { n = null; } if (n === null) exact = false; else cents += n; }
+    employees += Number.isSafeInteger(s?.employeeCount) ? s.employeeCount : 0;
+  }
+  const closeCount = Array.isArray(closes) ? closes.length : 0;
+  // No frena por observaciones: su trabajo es mostrarlas. Cada fila queda en un archivo o en «Sin archivo».
+  // La revisión verifica cada cierre contra la emisión (y rechaza los que no correspondan).
+  const review = await officeSelection({kind: 'general', version: GENERAL_CONTROL_VERSION, batch, accounts, profile, closes, strict: false, select: (r, route) => ({selected: route.file !== 'none', reason: route.file === 'none' ? 'Sin archivo · ' + route.reason : BANK_OFFICE_FILES[route.file] + (route.file === 'transfers' ? '' : r.jurisdiction.code ? ' · J' + r.jurisdiction.code : ' · jurisdicción no informada'), issues: []})});
+  closeTotals.set(review, Object.freeze({closeCount, employeeCount: employees, netCents: exact ? cents.toString() : null}));
   return review;
 }
 export const generalControlPage = (review, search, page) => officePage(review, search, page, OFFICE_OUTPUT_ISSUES);

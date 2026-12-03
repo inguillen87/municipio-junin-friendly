@@ -65,7 +65,7 @@ export async function officeSelection({kind, version, batch, accounts, profile, 
   const selected = rows.filter(r => r.selected);
   if (strict && !selected.length) issues.push('EMPTY_SELECTION');
   const ready = issues.length === 0 && selected.every(r => r.issues.length === 0);
-  const review = {version, kind, source, profile, rows, period: source.period, types: source.types, selection: source.selection, receiptId: source.receiptId, receiptSha256: source.receiptSha256, receiptReviewId: source.receiptReviewId,
+  const review = {version, kind, source, profile, rows, period: source.period, types: source.types, selection: source.selection, receiptId: source.receiptId, receiptSha256: source.receiptSha256, receiptReviewId: source.receiptReviewId, ...(source.receiptParts ? {receiptParts: structuredClone(source.receiptParts)} : {}),
     recordCount: rows.length, selectedCount: selected.length, repeatedDestinationCount: payment ? repeated.length : 0, issues: [...new Set(issues)], ready,
     totalCents: ready ? selected.reduce((n, r) => n + BigInt(r.cents), 0n).toString() : null, bankSubmitted: false, paymentExecuted: false};
   review.fingerprint = await bankAccountsHash(review); freeze(review); officeReviews.add(review); return review;
