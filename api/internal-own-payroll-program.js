@@ -53,7 +53,11 @@ export function createOwnProgramHandler(deps = {}) {
           operation = body.operation; input = { body: body.payload, key: schoolCertificateHttp.header(req, 'idempotency-key') };
         }
       }
-      const data = await programOperation((operation === 'command' && input.body?.command === 'propose') || operation === 'command_parts' || operation === 'bootstrap' || operation === 'current' ? await getLongSql(env) : method === 'GET' ? busyRetrySql(await getSql(env)) : await getSql(env), access.principal, session, operation, input);
+      // Las lecturas (GET) se reintentan brevemente ante *_BUSY también por la conexión larga (bootstrap y current): Calcular y la
+      // bandeja leen el programa a la vez que el padrón y el catálogo, y la segunda lectura chocaba con el bloqueo del catálogo.
+      const long = (operation === 'command' && input.body?.command === 'propose') || operation === 'command_parts' || operation === 'bootstrap' || operation === 'current';
+      const connection = long ? await getLongSql(env) : await getSql(env);
+      const data = await programOperation(method === 'GET' ? busyRetrySql(connection) : connection, access.principal, session, operation, input);
       if (data.replayed) res.setHeader('Idempotency-Replayed', 'true');
       return res.status(method === 'POST' && !data.replayed ? 201 : 200).json({ ok: true, data });
     } catch (e) {
