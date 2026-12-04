@@ -27,3 +27,7 @@
 /* Una sola acción grande por tarjeta y el resultado en letra grande: qué pasó y qué sigue. */
 .mc-quick-approvals .button.mc-big-action{font-size:1.15rem;padding:.9rem 1.6rem;min-height:3.25rem}
 .mc-quick-approvals .mc-big-status{font-size:1.1rem;line-height:1.5;font-weight:600;max-width:70ch}
+.mc-quick-approvals .mc-what{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:.6rem 0 1rem;font-size:1rem;line-height:1.45}
+.mc-quick-approvals .mc-what dt{font-weight:700}
+.mc-quick-approvals .mc-what dd{margin:0}
+@media (max-width:640px){.mc-quick-approvals .mc-what{grid-template-columns:1fr}}

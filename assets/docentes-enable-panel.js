@@ -241,7 +241,7 @@ export async function proposeMutualMarks(period = '2026-12') {
 export function mountDocentesEnable(host) {
   if (!host || host.dataset.docMounted) return null; host.dataset.docMounted = '';
   host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
-  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Docentes y aguinaldo</h3><p>Deja listo lo necesario para liquidar Jardines, Horas Cátedra (Deportes y Cultura) y Orquestas, y el aguinaldo. Después lo aprueba otra persona.</p></header>'
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Docentes y aguinaldo</h3><dl class="mc-what"><dt>Para qué sirve</dt><dd>Para que MuniControl pueda liquidar a docentes (Jardines, Horas Cátedra de Deportes y Cultura, Orquestas) y el aguinaldo de todos, igual que GRH.</dd><dt>Qué hace</dt><dd>Prepara las reglas de cálculo que falten, los importes del convenio y los datos del mes de cada docente (antigüedad, horas y marca docente). No liquida ni paga nada.</dd><dt>Dónde impacta</dt><dd>En el recibo de sueldo de cada docente: básico, antigüedad, presentismo, asignaciones y aguinaldo.</dd><dt>Qué sigue</dt><dd>Otra persona lo revisa y aprueba en «Para aprobar». Recién ahí se calcula el mes.</dd></dl></header>'
     + '<div class="mc-quick-row"><button type="button" class="button mc-big-action" data-doc-go>Preparar docentes y aguinaldo</button></div><p class="mc-big-status" role="status" aria-live="polite" data-doc-status>Un solo botón: prepara lo que falte y te dice qué sigue.</p>';
   const $ = s => host.querySelector('[data-doc-' + s + ']');
   const status = t => { $('status').textContent = t; };
