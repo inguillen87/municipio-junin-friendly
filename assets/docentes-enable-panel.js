@@ -16,6 +16,7 @@ import {buildSac} from './sac-program-compose.js';
 import {fixedEmployeesBatch, fixedList} from './payroll-fixed-novelties-model.js';
 import {pendingRuleFixes, pendingBindingFixes, applyRuleFixes} from './program-rule-fixes.js';
 import {docentesRowEmissionMissing, withDocentesRowEmission} from './docentes-row-emission.js';
+import {sourceCoverageProgramHistory} from './own-payroll-source-coverage.js';
 
 const AGREEMENTS = ['5', '12', '13', '14'];
 const SAC_AGREEMENTS = ['1', '2', '4', '6', '7', '11', '5', '12', '13', '14'];
@@ -90,12 +91,23 @@ export async function proposeProgram(state, delta) {
   const sac = SAC_AGREEMENTS.filter(a => def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('monthly')) && !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   if (sac.length) def = buildSac(def, sac).d;
   // Correcciones desde diciembre (C13 presentismo por inasistencias, C14 antigüedad «hasta N años» como GRH).
-  const fixed = withTeachers ? applyRuleFixes(def, delta.fixes ?? [], {bindings: delta.fixBindings ?? [], coverage: delta.fixCoverage ?? []}) : {def, applied: []};
+  let fixed = withTeachers ? applyRuleFixes(def, delta.fixes ?? [], {bindings: delta.fixBindings ?? [], coverage: delta.fixCoverage ?? []}) : {def, applied: []};
+  // Una corrección que necesita sumar una fuente a la cobertura de un mes ya aprobado no puede ir en este programa
+  // (la cobertura aprobada no se reescribe): se posterga y el resto sigue, para no frenar el cálculo de noviembre.
+  const deferred = [];
+  if (withTeachers && (delta.fixCoverage ?? []).length) {
+    try { sourceCoverageProgramHistory(live, fixed.def); } catch {
+      const keys = new Set((delta.fixCoverage ?? []).flatMap(c => c.nativeInput.bindingKeys));
+      const uses = f => [...keys].some(k => JSON.stringify(f.expression ?? f).includes('"' + k + '"'));
+      for (const f of (delta.fixes ?? []).filter(uses)) deferred.push(f.agreementCode + '/' + f.code);
+      fixed = applyRuleFixes(def, (delta.fixes ?? []).filter(f => !uses(f)), {bindings: (delta.fixBindings ?? []).filter(b => !keys.has(b.key)), coverage: []});
+    }
+  }
   def = fixed.def;
   // Emisión de renglones 302/306 de los convenios docentes (falta en el paquete original): sin ella no se pueden calcular.
   const emission = withDocentesRowEmission(def);
   def = emission.def;
-  if (withTeachers && !sac.length && !fixed.applied.length && !emission.added.length) throw new Error('El programa ya tiene los convenios docentes, el aguinaldo y las correcciones.');
+  if (withTeachers && !sac.length && !fixed.applied.length && !emission.added.length) throw new Error(deferred.length ? 'El programa ya tiene los convenios docentes y el aguinaldo. Queda postergada la corrección ' + deferred.join(', ') + ' (seguro mutual una vez por persona): cambia la cobertura de un mes ya aprobado y se incorpora con la próxima versión.' : 'El programa ya tiene los convenios docentes, el aguinaldo y las correcciones.');
   const payload = ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null, program: def, reviewConfirmed: false,
     reason: withTeachers && !sac.length && !fixed.applied.length
       ? 'Convenios docentes: emisión en el recibo de las asignaciones 302 y 306 desde noviembre 2026 (' + emission.added.join(', ') + '), igual que 1, 4 y 6: se omite el renglón con 14 días o menos o sin cantidad. Sin esta política la base rechaza el cálculo de los convenios 12, 13 y 14.'
@@ -104,7 +116,8 @@ export async function proposeProgram(state, delta) {
         + (emission.added.length ? ' Además, emisión en el recibo de las asignaciones 302 y 306 desde noviembre 2026 (' + emission.added.join(', ') + '), igual que 1, 4 y 6.' : '')
       : 'Convenios docentes 5, 12, 13 y 14 desde noviembre 2026 con las fórmulas de GRH (codliq 29/11) y aguinaldo desde diciembre (GRH tipo S). Laboratorio: C5 163/164 idénticos, C12 idéntico; aguinaldo docente verificado contra junio.'}, programme.salaryCatalog.items);
   // Con todos los convenios el programa supera los 4 MiB de un único envío: va por partes (308) cuando hace falta.
-  return postOwnProgramCommand(payload, {send: ownProgramSender()});
+  const receipt = await postOwnProgramCommand(payload, {send: ownProgramSender()});
+  return {receipt, applied: fixed.applied, emission: emission.added, deferred, sac};
 }
 
 const PERIOD = '2026-11', PREV = '2026-10', AS_OF = '2026-11-30';
@@ -257,7 +270,9 @@ export function mountDocentesEnable(host) {
       }
       if (st.programPending) { status('Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo» y volvé a tocar el botón.'); return; }
       status('Proponiendo el programa (tarda unos minutos; no cierres esta pestaña)…');
-      await proposeProgram(st, delta);
+      const done = await proposeProgram(st, delta);
+      const later = done.deferred.length ? ' Queda para después la corrección ' + done.deferred.join(', ') + ' (seguro mutual una vez por persona), porque cambia la cobertura de un mes ya aprobado; no afecta noviembre.' : '';
+      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !done.applied.length) { status('Listo: se propuso la emisión en el recibo de las asignaciones 302 y 306 de los convenios docentes (' + done.emission.join(', ') + '). Sin ella no se podían calcular 12, 13 y 14. Que otra persona la apruebe en «Aprobar todo» y después calculá.' + later); return; }
       status(st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length
         ? 'Listo: se propuso la emisión en el recibo de las asignaciones 302 y 306 de los convenios docentes (' + st.rowEmissionPending.join(', ') + '). Sin ella no se podían calcular 12, 13 y 14. Que otra persona la apruebe en «Aprobar todo» y después calculá.'
         : st.present.length === AGREEMENTS.length && !st.sacMissing.length
