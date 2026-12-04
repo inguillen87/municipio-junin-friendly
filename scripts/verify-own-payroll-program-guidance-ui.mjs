@@ -26,6 +26,8 @@ let preparedSalary=null;
 const writes=[],errors=[],checks=[],layoutMeasurements=[];
 const sha=v=>createHash('sha256').update(salarySerialized(v)).digest('hex');
 const handler=createOwnProgramHandler({env:{INTERNAL_APP_ORIGIN:origin},requireAccess:async()=>({mode:'managed',principal}),sessionFor:()=>session,getSql:async()=>({query:async(query,values)=>{
+ // 279: el resumen liviano de pendientes no está en este doble; el producto vuelve a la lectura completa, como sin la migración.
+ if(query.includes('own_program_pending_v1'))throw Object.assign(Error('function public.own_program_pending_v1(jsonb) does not exist'),{code:'42883'});
  if(query.includes('bootstrap')){reads++;return[{result:boot}];}
  if(query.includes('attempt'))return[{result:{...receipt,replayed:true}}];
  assert.ok(query.includes('command'));const body=JSON.parse(values[1]);writes.push({body,key:values[2]});

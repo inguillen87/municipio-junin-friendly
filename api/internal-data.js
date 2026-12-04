@@ -3473,8 +3473,8 @@ export async function employees(sql, req, binding = null, options = {}) {
   // One source reconstruction serves the page, total, source-wide cohorts and
   // facets. Keep page columns typed: JSON conversion would change PostgreSQL
   // dates/numerics as parsed by the existing Neon adapter.
-  const rows = await sql.query(`
-    ${baseSql}, filtered_directory AS MATERIALIZED (
+  const directoryQuery = base => `
+    ${base}, filtered_directory AS MATERIALIZED (
       SELECT * FROM directory ${where}
     ), directory_count AS (
       SELECT count(*)::int AS total FROM filtered_directory
@@ -3502,7 +3502,16 @@ export async function employees(sql, req, binding = null, options = {}) {
     FROM directory_count CROSS JOIN directory_scope CROSS JOIN directory_facets
     LEFT JOIN directory_page ON true
     ORDER BY directory_page."__pageOrder" NULLS LAST
-  `, dataValues);
+  `;
+  // 315: el padrón propio toma «liquidable» y «último cierre» del último cierre propio (own_source_last_close_v1). Si la
+  // migración todavía no está instalada, el padrón se sigue leyendo, sin cierre propio (nadie figura como liquidable).
+  let rows;
+  try { rows = await sql.query(directoryQuery(baseSql), dataValues); }
+  catch (error) {
+    const message = String(error?.message ?? '');
+    if (!options.nativeOnly || !/\bown_source_last_close_v1\b/.test(message) || !(error?.code === '42883' || /\bdoes not exist\b/.test(message))) throw error;
+    rows = await sql.query(directoryQuery(nativeDirectorySql({ownClose: false})), dataValues);
+  }
   const metadata = rows[0];
   if (!metadata || !metadata.__scope || !Array.isArray(metadata.__sectors)
       || !Array.isArray(metadata.__organizations) || !Array.isArray(metadata.__agreements)) {
