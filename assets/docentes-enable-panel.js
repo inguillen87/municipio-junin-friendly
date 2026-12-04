@@ -144,11 +144,13 @@ export async function docentesPeople() {
   if (!item) throw new Error('No está incorporado el recibo mensual de GRH de noviembre.');
   const grh = grhStatementLinesExpand(await getJson('/api/internal-data?resource=owngrhstatementlines&datasetId=' + encodeURIComponent(item.datasetId ?? item.id)));
   const teacher = new Set(grh.statements.filter(st => st.lines.some(l => String(l.code) === '19')).map(st => String(st.legajo)));
+  // Años de antigüedad que liquidó GRH en noviembre (cantidad del concepto 47). En docentes el padrón importado trajo 0.
+  const grhYears = new Map(grh.statements.flatMap(st => { const l = st.lines.find(x => String(x.code) === '47'); const q = Number(l?.quantity); return l && Number.isInteger(q) && q >= 0 && q <= 70 ? [[String(st.legajo), q]] : []; }));
   const people = [];
   for (const r of roster.rows ?? []) {
     const a = AGREEMENT_BY_NAME[String(r.agreement ?? '').trim().toUpperCase()];
     if (!a || r.status !== 'active') continue;
-    people.push({contractId: r.contractId, legajo: String(r.legajo), agreementCode: a, teacher: teacher.has(String(r.legajo))});
+    people.push({contractId: r.contractId, legajo: String(r.legajo), agreementCode: a, teacher: teacher.has(String(r.legajo)), grhYears: grhYears.get(String(r.legajo)) ?? null});
   }
   return {people, missing: []};
 }
@@ -175,7 +177,15 @@ export async function proposeFacts(onProgress = () => {}) {
     for (const [kind, url, boot, prepare] of [['seniority', '/api/internal-own-salary-seniority', seniorityBootstrap, prepareSeniority], ['workingTime', '/api/internal-own-contract-working-time', workingTimeBootstrap, prepareWorkingTime]]) {
       const q = per => url + '?' + new URLSearchParams({resource: 'bootstrap', contractId: p.contractId, period: per});
       const now = boot(await getJson(q(PERIOD)));
-      if (now.configuration.definition || now.proposals.some(x => x.status === 'pending')) continue;
+      if (now.proposals.some(x => x.status === 'pending')) continue;
+      if (now.configuration.definition) {
+        // Corrección: si GRH liquidó otros años de antigüedad en noviembre, se propone ese valor (lo aprueba otra persona).
+        const cur = now.configuration.definition;
+        if (kind !== 'seniority' || p.grhYears === null || Number(cur.years) === p.grhYears) continue;
+        await postTo(url, {operation: 'command', payload: prepare(now, {years: String(p.grhYears), months: null, asOfDate: AS_OF, documentReference: 'Noviembre 2026: años de antigüedad que liquidó GRH (cantidad del concepto 47).'},
+          'Convenio ' + p.agreementCode + ': antigüedad de noviembre 2026 corregida a ' + p.grhYears + ' años, como la liquidó GRH (antes ' + cur.years + ').')});
+        out.seniority++; continue;
+      }
       const prev = boot(await getJson(q(PREV))).configuration.definition;
       if (!prev) { out.skipped.push(p.legajo + ' sin ' + (kind === 'seniority' ? 'antigüedad' : 'jornada') + ' de octubre'); continue; }
       let def;
