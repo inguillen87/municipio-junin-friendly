@@ -19,7 +19,10 @@ const previousMonth = p => { const [y, m] = p.split('-').map(Number); return m =
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
 const HALF_UP = {precision: 2, mode: 'half_up'}, GRH = {precision: 2, mode: GRH_MODE};
 const same = (r, p) => r.rounding?.mode === p.mode && r.rounding?.precision === p.precision;
-const target = (r, on) => r.nature !== 'auxiliary' && r.unit === 'money' && same(r, on ? HALF_UP : GRH);
+// Un importe declarado que pasa tal cual (la regla es sólo «input»: novedad, ajuste declarado, importe forzado) ya viene
+// en centavos y sus políticas exigen half_up: no se toca.
+const passthrough = r => r.expression?.op === 'input';
+const target = (r, on) => r.nature !== 'auxiliary' && r.unit === 'money' && !passthrough(r) && same(r, on ? HALF_UP : GRH);
 
 /** Enciende (on = true) o apaga (on = false) el modo de convivencia desde `from` en los convenios pedidos.
  *  Una regla que empieza en `from` o después cambia su redondeo; una que empezó antes se cierra en el mes anterior y
@@ -32,7 +35,7 @@ export function grhCoexistenceProgram(definition, {from = GRH_COEXISTENCE_FROM, 
   const added = [];
   for (const r of def.rules) {
     if (!agreements.includes(r.agreementCode) || (r.validUntil != null && r.validUntil < from)) continue;
-    if (!target(r, on)) { if (r.nature !== 'auxiliary' && r.unit === 'money' && !same(r, on ? GRH : HALF_UP)) report.untouched[r.agreementCode] = (report.untouched[r.agreementCode] ?? 0) + 1; continue; }
+    if (!target(r, on)) { if (r.nature !== 'auxiliary' && r.unit === 'money' && !passthrough(r) && !same(r, on ? GRH : HALF_UP)) report.untouched[r.agreementCode] = (report.untouched[r.agreementCode] ?? 0) + 1; continue; }
     report.byAgreement[r.agreementCode] = (report.byAgreement[r.agreementCode] ?? 0) + 1;
     if (r.validFrom >= from) { r.rounding = {...(on ? GRH : HALF_UP)}; r.ruleReference = reference(r); report.changed++; continue; }
     const oldKey = ownProgramRuleKey(r, ns);

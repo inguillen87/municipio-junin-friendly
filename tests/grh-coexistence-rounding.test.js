@@ -87,3 +87,12 @@ test('la pantalla está en Novedades, en el armado publicado y en el buscador; l
   assert.match(fs.readFileSync('assets/own-program-proposal-parts.js', 'utf8'), /por partes/);
   assert.match(fs.readFileSync('assets/grh-coexistence-panel.js', 'utf8'), /postOwnProgramCommand/);
 });
+
+test('convivencia con GRH: no toca las reglas de importe declarado que pasan tal cual (sus políticas exigen half_up)', async () => {
+  const {grhCoexistenceProgram} = await import('../assets/grh-coexistence-compose.js');
+  const rule = (code, expression) => ({agreementCode: '1', code, nature: 'remuneration', unit: 'money', validFrom: '2026-11', validUntil: null, liquidationTypes: ['monthly'], rounding: {precision: 2, mode: 'half_up'}, ruleReference: 'x', expression});
+  const def = {namespaceVersion: null, rules: [rule('662', {op: 'input', key: 'ownDeclaredAmount662', unit: 'money'}), rule('1', {op: 'multiply', left: {op: 'input', key: 'a', unit: 'money'}, right: {op: 'literal', unit: 'coefficient', value: '1'}})]};
+  const {definition} = grhCoexistenceProgram(def, {from: '2026-11', on: true, agreements: ['1']});
+  const by = c => definition.rules.find(r => r.code === c).rounding.mode;
+  assert.equal(by('662'), 'half_up'); assert.equal(by('1'), 'grh_single_precision');
+});
