@@ -158,3 +158,11 @@ test('«No liquidar este mes» se recalcula al cambiar de convenio: no arrastra 
   assert.match(src, /\$\('period'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\);/);
   assert.doesNotMatch(src, /\|\| \$\('excluded'\)\.value\.trim\(\)\) return;/);
 });
+
+test('una corrida nueva cancelada no esconde la confirmada anterior: se puede anular', () => {
+  const wanted = new Set([id(1)]), seen = new Set();
+  const newest = batchCalcUndoScan([{ contractId: id(1), state: 'cancelled', allowedCommands: [] }], wanted, seen);
+  assert.equal(newest.confirmed + newest.calculated, 0);
+  const older = batchCalcUndoScan([{ contractId: id(1), state: 'confirmed', allowedCommands: ['annul'] }], wanted, seen);
+  assert.deepEqual(older.annul, [id(1)]); assert.equal(older.confirmed, 1);
+});

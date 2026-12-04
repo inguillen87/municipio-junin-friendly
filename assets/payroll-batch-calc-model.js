@@ -107,8 +107,11 @@ export function batchCalcUndoScan(employees, wanted, seen) {
   const confirm = [], annul = [], cancel = [], blocked = []; let confirmed = 0, calculated = 0;
   for (const e of Array.isArray(employees) ? employees : []) {
     if (!e || !wanted.has(e.contractId) || seen.has(e.contractId)) continue;
+    // Una corrida más nueva ya anulada o cancelada no tapa una confirmada anterior que sigue vigente (se puede anular),
+    // pero sí deja sin efecto los cálculos anteriores sin confirmar.
+    if (e.state !== 'calculated' && e.state !== 'confirmed') { (seen.dead ??= new Set()).add(e.contractId); continue; }
+    if (e.state === 'calculated' && seen.dead?.has(e.contractId)) { seen.add(e.contractId); continue; }
     seen.add(e.contractId);
-    if (e.state !== 'calculated' && e.state !== 'confirmed') continue;
     const allowed = Array.isArray(e.allowedCommands) ? e.allowedCommands : [];
     if (e.state === 'confirmed') { confirmed += 1; (allowed.includes('annul') ? annul : blocked).push(e.contractId); continue; }
     calculated += 1;
