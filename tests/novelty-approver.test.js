@@ -13,7 +13,9 @@ test('cuenta sólo lo que esta cuenta puede decidir; un circuito sin respuesta n
   null,{title:'',href:'/x',count:1,reviewable:1}]);
  assert.equal(s.total,7);assert.equal(s.failed,1);
  assert.deepEqual(s.items.map(i=>[i.title,i.count,i.sure]),[['Novedades',3,true],['Reglas de cálculo',4,false]]);
- assert.deepEqual(approverSummary(undefined),{total:0,items:[],failed:0});
+ assert.deepEqual(approverSummary(undefined),{total:0,items:[],failed:0,notices:[]});
+ const n=approverSummary([{key:'clock-silence',title:'Relojes sin datos',href:'/relojes',count:6,reviewable:null},{key:'reglas',title:'Reglas',href:'/r',count:1,reviewable:1}]);
+ assert.equal(n.total,1,'los avisos de relojes no suman a «Para aprobar»');assert.deepEqual(n.notices.map(x=>[x.title,x.count]),[['Relojes sin datos',6]]);
  assert.equal(approverHeadline(1),'Tenés 1 cosa para aprobar');assert.equal(approverHeadline(7),'Tenés 7 cosas para aprobar');
 });
 
