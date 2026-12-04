@@ -96,12 +96,14 @@ export function mountApprovalsDock({doc=document}={}){
   const go=el('button','button primary',run?'Confirmar '+x.confirmable+(x.confirmable===1?' persona':' personas'):'Aprobar');go.type='button';
   const note=el('p','mc-approve-note');note.setAttribute('role','status');
   go.addEventListener('click',()=>decide([x],note));
-  box.append(facts,go,note);head.prepend(check);li.append(box);
+  box.append(facts,go,note);if(!run)head.prepend(check);else box.prepend(el('p','mc-approve-who','Una liquidación se confirma de a una, con este botón: no entra en «Marcar todo».'));li.append(box);
   if(run)box.addEventListener('toggle',async()=>{if(!box.open||x.net!==undefined)return;x.net=null;try{const keys=new Map(((await json(RUN+'?resource=bootstrap&contractVersion=2'))?.runs??[]).map(r=>[r.id,r.key])),totals=new Map();for(const id of x.runs.keys()){const k=keys.get(id);if(!k)continue;const v=await json(RUN+'?'+new URLSearchParams({resource:'attempt',key:k}),{accept:OWN_RUN_FULL_JSON});const res=(v?.saved??v)?.result;if(Array.isArray(res?.employeeTotals))totals.set(id,res.employeeTotals);}x.net=groupNet(x,totals);}catch{x.net=null;}
    if(x.net!=null){head.querySelector('.mc-approve-what').textContent=runTitle(x,x.net);facts.querySelector('div:last-child dd').textContent=batchCalcMoney(x.net);go.textContent='Confirmar '+x.confirmable+(x.confirmable===1?' persona':' personas')+' · neto '+batchCalcMoney(x.net);}});
   x.li=li;return li;
  }
- const open_=()=>[...groups.filter(g=>g.confirmable),...items.filter(x=>x.canApprove)].filter(x=>x.state!=='ok');
+ // Confirmar una liquidación (plata que se paga) nunca entra en «Marcar todo» ni en el botón general: se confirma sola,
+ // con su propio botón que muestra el neto. «Marcar todo» es sólo para datos y parámetros.
+ const open_=()=>items.filter(x=>x.canApprove&&x.state!=='ok');
  const paintBulk=()=>{const left=open_(),n=left.filter(x=>x.reviewed).length;bulk.disabled=busy||!left.length;all.disabled=busy||!left.length;all.checked=left.length>0&&n===left.length;bulk.textContent=confirmAll?'¿Revisaste las '+left.length+'? Tocá de nuevo para aprobarlas':n===1?'Aprobar el marcado':n?'Aprobar los '+n+' marcados':left.length>1?'Aprobar las '+left.length:'Aprobar';};
  all.addEventListener('change',()=>{for(const x of open_()){x.reviewed=all.checked;if(x.cb)x.cb.checked=all.checked;}confirmAll=false;paintBulk();});
  async function decide(list,note=status){
