@@ -148,7 +148,9 @@ export function mountApprovalsDock({doc=document}={}){
   const bell=!!doc.querySelector('script[src*="pending-bell-mount"]');
   // (Los convenios calculados para confirmar se buscan al abrir el panel: así ninguna pantalla recibe lecturas de
   // liquidaciones que no pidió; en Inicio y en Resumen están además sus tarjetas «Confirmar…».)
-  if(!bell&&bellMine===null){await settled();if(!loadedAt&&!busy)load();}
+  // Sin campanita no se consulta nada solo: son lecturas grandes (maestro, programa, novedades…) que competían con la
+  // pantalla por la base (…_BUSY) y la demoraban. Se consulta todo cuando la persona abre «Para aprobar».
+  void bell;
  })();
  return {dock,dialog,load,show};
 }

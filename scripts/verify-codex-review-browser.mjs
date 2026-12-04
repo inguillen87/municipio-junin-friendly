@@ -168,12 +168,13 @@ try{
   await page.locator('#newButton').click();freshImport();await page.locator('#file').setInputFiles({name:'sintetico.txt',mimeType:'text/plain',buffer:Buffer.from(f.payload.contentBase64,'base64')});
   await page.locator('#previewButton').click();await page.locator('#saveButton:enabled').waitFor();let releaseCommit,committed;
   const heldCommit=new Promise(resolve=>{releaseCommit=resolve;}),commitReached=new Promise(resolve=>{committed=resolve;});afterImportCommit=async()=>{committed();await heldCommit;};
-  await page.locator('#saveButton').click();await commitReached;assert.equal(f.state.writes,1);await hidden(true);await hidden(false);afterImportCommit=null;releaseCommit();
-  await page.locator('#recheckAccess').click();await page.locator('#retryButton:enabled').waitFor();assert.equal(writePosts().length,3);
-  await page.locator('#retryButton').click();await page.locator('#writeMessage').filter({hasText:'Se recuperó el recibo'}).waitFor();assert.deepEqual(writePosts()[3],writePosts()[2]);assert.equal(f.state.writes,1);
-  checks.push('hiding while the committed synthetic response is in flight withdraws its late receipt; the same voluntary retry recovers one write');
+  // Pestaña oculta (decisión 03/12): ocultar no corta la grabación en curso; termina una sola vez, sin reintento.
+  await page.locator('#saveButton').click();await commitReached;assert.equal(f.state.writes,1);await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.busy()&&!window.MuniControlPagePrivacy.withdrawn()),true);afterImportCommit=null;releaseCommit();
+  await page.locator('#savedBatchReview').waitFor({state:'visible'});await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});assert.equal(writePosts().length,3);assert.equal(f.state.writes,1);
+  assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.withdrawn()),false);
+  checks.push('hiding while the committed synthetic response is in flight lets that single write finish and show its receipt, without a retry');
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await page.locator('#recheckAccess').click();await page.locator('#entryFields:enabled').waitFor();
-  assert.equal(await page.locator('#savedBatchReview').isVisible(),false);assert.equal(await page.locator('#savedBatchLink').getAttribute('href'),null);assert.equal(writePosts().length,4);
+  assert.equal(await page.locator('#savedBatchReview').isVisible(),false);assert.equal(await page.locator('#savedBatchLink').getAttribute('href'),null);assert.equal(writePosts().length,3);
   checks.push('pagehide recovery requires a fresh selection, withdraws the receipt link and never creates a new import automatically');
   assert.deepEqual(errors,[]);
   // No data persists in the browser. The only allowed entry is the Novedades tab the real tab click remembers (a UI preference).

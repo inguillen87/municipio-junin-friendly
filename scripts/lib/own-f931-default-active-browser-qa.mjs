@@ -165,7 +165,7 @@ export async function verifyOwnF931DefaultActiveBrowser({browser,origin,root,out
    }
    unavailable=true;await consult();check(await hidden()&&await $('period').inputValue()===fixture.query.from&&await $('date').inputValue()==='2026-12-01',label+':503 history error preserves period/date and exposes no partial preparation');
    unavailable=false;await consult();
-   check(await page.locator('.own-f931 input:visible, .own-f931 select:visible').evaluateAll(nodes=>nodes.every(n=>n.labels?.length>0||n.hasAttribute('aria-label'))),label+': default active form keeps accessible labels');
+   check(await page.locator('.own-f931 input:visible, .own-f931 select:visible').evaluateAll(nodes=>nodes.filter(n=>!n.closest('[aria-hidden=true]')).every(n=>n.labels?.length>0||n.hasAttribute('aria-label')||n.hasAttribute('aria-labelledby')))/* el campo de fecha original (date-field.js) queda fuera del árbol accesible; se etiqueta el visible */,label+': default active form keeps accessible labels');
    check(await page.locator('.own-f931 button:visible, .own-f931 select:visible').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)),label+': default active touch controls are at least44px');
    check(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),label+': the real active shell has no horizontal overflow');
    check(await page.evaluate(()=>!Object.keys(localStorage).some(k=>/f931/i.test(k))),label+': no historical fiscal source is stored in localStorage');
