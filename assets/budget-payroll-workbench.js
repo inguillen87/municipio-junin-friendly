@@ -2,6 +2,7 @@
 import {BUDGET_MATCH_STATES,compareBudgetPopulation,verifyBudgetPayrollRoster,budgetComparisonDocument,budgetComparisonDetailDocument,budgetComparisonPeriodNote} from './budget-payroll-model.js';
 import {payrollSourceReport,sourceReportTypeLabel} from './payroll-source-report-model.js';
 import {saveReport} from './report-document.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const REQUIRED=['workforce.structure.read','workforce.employee.read','payroll.read'];
 async function read(resource,datasetId,signal){
  const q=new URLSearchParams({resource});if(datasetId)q.set('datasetId',datasetId);
@@ -90,7 +91,7 @@ export function mountBudgetPayroll(host,{authorize,request=read,save=saveReport}
   status.textContent=detail?'Detalle nominal del Módulo 10 exportado y reautorizado. Los nombres provienen del PDF local; no se modificó la nómina.':'Resumen del cotejo exportado completo y reautorizado. No es una aprobación presupuestaria ni un recibo firmado.';
  });}
  pdf.onclick=()=>exportResult('pdf');csv.onclick=()=>exportResult('csv');detailPdf.onclick=()=>exportResult('pdf',{detail:true});detailCsv.onclick=()=>exportResult('csv',{detail:true});cancel.onclick=()=>reset('Cotejo cancelado. No se conservó un resultado parcial.');
- const onHidden=()=>{if(document.hidden)reset('Al volver, cotejá nuevamente para obtener una lectura autorizada.');};document.addEventListener('visibilitychange',onHidden);
+ const onHidden=()=>{if(pageWithdrawn())reset(pageWithdrawnMessage('Cotejá nuevamente para obtener una lectura autorizada.'));};document.addEventListener(PAGE_PRIVACY_EVENT,onHidden);
  const onCapability=()=>reset('Cambió el contexto de acceso. Consultá nuevamente.');document.addEventListener('municontrol:capabilities-ready',onCapability);
- state();return{setSource(value){clear();source=value;host.hidden=!value;status.textContent='Reporte listo. Consultá una liquidación para cotejar sus legajos.';state();},clear,destroy(){clear();disposed=true;document.removeEventListener('visibilitychange',onHidden);document.removeEventListener('municontrol:capabilities-ready',onCapability);host.replaceChildren();}};
+ state();return{setSource(value){clear();source=value;host.hidden=!value;status.textContent='Reporte listo. Consultá una liquidación para cotejar sus legajos.';state();},clear,destroy(){clear();disposed=true;document.removeEventListener(PAGE_PRIVACY_EVENT,onHidden);document.removeEventListener('municontrol:capabilities-ready',onCapability);host.replaceChildren();}};
 }

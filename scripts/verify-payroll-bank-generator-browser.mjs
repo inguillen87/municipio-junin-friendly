@@ -10,7 +10,7 @@ import { bankGeneratorFixture, bankGeneratorCatalog, bankFixtureId } from '../te
 const published=process.argv.includes('--published'),base=path.resolve('public'),output=path.resolve('verification',published?'bank-package-published':'bank-package-local'),origin=published?'https://municipio-junin-friendly.vercel.app':'https://municontrol.test';
 const sha=b=>createHash('sha256').update(b).digest('hex'),checks=[];
 fs.mkdirSync(output, { recursive: true });
-const browser = await chromium.launch({ headless: true, ...(process.env.CLOCK_BROWSER_CHANNEL ? { channel: process.env.CLOCK_BROWSER_CHANNEL } : {}) });
+const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], ...(process.env.CLOCK_BROWSER_CHANNEL ? { channel: process.env.CLOCK_BROWSER_CHANNEL } : {}) });
 try {
   if(published){
     const files=['assets/payroll-bank-generator.js','assets/payroll-bank-generator.css','assets/payroll-bank-generator-export.js','assets/payroll-bank-reconciliation.js','assets/payroll-bank-review-panel.js','assets/payroll-bank-control-package.js','assets/clock-dashboard-zip.js'];
@@ -79,7 +79,7 @@ try {
     await panel.locator('[data-pbg-bank]').selectOption('all');
     await page.evaluate(() => { const badge = document.createElement('div'); badge.textContent = 'QA SINTÉTICA · APIs simuladas · No evidencia municipal'; badge.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#fff0cb;color:#453406;font:700 12px Arial;padding:8px;text-align:center'; document.body.append(badge); });
     await panel.locator('[data-pbg-source]').scrollIntoViewIfNeeded();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Unexpected horizontal page overflow');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Unexpected horizontal page overflow');
     await page.screenshot({ path: path.join(output, `bank-generator-${width}-synthetic.png`) });
     await panel.locator('[data-pbg-reconcile]').screenshot({path:path.join(output,`reconciliation-${width}-synthetic.png`)});
     responseStatus = 503;

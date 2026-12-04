@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../assets/payroll-native-monthly-model.js';
 import {batch,bootstrap,id} from './fixtures/novelty-saved-review-synthetic.js';
+import {privacyGlobals} from './helpers/page-privacy.js';
 const source=fs.readFileSync('assets/payroll-novelty-workbench.js','utf8');
 const functions=source.slice(source.indexOf('function transitionInput('),source.indexOf('async function exportBatch('));
 
@@ -14,7 +15,7 @@ function harness(command='submit'){
   const reviewed=model.savedNoveltyBatch(original),requests=[],messages=[],confirms=[],renders=[];
   const state={fresh:bootstrap(),current:structuredClone(original),confirm:true,fail:null,hook:null,loads:0};
   const fields=new Map([['rejectReason',{value:'invalid_rows'}]]);
-  const context={...model,crypto,encodeURIComponent,TYPE_LABELS:{monthly:'Mensual'},
+  const context={...model,...privacyGlobals(()=>context.document),crypto,encodeURIComponent,TYPE_LABELS:{monthly:'Mensual'},
     API_URL:'/api/internal-payroll-novelties',bootstrapState:bootstrap(),reviewedBatch:reviewed,selectedBatchId:original.id,
     document:{hidden:false,body:{dataset:{busy:'false'}}},readBlocked:false,requestEpoch:0,detailReadVersion:1,
     pendingWrite:null,pendingTransitionAttempts:new Map(),byId:key=>fields.get(key),

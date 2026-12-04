@@ -1,5 +1,7 @@
 # Rectificación del encuadre de un legajo propio — 104
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Personal puede preparar una corrección de convenio, categoría, sector, repartición y cargo en un legajo creado en MuniControl. Otra persona habilitada compara los valores anteriores y propuestos y decide aprobar o rechazar. Aprobar aplica el encuadre actual; proponer o rechazar conserva el vigente. Este incremento continúa la autonomía de Personal después del catálogo propio 103.
 
 ## Alcance y recorrido

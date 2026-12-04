@@ -1,5 +1,7 @@
 # Módulo 10 — fuente normativa anual propia
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Noelia pide comparar los cargos liquidados con los presupuestados de cada año. Este incremento implementa el registro anual normativo necesario para esa comparación: propuesta, revisión por otra persona, aprobación/rechazo, versiones inmutables y descarga completa. No declara terminada la comparación ni asigna cargos a empleados.
 
 En `/estructura`, la planta anual propia aparece antes de los agregados históricos. Se consulta un ejercicio explícito. Cada fila conserva jurisdicción, códigos presentes en la fuente, descripción institucional, unidad, cantidad exacta y referencia. Los códigos ausentes permanecen nulos. Los cargos y el personal contratado usan enteros; las horas conservan hasta 18 decimales como límite de representación, sin redondeo ni equivalencias inventadas. La capacidad de 1000 filas se rechaza completa, sin recortar ni crear páginas como versiones.

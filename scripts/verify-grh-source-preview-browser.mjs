@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { publishedBuildVerification } from './lib/published-build-verification.mjs';
 const root = path.resolve('public'), out = path.resolve('verification/source-review'); fs.mkdirSync(out, { recursive: true });
 const published = process.argv.includes('--published'), assets = new Map(), checkedFiles = [];
-for (const file of ['nomina-control.html', 'assets/grh-source-preview.js']) assets.set(file, fs.readFileSync(path.join(root, file)));
+for (const file of ['nomina-control.html', 'assets/grh-source-preview.js', 'assets/page-privacy.js']) assets.set(file, fs.readFileSync(path.join(root, file)));
 if (published) {
   const release = JSON.parse(fs.readFileSync(path.join(root, 'release-info.json'), 'utf8'));
   assert.equal(release.sourceState, 'committed'); assert.match(release.commitSha, /^[a-f0-9]{40}$/);
@@ -45,7 +45,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(code !== 200 ? JSON.stringify({ ok: false, error: 'PRIVATE_TEST_VALUE postgres://sensitive-connection' }) : state === 'html' ? '<h1>PRIVATE_TEST_VALUE</h1>' : state === 'oversized' ? ' '.repeat(65537) : JSON.stringify(result));
   }
   if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
-  if (url.pathname === '/assets/grh-source-preview.js') { res.setHeader('content-type', 'application/javascript'); return res.end(assets.get('assets/grh-source-preview.js')); }
+  if (url.pathname === '/assets/grh-source-preview.js' || url.pathname === '/assets/page-privacy.js') { res.setHeader('content-type', 'application/javascript'); return res.end(assets.get(url.pathname.slice(1))); }
   if (url.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (url.pathname !== '/') { res.writeHead(404); return res.end(); }
   res.setHeader('content-type', 'text/html');
@@ -122,9 +122,13 @@ try {
   checks.push('Clear removes both selection and old aggregate values, restoring keyboard focus.');
   for (const event of ['municontrol:capabilities-ready', 'visibilitychange']) {
     await reload(); await upload(); delay = 300; const pending = page.waitForRequest('**/api/internal-grh-source-preview'); await submit.click(); await pending;
-    await page.evaluate(name => { if (name === 'visibilitychange') Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event(name)); }, event);
-    await page.waitForTimeout(500); assert.equal(await result.isVisible(), false); assert.equal(await input.inputValue(), '');
-    checks.push('Context change during reading withdraws all state: ' + event + '.');
+    // Ocultar la pestaña ya no corta la lectura en curso (page-privacy.js): termina, y recién vencido el plazo se retira todo.
+    await page.evaluate(name => { if (name === 'visibilitychange') { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); } else document.dispatchEvent(new Event(name)); }, event);
+    await page.waitForTimeout(500);
+    if (event === 'visibilitychange') { await result.waitFor({ state: 'visible' }); await page.evaluate(() => window.MuniControlPagePrivacy.configure({ hiddenMs: 0 })); }
+    assert.equal(await result.isVisible(), false); assert.equal(await input.inputValue(), '');
+    if (event === 'visibilitychange') await page.evaluate(() => { delete document.hidden; ((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy); });
+    checks.push(event === 'visibilitychange' ? 'Hiding the tab does not cut the reading; past the limit all state is withdrawn.' : 'Context change during reading withdraws all state: ' + event + '.');
   }
   await reload(); await upload(); await page.evaluate(() => {
     dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
@@ -147,7 +151,7 @@ try {
     await host.screenshot({ path: path.join(out, 'mobile-' + width + '.png') });
   }
   checks.push('320/390px keeps results readable, controls at least 44px and no page overflow.');
-  assert.deepEqual(errors, []); assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  assert.deepEqual(errors, []); assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k=>!k.startsWith('mc.work.usage.v1:')).length + sessionStorage.length), 0);
   for (const body of calls) assert.deepEqual(Object.keys(body).sort(), ['contentBase64', 'definitionKey']);
   const report = { ok: true, mode: published ? 'published_assets_synthetic_api' : 'local_build_synthetic_api', checkedFiles, checksPassed: checks.length, checks, errors, realMunicipalSessionTested: false, municipalFilesUsed: false, privateRequestsForwarded: 0, businessWrites: 0 };
   fs.writeFileSync(path.join(out, published ? 'published.json' : 'result.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report, null, 2));

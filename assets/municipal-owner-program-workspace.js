@@ -1,5 +1,6 @@
 import {createOwnerProgramWorkspace} from './municipal-owner-program-workspace-model.js';
 import {programWorkspaceChanges,describeProgramExpression,PROGRAM_SOURCES,PROGRAM_UNITS,PROGRAM_ROUNDING} from './own-payroll-program-workspace-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 // All rows remain available, including unchanged history and explicit nulls.
 export function ownerProgramReviewRows(preview){
  const p=preview.proposal,changes=programWorkspaceChanges(p.baseDefinition,p.definition),show=v=>v===null?'Sin informar':typeof v==='boolean'?(v?'Sí':'No'):String(v);
@@ -30,12 +31,15 @@ export function mountMunicipalOwnerProgram(host,{isLive=()=>true,onPublished=()=
   $('key').textContent=state.pending?.key??'';$('approve').disabled=busy||locked||!state.preview||!$('confirm').checked||!available;
  }
  async function action(fn){try{await fn();}catch(error){notice(error.message||'No se confirmó la decisión. Consultá el mismo intento.');}}
- $('load').addEventListener('click',()=>{if(proposalId)action(async()=>{await workspace.load(proposalId);$('reason').value='';$('confirm').checked=false;render(workspace.state());notice('Propuesta completa verificada. Revisá el motivo y confirmá expresamente.');});});
+ const load=()=>{if(proposalId)action(async()=>{await workspace.load(proposalId);$('reason').value='';$('confirm').checked=false;render(workspace.state());notice('Propuesta completa verificada. Revisá el motivo y confirmá expresamente.');});};
+ // The owner sees the pending proposal already verified (a read): only the reason, the check and Approve remain.
+ const autoLoad=()=>Promise.resolve().then(()=>{const s=workspace.state();if(alive&&proposalId&&enabled&&isLive()&&!s.preview&&!s.busy&&!s.pending&&!s.result&&!publishing)load();});
+ $('load').addEventListener('click',load);
  $('confirm').addEventListener('change',()=>render(workspace.state()));
  $('approve').addEventListener('click',()=>action(async()=>{workspace.prepare($('reason').value,$('confirm').checked);await workspace.send();}));
  $('recover').addEventListener('click',()=>action(()=>workspace.send(true)));$('retry').addEventListener('click',()=>action(()=>workspace.send(false)));
  const withdraw=(options={})=>{workspace.invalidate(options);$('reason').value='';$('confirm').checked=false;$('result').textContent='';};
- const hidden=()=>{if(document.hidden)withdraw();},leave=()=>withdraw(),logout=()=>withdraw({forget:true});document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',leave);
+ const hidden=()=>{if(pageWithdrawn())withdraw();else autoLoad();},leave=()=>withdraw(),logout=()=>withdraw({forget:true});document.addEventListener(PAGE_PRIVACY_EVENT,hidden);window.addEventListener('pagehide',leave);
  const capabilities=event=>{const caps=event.detail?.tenantCapabilities;if(!Array.isArray(caps)||!['workforce.employee.read','employee.record.propose','payroll.parameter.read','payroll.parameter.prepare'].every(c=>caps.includes(c)))withdraw();};document.addEventListener('municontrol:capabilities-ready',capabilities);document.getElementById('logoutButton')?.addEventListener('click',logout);
- render(workspace.state());return Object.freeze({state:()=>workspace.state(),setEnabled(value){const next=value===true;if(next===enabled)return;enabled=next;render(workspace.state());},update(id){if(id===proposalId)return;const keepReceipt=id===null&&workspace.state().result!==null;proposalId=id;workspace.invalidate();$('reason').value='';$('confirm').checked=false;if(!keepReceipt)$('result').textContent='';notice('');},suspend:()=>withdraw(),forget:()=>withdraw({forget:true}),destroy(){alive=false;workspace.invalidate({forget:true});document.removeEventListener('visibilitychange',hidden);document.removeEventListener('municontrol:capabilities-ready',capabilities);window.removeEventListener('pagehide',leave);document.getElementById('logoutButton')?.removeEventListener('click',logout);host.replaceChildren();}});
+ render(workspace.state());return Object.freeze({state:()=>workspace.state(),setEnabled(value){const next=value===true;if(next===enabled)return;enabled=next;render(workspace.state());if(enabled)autoLoad();},update(id){if(id===proposalId)return;const keepReceipt=id===null&&workspace.state().result!==null;proposalId=id;workspace.invalidate();$('reason').value='';$('confirm').checked=false;if(!keepReceipt)$('result').textContent='';notice('');autoLoad();},suspend:()=>withdraw(),forget:()=>withdraw({forget:true}),destroy(){alive=false;workspace.invalidate({forget:true});document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);document.removeEventListener('municontrol:capabilities-ready',capabilities);window.removeEventListener('pagehide',leave);document.getElementById('logoutButton')?.removeEventListener('click',logout);host.replaceChildren();}});
 }

@@ -222,6 +222,6 @@ test('build, login, navegación y Vercel publican la ruta privada', () => {
   assert.equal(rewrites.get('/relojes-marcaciones'), '/relojes-marcaciones.html');
   assert.match(headers.get('/relojes-marcaciones').get('Cache-Control'), /private, no-store/);
   assert.match(headers.get('/relojes-marcaciones.html').get('Cache-Control'), /private, no-store/);
-  assert.equal(config.functions['api/internal-attendance.js'].maxDuration, 20);
+  assert.equal(config.functions['api/internal-attendance.js'].maxDuration, 60); // el preparte de un mes completo de pm-03 pasa los 20 s
   assert.equal(config.functions['api/attendance-ingest.js'].maxDuration, 20);
 });

@@ -33,9 +33,19 @@ export function payrollDetailPages(m,{boundedText=false,paymentDeclaration=null}
  for(let i=0;i<pages.length;i++){ops=pages[i];text(38,53,'USO INTERNO · DETALLE INFORMATIVO · SIN FIRMA',8,true);text(38,38,'MuniControl · Conceptos, descuentos y control de fuentes',8);text(480,38,`${i+1} / ${pages.length}`,8)}
  return pages;
 }
-export function encodePayrollPages(pages){
+// `images` (optativo): JPEG que las páginas dibujan con «/<name> Do». Se registran una vez y se declaran en los recursos de
+// cada página. Van en hexadecimal (ASCIIHexDecode + DCTDecode) para que el archivo siga siendo texto. Sin imágenes, el
+// PDF es idéntico byte por byte al de siempre.
+export function encodePayrollPages(pages,{images=[]}={}){
  const objects=[null,'<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];const kids=[];
- for(const p of pages){const pageId=objects.length,stream=p.join('\n');kids.push(pageId+' 0 R');objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageId+1} 0 R >>`,`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)}
+ let xobjects='';
+ for(const im of images){
+  if(!/^[A-Za-z][A-Za-z0-9]{0,15}$/.test(im.name)||!(im.jpeg instanceof Uint8Array)||![1,3].includes(im.components)||!Number.isInteger(im.width)||!Number.isInteger(im.height))throw Error('Imagen inválida para el PDF.');
+  let hex='';for(const b of im.jpeg)hex+=b.toString(16).padStart(2,'0');hex+='>';
+  xobjects+=` /${im.name} ${objects.length} 0 R`;objects.push(`<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /${im.components===1?'DeviceGray':'DeviceRGB'} /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${hex.length} >>\nstream\n${hex}\nendstream`);
+ }
+ const resources=`/Font << /F1 3 0 R /F2 4 0 R >>${xobjects?` /XObject <<${xobjects} >>`:''}`;
+ for(const p of pages){const pageId=objects.length,stream=p.join('\n');kids.push(pageId+' 0 R');objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << ${resources} >> /Contents ${pageId+1} 0 R >>`,`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)}
  objects[2]=`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`;
  let out='%PDF-1.4\n',offset=[0];for(let i=1;i<objects.length;i++){offset.push(out.length);out+=`${i} 0 obj\n${objects[i]}\nendobj\n`}const start=out.length;out+=`xref\n0 ${objects.length}\n0000000000 65535 f \n`;for(const n of offset.slice(1))out+=String(n).padStart(10,'0')+' 00000 n \n';out+=`trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;return new TextEncoder().encode(out);
 }

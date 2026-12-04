@@ -1,5 +1,7 @@
 # Noelia · aceptación del 614 y pendientes de los diez módulos
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Actualizado con el mensaje aportado por Marcelo en esta conversación, rotulado 30/09/2026 a las 20:42–20:43. Conserva los avances existentes; no declara autonomía integral ni sustituye las matrices de aceptación anteriores.
 
 ## Aceptación comunicada

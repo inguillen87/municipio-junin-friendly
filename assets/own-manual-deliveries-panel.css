@@ -1,0 +1,37 @@
+.own-manual{color:#163e50;background:#fff;border:1px solid #cbdedc;border-top:4px solid #008278;border-radius:14px;padding:24px;font-size:15px;line-height:1.6;min-width:0;margin-top:24px}
+.own-manual *{box-sizing:border-box}
+.own-manual .manual-eyebrow{font-size:11px;font-weight:800;color:#00766f;letter-spacing:1px;text-transform:uppercase;margin:0}
+.own-manual h2{font-size:26px;margin:0 0 6px}
+.own-manual fieldset{min-width:0;border:1px solid #cbdedc;border-radius:8px;padding:16px;margin:14px 0}
+.own-manual legend,.own-manual label{font-weight:700}
+.own-manual label{display:grid;gap:6px;margin:8px 0;flex:1 1 220px}
+.own-manual .manual-row{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+.own-manual :is(input,select,textarea,button){font:inherit}
+.own-manual :is(input,select,button){min-height:44px}
+.own-manual :is(input:not([type=checkbox]),select,textarea){max-width:100%;width:100%;border:1px solid #9fbebc;border-radius:7px;padding:10px;background:#fff;color:inherit}
+.own-manual textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.own-manual button{padding:10px 15px;border:1px solid #9fbebc;border-radius:7px;background:#fff;color:#163e50;cursor:pointer;font-weight:700}
+.own-manual button.manual-primary{background:#007d75;color:#fff;border-color:#007d75}
+.own-manual button:disabled{opacity:.5;cursor:not-allowed}
+.own-manual :is(button,input,select,textarea,a,summary):focus-visible{outline:3px solid #a5660d;outline-offset:3px}
+.own-manual [hidden]{display:none!important}
+.own-manual [data-manual-status]{padding:12px;border-left:4px solid #007d75;background:#eff8f5}
+.own-manual [data-manual-status][data-warning=true]{border-left-color:#a5660d;background:#fff8ee}
+.own-manual details{border:1px solid #cbdedc;border-radius:9px;padding:0 16px;margin:12px 0}
+.own-manual details[open]{padding-bottom:16px}
+.own-manual summary{font-weight:800;font-size:17px;padding:14px 0;cursor:pointer}
+.own-manual .manual-steps{margin:0 0 12px;padding-left:22px}
+.own-manual .manual-steps li{margin:4px 0}
+.own-manual :is(.manual-hint,.manual-scope){color:#49646f;font-size:13px}
+.own-manual .manual-files{list-style:none;padding:0;margin:12px 0}
+.own-manual .manual-files li{padding:10px 12px;border:1px solid #cbdedc;border-radius:7px;margin:6px 0;overflow-wrap:anywhere}
+.own-manual .manual-files a{font-weight:700;color:#00635d}
+.own-manual .manual-warnings{border-left:4px solid #a5660d;background:#fff8ee;padding:10px 12px 10px 30px;margin:12px 0}
+.own-manual code{font-size:13px;background:#eef4f3;padding:1px 5px;border-radius:4px}
+@media(max-width:600px){.own-manual{padding:16px}.own-manual .manual-row{display:block}}
+.own-manual .manual-table-wrap{overflow-x:auto;margin:8px 0 14px}
+.own-manual .manual-table{border-collapse:collapse;width:100%;font-size:13px}
+.own-manual .manual-table :is(th,td){border:1px solid #cbdedc;padding:6px 8px;text-align:left;vertical-align:top}
+.own-manual .manual-table thead th{background:#eef6f5}
+.own-manual .manual-table tbody th{font-weight:600;min-width:220px}
+.own-manual [data-manual-agenda-stages] details{margin:6px 0}

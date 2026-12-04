@@ -29,10 +29,27 @@ try{
  }
  if(published)return route.continue();const file=path.resolve(root,'.'+u.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.json')?'application/json':'application/octet-stream'});
  });
- await page.goto(origin+'/internal-dashboard.html#legajos');const panel=page.locator('[data-native-roster]'),form=panel.locator('form'),consult=panel.getByRole('button',{name:'Consultar padrón propio'});await panel.locator('summary').click();await consult.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-nr-consult]').disabled);assert.equal(requests.length,0);checks.push('own roster is a voluntary workspace; opening it sends no nominal request');
+ await page.goto(origin+'/internal-dashboard.html#legajos');const panel=page.locator('[data-native-roster]'),form=panel.locator('form'),consult=panel.getByRole('button',{name:'Consultar padrón propio'});await consult.waitFor();assert.equal(await panel.getAttribute('open'),'');assert.equal(await form.locator('[name=status]').inputValue(),'active');await panel.locator('[data-nr-result]:not([hidden])').waitFor();await page.waitForFunction(()=>!document.querySelector('[data-nr-consult]').disabled);assert.equal(requests.length,1);checks.push('own roster loads by itself on entry, without an extra click (owner decision 2026-11-05)');
  const waitReady=()=>page.waitForFunction(()=>!document.querySelector('[data-nr-consult]').disabled);
  const query=async()=>{await consult.click();await panel.locator('[data-nr-result]:not([hidden])').waitFor();await waitReady();};
  await query();assert.equal(await panel.locator('[data-nr-rows] tr').count(),25);assert.match(await panel.locator('[data-nr-counts]').innerText(),/57 legajos · 57 personas/);const before=reads;await panel.getByRole('button',{name:'Siguiente',exact:true}).first().click();await panel.getByRole('button',{name:'Siguiente',exact:true}).last().click();assert.equal(await panel.locator('[data-nr-rows] tr').count(),7);assert.equal(reads,before);assert.match(await panel.locator('[data-nr-rows] a').last().getAttribute('href'),RegExp(id(57)));checks.push('complete native population has three pages; paging needs no API and detail links keep exact contract UUID');
+ // Paging reuses the same verified snapshot. Its full-population charts should update only on a new query.
+ const chartHosts=panel.locator('[data-nr-charts] .mc-chart');
+ await page.waitForFunction(()=>document.querySelectorAll('[data-nr-charts] .mc-chart[data-loading="false"]').length===3);
+ const chartUpdates=await chartHosts.first().evaluateHandle(host=>{
+  const records=[];
+  const observer=new MutationObserver(changes=>records.push(...changes));
+  observer.observe(host.closest('[data-nr-charts]'),{subtree:true,attributes:true,attributeFilter:['data-loading']});
+  return {records,observer};
+ });
+ await panel.getByRole('button',{name:'Anterior',exact:true}).first().click();
+ await panel.getByRole('button',{name:'Siguiente',exact:true}).last().click();
+ assert.equal(await chartUpdates.evaluate(state=>state.records.length),0,'paging must not redraw charts for unchanged data');
+ await query();
+ await page.waitForFunction(state=>state.records.length>=3,chartUpdates);
+ await chartUpdates.evaluate(state=>state.observer.disconnect());
+ await chartUpdates.dispose();
+ checks.push('paging keeps the three full-roster charts intact and a subsequent consultation updates them');
  const download=async(name)=>{const [d]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name}).click()]);await waitReady();const file=await d.path();return fs.readFileSync(file);};
  const xlsx=await download('Descargar Excel completo'),sheet=strFromU8(unzipSync(xlsx)['xl/worksheets/sheet1.xml']);assert.equal((sheet.match(/<row r=/g)||[]).length,58);assert.match(sheet,/PERSONA SINTÉTICA 057/);assert.doesNotMatch(sheet,/<f[\s>]/);checks.push('Excel revalidates the entire server snapshot and contains all 57 contracts as text with provenance/control sheet');
  const csv=(await download('Descargar CSV completo')).toString('utf8');assert.equal(csv.split('\r\n').length,59);assert.match(csv,/PERSONA SINTÉTICA 057/);checks.push('CSV includes all pages and excludes salary amounts; headers and missing fields are preserved');
@@ -63,8 +80,8 @@ try{
  for(const cause of ['close','hidden','revoked']){
   await query();hold=true;await consult.click();await page.waitForFunction(()=>document.querySelector('[data-native-roster]').getAttribute('aria-busy')==='true');while(!release)await page.waitForTimeout(10);
   if(cause==='close')await panel.locator('summary').click();else if(cause==='hidden')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});else await page.evaluate(()=>document.dispatchEvent(new CustomEvent('municontrol:capabilities-ready',{detail:{tenantCapabilities:new Set()}})));
-  const done=release;release=null;done();await page.waitForTimeout(80);assert.equal(await panel.locator('[data-nr-rows] a').count(),0);assert.equal(await panel.locator('[data-nr-result]').isVisible(),false);
-  if(cause==='close')await panel.locator('summary').click();if(cause==='hidden')await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});await caps();await waitReady();checks.push(cause+' clears rows and ignores a late authority-checked response without automatic refresh');
+  const done=release;release=null;done();await page.waitForTimeout(80);if(cause==='hidden'){await page.waitForFunction(()=>document.querySelector('[data-native-roster]').getAttribute('aria-busy')!=='true'&&!window.MuniControlPagePrivacy.busy());assert.ok(await panel.locator('[data-nr-rows] a').count()>0,'the consult started before hiding the tab finishes');await page.evaluate(()=>window.MuniControlPagePrivacy.configure({hiddenMs:0}));await page.waitForFunction(()=>window.MuniControlPagePrivacy.withdrawn());await page.waitForTimeout(80);}assert.equal(await panel.locator('[data-nr-rows] a').count(),0);assert.equal(await panel.locator('[data-nr-result]').isVisible(),false);
+  if(cause==='close')await panel.locator('summary').click();if(cause==='hidden')await page.evaluate(()=>{delete document.hidden;((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});await caps();await waitReady();checks.push(cause+' clears rows and ignores a late authority-checked response without automatic refresh');
  }
  await query();denied=true;count=downloads.length;await panel.getByRole('button',{name:'Descargar Excel completo'}).click();await page.waitForFunction(()=>document.querySelector('[data-nr-status]').textContent.includes('Tu acceso'));assert.equal(downloads.length,count);assert.equal(await panel.locator('[data-nr-rows] a').count(),0);assert.equal(await consult.isDisabled(),true);checks.push('fresh server revocation blocks export, clears nominal rows and locks consultation');assert.deepEqual(errors,[]);
  const result={ok:true,checksPassed:checks.length,checks,publishedAssetsMatch:published?true:null,hashes,realApiCalls:0,municipalWrites:0,syntheticHandlerReads:reads};fs.writeFileSync(path.join(outputRoot,'native-roster-browser'+(published?'-published':'')+'.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));

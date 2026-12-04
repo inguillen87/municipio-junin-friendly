@@ -15,11 +15,11 @@ export async function assertOwnPeriodClassificationBrowserProvenance(s,raw){
  // visible values only after the operator's explicit expansion, not innerText
  // from a collapsed DETAILS that correctly hides its UUIDs and hashes.
  if(await details.getAttribute('open')===null)await summary.click();
- assert.notEqual(await details.getAttribute('open'),null);assert.ok(await references.isVisible());
+ assert.notEqual(await details.getAttribute('open'),null);await references.waitFor({state:'visible'});assert.ok(await references.isVisible());
  assert.deepEqual(await references.locator('dt').allTextContents(),expected.map(([label])=>label));
  assert.deepEqual(await references.locator('dd').allTextContents(),expected.map(([,value])=>value));
  for(let n=0;n<expected.length;n++)assert.ok(await references.locator('dd').nth(n).isVisible(),'immutable provenance reference is visible: '+expected[n][0]);
- await summary.click();assert.equal(await details.getAttribute('open'),null);assert.ok(await references.isHidden());return{kind:proof.kind,referenceCount:expected.length};
+ await summary.click();assert.equal(await details.getAttribute('open'),null);await references.waitFor({state:'hidden'});assert.ok(await references.isHidden());return{kind:proof.kind,referenceCount:expected.length};
 }
 
 export async function verifyOwnPeriodClassificationBrowser({handlers,env,actors,setActor,period,contractId,employeeNumber,definition,bootstrap,output,check,browserName='chromium'}){
@@ -66,7 +66,7 @@ export async function verifyOwnPeriodClassificationBrowser({handlers,env,actors,
    await picker.locator('input[value="'+contractId+'"]').check();await picker.getByRole('button',{name:'Usar este legajo',exact:true}).click();await picker.waitFor({state:'hidden'});assert.equal(reads.slice(pickerReadAt).filter(r=>r.kind==='directory'&&r.resource==='nativeroster').length,2,'native selection reads the whole own roster at search and again before use');assert.equal(writes.length,pickerWriteAt,'choosing an own legajo issues no command');
    await s('period').fill(period);await s('refresh').click();await idle();await s('content').waitFor({state:'visible'});
   };
-  const hidden=async value=>page.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,value:v});document.dispatchEvent(new Event('visibilitychange'));},value);
+  const hidden=async value=>page.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,value:v});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);},value);
   const hold=resource=>{let start,release;const started=new Promise(resolve=>start=resolve),promise=new Promise(resolve=>release=resolve);holding={resource,started:start,promise,release};return {started,release:()=>{release();holding=null;}};};
   const fill=async()=>{for(const [key,value]of Object.entries(declaration))if(['agreementCode','categoryCode','organizationId','sectorCode','jurisdictionCode'].includes(key))await s(key).selectOption(value??'');else await s(key).fill(value??'');await s('reason').fill('Encuadre del mes exclusivamente sintético de navegador QA');};
   const before=await bootstrap();assert.equal(before.preparation.contractId,contractId);assert.equal(before.preparation.period,period);
@@ -83,6 +83,8 @@ export async function verifyOwnPeriodClassificationBrowser({handlers,env,actors,
   }
   await page.setViewportSize({width:1440,height:1100});await fill();
   const late=hold('bootstrap');await s('refresh').click();await late.started;await hidden(true);late.release();await idle();
+  // Pestaña oculta (decisión 03/12): ocultar no corta la consulta en curso; el retiro llega vencido el plazo, ya sin operaciones.
+  await hidden(true);
   assert.ok(await s('content').isHidden());assert.equal(await s('subject').innerText(),'No hay un legajo seleccionado.');assert.equal(await s('provenance').innerText(),'');
   await hidden(false);await s('access').click();await idle();await s('refresh').click();await idle();
   for(const [key,value]of Object.entries(declaration))assert.equal(await s(key).inputValue(),value??'');

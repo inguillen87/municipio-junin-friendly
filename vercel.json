@@ -16,12 +16,24 @@
       "maxDuration": 20
     },
     "api/internal-data.js": {
-      "maxDuration": 20
+      "maxDuration": 60
+    },
+    "api/internal-own-payroll-receipts.js": {
+      "maxDuration": 800
+    },
+    "api/internal-own-payroll-run.js": {
+      "maxDuration": 800
     },
     "api/internal-employment-catalog.js": {
       "maxDuration": 20
     },
+    "api/internal-employment-sync.js": {
+      "maxDuration": 60
+    },
     "api/internal-actions.js": {
+      "maxDuration": 20
+    },
+    "api/internal-developer-homologation.js": {
       "maxDuration": 20
     },
     "api/internal-admin.js": {
@@ -31,13 +43,19 @@
       "maxDuration": 25
     },
     "api/internal-attendance.js": {
-      "maxDuration": 20
+      "maxDuration": 60
+    },
+    "api/internal-grh-archive.js": {
+      "maxDuration": 60
+    },
+    "api/internal-own-sources.js": {
+      "maxDuration": 30
     },
     "api/internal-grh-source-preview.js": {
       "maxDuration": 20
     },
     "api/internal-family-certificates.js": {
-      "maxDuration": 30,
+      "maxDuration": 60,
       "includeFiles": "{lib/internal-family-certificates.js,node_modules/pdfjs-dist/legacy/build/pdf*.mjs,node_modules/@napi-rs/canvas*/**}"
     },
     "api/internal-family-members.js": {
@@ -64,6 +82,15 @@
     "api/internal-payroll-monthly-source-summary.js": {
       "maxDuration": 30
     },
+    "api/internal-payroll-analytics.js": {
+      "maxDuration": 30
+    },
+    "api/internal-workforce-analytics.js": {
+      "maxDuration": 30
+    },
+    "api/internal-attendance-dedication.js": {
+      "maxDuration": 30
+    },
     "api/internal-payroll-bank-report.js": {
       "maxDuration": 30
     },
@@ -73,6 +100,42 @@
     "api/internal-legal-registry.js": {
       "maxDuration": 30,
       "includeFiles": "{lib/internal-family-certificates.js,node_modules/pdfjs-dist/legacy/build/pdf*.mjs,node_modules/@napi-rs/canvas*/**}"
+    },
+    "api/internal-own-collective-jobs.js": {
+      "maxDuration": 60
+    },
+    "api/internal-own-collective-worker.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "own-collective-jobs"
+        }
+      ]
+    },
+    "api/internal-own-collective-dispatch.js": {
+      "maxDuration": 60
+    },
+    "api/internal-attendance-expected-devices.js": {
+      "maxDuration": 20
+    },
+    "api/internal-attendance-area.js": {
+      "maxDuration": 20
+    },
+    "api/internal-attendance-daily-notice.js": {
+      "maxDuration": 20
+    },
+    "api/internal-attendance-area-scopes.js": {
+      "maxDuration": 20
+    },
+    "api/internal-attendance-area-effectivity.js": {
+      "maxDuration": 30
+    },
+    "api/internal-own-payroll-program.js": {
+      "maxDuration": 300
+    },
+    "api/internal-approvals-pulse.js": {
+      "maxDuration": 10
     }
   },
   "rewrites": [
@@ -297,6 +360,10 @@
       "destination": "/calidad-operativa.html"
     },
     {
+      "source": "/tablero",
+      "destination": "/tablero-intendente.html"
+    },
+    {
       "source": "/asistente",
       "destination": "/asistente.html"
     },
@@ -485,8 +552,16 @@
       "destination": "/relojes-marcaciones.html"
     },
     {
+      "source": "/asistencia-dispositivos",
+      "destination": "/asistencia-dispositivos.html"
+    },
+    {
       "source": "/tiempo",
       "destination": "/fuentes-tiempo.html"
+    },
+    {
+      "source": "/homologacion",
+      "destination": "/homologacion-desarrollo.html"
     },
     {
       "source": "/administracion",
@@ -812,6 +887,24 @@
       ]
     },
     {
+      "source": "/asistencia-dispositivos",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/asistencia-dispositivos.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        }
+      ]
+    },
+    {
       "source": "/administracion-plataforma",
       "headers": [
         {
@@ -966,6 +1059,24 @@
     },
     {
       "source": "/calidad-operativa.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/tablero",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/tablero-intendente.html",
       "headers": [
         {
           "key": "Cache-Control",
@@ -1187,6 +1298,18 @@
           "key": "Cache-Control",
           "value": "private, no-store, max-age=0"
         }
+      ]
+    },
+    {
+      "source": "/homologacion",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store, max-age=0" }
+      ]
+    },
+    {
+      "source": "/homologacion-desarrollo.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store, max-age=0" }
       ]
     },
     {
@@ -1424,6 +1547,11 @@
       "permanent": false
     },
     {
+      "source": "/asistencia-dispositivos.html",
+      "destination": "/asistencia-dispositivos",
+      "permanent": false
+    },
+    {
       "source": "/relojes-marcaciones",
       "destination": "/relojes",
       "permanent": false
@@ -1436,6 +1564,16 @@
     {
       "source": "/fuentes-tiempo",
       "destination": "/tiempo",
+      "permanent": false
+    },
+    {
+      "source": "/homologacion-desarrollo.html",
+      "destination": "/homologacion",
+      "permanent": false
+    },
+    {
+      "source": "/homologacion-desarrollo",
+      "destination": "/homologacion",
       "permanent": false
     },
     {
@@ -1531,6 +1669,21 @@
     {
       "source": "/calidad-operativa.html",
       "destination": "/calidad-operativa",
+      "permanent": false
+    },
+    {
+      "source": "/tablero-intendente.html",
+      "destination": "/tablero",
+      "permanent": false
+    },
+    {
+      "source": "/tablero-intendente",
+      "destination": "/tablero",
+      "permanent": false
+    },
+    {
+      "source": "/intendente",
+      "destination": "/tablero",
       "permanent": false
     },
     {
@@ -1648,5 +1801,11 @@
     "deploymentEnabled": {
       "internal-*": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/internal-own-collective-dispatch",
+      "schedule": "*/15 10-23 * * 1-6"
+    }
+  ]
 }

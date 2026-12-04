@@ -1,5 +1,7 @@
 # Noelia · cierre funcional de los reportes 2026-09-26
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 ## Perfil efectivo en producción
 La membresía productiva de Noelia (noelia@junin.com) está activa bajo MUNICIPIO_ADMIN_OPERATIVO y publica 89 capacidades efectivas. No tiene denegaciones explícitas y el chequeo tenant_iam_assert_no_sod_conflict pasa sin conflicto.
 

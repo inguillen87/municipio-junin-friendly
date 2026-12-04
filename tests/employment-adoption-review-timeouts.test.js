@@ -38,7 +38,7 @@ async function harness({own=false,initialPlan=()=>({})}={}){
  const listeners=new Map(),host=new Element(),field=k=>host.querySelector('[data-ar-'+k+']'),calls=[],deadlines=[],downloads=[],transportErrors=[];
  let now=0,plan=initialPlan;
  const normal=await sealAdoptionReview(reviewRaw()),mixed=await sealAdoptionReview(mixedAdoptionRaw());
- const document={hidden:false,body:new Element('body'),querySelector:()=>null,createElement:t=>{const e=new Element(t);if(t==='a')e.click=()=>downloads.push({name:e.download,href:e.href});return e;},createTextNode:v=>v,getElementById:()=>null,addEventListener:(k,fn)=>listeners.set(k,fn)};
+ const document={hidden:false,body:new Element('body'),querySelector:()=>null,createElement:t=>{const e=new Element(t);if(t==='a')e.click=()=>downloads.push({name:e.download,href:e.href});return e;},createTextNode:v=>v,getElementById:()=>null,addEventListener:(k,fn)=>listeners.set(k,fn),dispatchEvent:e=>{listeners.get(e.type)?.(e);return true;}};
  for(const k of ['own','result'])field(k).hidden=true;
  const advance=ms=>{now+=ms;for(const d of deadlines)if(now>=d.at&&!d.controller.signal.aborted)d.controller.abort(new DOMException('Virtual HTTP deadline','TimeoutError'));};
  const signals={any:AbortSignal.any.bind(AbortSignal),timeout(ms){assert.equal(ms,30000);const controller=new AbortController();deadlines.push({at:now+ms,controller});return controller.signal;}};
@@ -50,7 +50,7 @@ async function harness({own=false,initialPlan=()=>({})}={}){
   let value,status=step.status??200;
   if(kind==='access')value={ok:status===200,authenticated:status===200,user:{email:step.actor??session.email},access:{context:'tenant',tenant:{id:normal.scope.tenantId},tenantCapabilities:step.capabilities??['workforce.employee.read']}};
   else if(kind==='review')value={ok:true,data:step.review??normal};
-  else if(kind==='mixed-sources'||kind==='final-sources'){const s=mixed.source.finalRevision;value={ok:true,data:{version:kind==='mixed-sources'?'employment-adoption-final-sources.v2':'employment-adoption-final-sources.v1',scope:mixed.scope,total:1,rows:[{revisionId:s.revisionId,packageSha256:s.packageSha256,cutoff:s.cutoff}]}};}
+  else if(kind==='mixed-sources'||kind==='final-sources'||kind==='prepared-sources'){const s=mixed.source.finalRevision;value={ok:true,data:{version:kind==='prepared-sources'?'employment-adoption-prepared-sources.v1':kind==='mixed-sources'?'employment-adoption-final-sources.v2':'employment-adoption-final-sources.v1',scope:mixed.scope,total:1,rows:[{revisionId:s.revisionId,packageSha256:s.packageSha256,cutoff:s.cutoff}]}};}
   else if(kind==='mixed-bootstrap')value={ok:true,data:{version:'employment-adoption-preparation.v8',review:step.review??mixed,catalogVersion,canPrepare:true,applicationAvailable:false,attempts:[]}};
   else if(kind==='bootstrap')value={ok:true,data:{version:'employment-adoption-preparation.v1',review:step.review??normal,catalogVersion,canPrepare:true,applicationAvailable:false,attempts:[]}};
   else throw Error('Unadmitted mock route: '+kind);
@@ -65,12 +65,12 @@ async function harness({own=false,initialPlan=()=>({})}={}){
  const grant=()=>listeners.get('municontrol:capabilities-ready')({detail:vm.runInContext('({tenantCapabilities:new Set(["workforce.employee.read"])})',context)});
  const settle=async()=>{const end=Date.now()+5000;do{await new Promise(setImmediate);if(host.getAttribute('aria-busy')==='false')return;}while(Date.now()<end);throw Error('Review controller did not settle: '+field('status').textContent);};
  const click=async k=>{field(k).events.get('click')();await settle();};grant();if(own)await settle();
- return{field,calls,deadlines,downloads,transportErrors,normal,mixed,document,listeners,blobs,click,settle,grant,now:()=>now,setPlan:p=>{plan=p;},async selectMixed(){await click('mixed-cuts');const button=field('mixed-options').children.find(n=>n.tagName==='button');assert.ok(button,field('status').textContent);button.events.get('click')();await settle();}};
+ return{privacy:()=>context.MuniControlPagePrivacy,field,calls,deadlines,downloads,transportErrors,normal,mixed,document,listeners,blobs,click,settle,grant,now:()=>now,setPlan:p=>{plan=p;},async selectMixed(){await click('mixed-cuts');const button=field('mixed-options').children.find(n=>n.tagName==='button');assert.ok(button,field('status').textContent);button.events.get('click')();await settle();}};
 }
 
 test('mixed-cut auth20s plus GET20s completes each full review without a chain deadline or POST',async()=>{
  const h=await harness();h.setPlan(()=>({elapsed:20000}));await h.selectMixed();
- assert.equal(h.now(),80000);assert.deepEqual(h.calls.map(r=>r.kind),['access','mixed-sources','access','mixed-bootstrap']);assert.equal(h.transportErrors.length,0);
+ assert.equal(h.now(),80000);assert.deepEqual(h.calls.map(r=>r.kind),['access','prepared-sources','access','mixed-bootstrap']);assert.equal(h.transportErrors.length,0);
  assert.equal(h.field('result').hidden,false,h.field('status').textContent);assert.match(h.field('counts').textContent,/63 registros.*37 activos conocidos/);
  assert.equal(h.field('preparation').lastReview.total,37);assert.equal(h.field('preparation').lastReview.rows.length,37);assert.equal(h.deadlines.length,4);assert.equal(h.downloads.length,0);
 });
@@ -93,10 +93,13 @@ test('a response body shares its own HTTP deadline and cannot borrow time from a
  assert.equal(h.field('result').hidden,true);assert.equal(h.field('preparation').lastReview,null);assert.equal(h.field('rows').children.length,0);assert.equal(h.downloads.length,0);assert.match(h.field('status').textContent,/se interrumpió/);
 });
 
-test('hiding during a read aborts the shared controller and never restores nominal data automatically',async()=>{
+test('hiding during a read does not abort it; past the limit nominal data are withdrawn and never restored automatically',async()=>{
  const h=await harness();h.setPlan(row=>row.kind==='review'?{hide:true}:{});await h.click('consult');
- assert.equal(h.document.hidden,true);assert.equal(h.field('result').hidden,true);assert.equal(h.field('rows').children.length,0);assert.ok(h.calls.at(-1).signal.aborted);assert.equal(h.downloads.length,0);
- const at=h.calls.length;h.document.hidden=false;h.listeners.get('visibilitychange')();assert.equal(h.calls.length,at);h.setPlan(()=>({elapsed:20000}));await h.click('consult');assert.equal(h.field('result').hidden,false);
+ assert.equal(h.document.hidden,true);assert.equal(h.field('result').hidden,false,'la lectura en curso termina y se muestra');assert.equal(h.calls.at(-1).signal.aborted,false);
+ h.privacy().configure({hiddenMs:0});assert.equal(h.privacy().withdrawn(),true);
+ assert.equal(h.field('result').hidden,true);assert.equal(h.field('rows').children.length,0);assert.equal(h.downloads.length,0);
+ const at=h.calls.length;h.document.hidden=false;h.listeners.get('visibilitychange')();assert.equal(h.privacy().withdrawn(),true,'volver no muestra lo retirado');
+ h.privacy().reload();assert.equal(h.calls.length,at,'«Volver a cargar» no reconsulta datos nominales sola');h.setPlan(()=>({elapsed:20000}));await h.click('consult');assert.equal(h.field('result').hidden,false);
 });
 
 test('revoked authority prevents the next data read and removes the previous nominal review',async()=>{

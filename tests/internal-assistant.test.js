@@ -639,7 +639,7 @@ test('guía tareas con pasos y destino sin ejecutar cambios administrativos', as
   const integrationHelp = await post({ intent: 'task_guidance', task: 'revisar crosswalk' });
   assert.equal(integrationHelp.payload.data.task.id, 'revisar_integracion');
   assert.equal(integrationHelp.payload.targetPath, '/integracion-datos');
-  assert.match(integrationHelp.payload.steps.at(-1), /GRH conserva la autoridad laboral/i);
+  assert.match(integrationHelp.payload.steps.at(-1), /no cambia legajos ni estados laborales/i);
 
   const payrollHelp = await post({ message: '¿Cómo reviso la nómina?' });
   assert.equal(payrollHelp.payload.data.task.id, 'controlar_nomina');
@@ -668,7 +668,7 @@ test('glosario define términos sensibles con límites y secciones relacionadas'
 
   const personas = await post({ intent: 'glossary', term: 'PERSONAS' });
   assert.equal(personas.payload.data.term.id, 'personas_auxiliar');
-  assert.match(personas.payload.answer, /No reemplaza GRH/i);
+  assert.match(personas.payload.answer, /No reemplaza los legajos/i);
 });
 
 test('ayuda general ofrece onboarding completo y GET anuncia las capacidades nuevas', async () => {
@@ -767,7 +767,7 @@ test('nómina distingue julio cerrado publicable de agosto abierto', async () =>
   assert.match(res.payload.answer, /sigue abierta/i);
 });
 
-test('integración mantiene GRH como autoridad y PERSONAS como auxiliar', async () => {
+test('integración mantiene los legajos como base laboral y PERSONAS como auxiliar', async () => {
   const res = await post({ intent: 'integration_quality' });
   assert.equal(res.statusCode, 200);
   assert.equal(res.payload.data.authority, 'GRH');
