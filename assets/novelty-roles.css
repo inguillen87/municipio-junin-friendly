@@ -23,3 +23,7 @@
 .mc-quick-approvals[data-card-role=preparar]{border-left:5px solid #b7c3cc}
 .mc-quick-approvals[data-card-role=preparar] .mc-card-role{background:#eceff2;color:#33424f}
 @media (max-width:520px){.mc-approve-callout{padding:16px}.mc-approve-callout .button{width:100%}}
+
+/* Una sola acción grande por tarjeta y el resultado en letra grande: qué pasó y qué sigue. */
+.mc-quick-approvals .button.mc-big-action{font-size:1.15rem;padding:.9rem 1.6rem;min-height:3.25rem}
+.mc-quick-approvals .mc-big-status{font-size:1.1rem;line-height:1.5;font-weight:600;max-width:70ch}

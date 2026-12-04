@@ -241,54 +241,53 @@ export async function proposeMutualMarks(period = '2026-12') {
 export function mountDocentesEnable(host) {
   if (!host || host.dataset.docMounted) return null; host.dataset.docMounted = '';
   host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
-  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Habilitar docentes y aguinaldo</h3><p>Prepara lo que falta para liquidar los convenios 5, 12, 13 y 14 y el aguinaldo de todos los convenios en MuniControl. Cada paso queda pendiente hasta que otra persona lo apruebe en «Aprobar todo».</p></header>'
-    + '<div class="mc-quick-row"><button type="button" class="button" data-doc-go>Preparar docentes y aguinaldo</button> <button type="button" class="button secondary" data-doc-facts>Preparar antigüedad, jornada y marca docente de noviembre</button></div><p role="status" aria-live="polite" data-doc-status></p>';
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Docentes y aguinaldo</h3><p>Deja listo lo necesario para liquidar Jardines, Horas Cátedra (Deportes y Cultura) y Orquestas, y el aguinaldo. Después lo aprueba otra persona.</p></header>'
+    + '<div class="mc-quick-row"><button type="button" class="button mc-big-action" data-doc-go>Preparar docentes y aguinaldo</button></div><p class="mc-big-status" role="status" aria-live="polite" data-doc-status>Un solo botón: prepara lo que falte y te dice qué sigue.</p>';
   const $ = s => host.querySelector('[data-doc-' + s + ']');
   const status = t => { $('status').textContent = t; };
   let busy = false;
+  // Un solo botón: hace todo lo que falta (programa, maestro y datos de noviembre) y dice en una frase qué sigue.
+  async function programStep(delta) {
+    const st = await docentesState(delta);
+    if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.rowEmissionPending.length && !st.missing.length && !st.fixesPending.filter(f => !/^14\/606$/.test(f)).length) {
+      status('Revisando el seguro mutual de quienes tienen dos contratos…');
+      const m = await proposeMutualMarks();
+      return {proposed: m.proposed.length > 0, text: m.proposed.length ? 'Seguro mutual: se propuso la marca para ' + m.proposed.length + ' legajo(s).' : ''};
+    }
+    if (st.missing.length) {
+      if (st.salaryPending) return {waiting: true, text: 'Hay importes docentes esperando aprobación.'};
+      status('Preparando los importes docentes del maestro…');
+      await proposeSalary(st);
+      return {proposed: true, again: true, text: 'Se prepararon ' + st.missing.length + ' importes docentes.'};
+    }
+    if (st.programPending) return {waiting: true, text: 'Hay reglas esperando aprobación.'};
+    status('Preparando las reglas de docentes y aguinaldo (tarda unos minutos; no cierres esta pestaña)…');
+    try {
+      const done = await proposeProgram(st, delta);
+      return {proposed: true, text: 'Se prepararon las reglas de docentes' + (done.emission.length ? ' (renglones 302 y 306 del recibo)' : '') + '.'};
+    } catch (e) {
+      if (/ya tiene los convenios docentes/.test(e.message || '')) return {text: ''};
+      throw e;
+    }
+  }
   $('go').addEventListener('click', async () => {
     if (busy) return; busy = true; $('go').disabled = true;
     try {
-      status('Leyendo el paquete docente, el maestro y el programa…');
+      status('Revisando qué falta…');
       const delta = (await import('./docentes-2026-11-data.js')).default;
-      const st = await docentesState(delta);
-      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length && !st.rowEmissionPending.length && !st.missing.length) {
-        // Con el programa completo, falta sólo marcar a quien ya paga el seguro mutual en otro contrato.
-        status('Programa completo. Revisando el seguro mutual de quienes tienen dos contratos…');
-        const m = await proposeMutualMarks();
-        status('Listo: el programa tiene los convenios 5, 12, 13 y 14, el aguinaldo y las correcciones de diciembre.'
-          + (m.proposed.length ? ' Seguro mutual una vez por persona: se propuso la novedad fija para los legajos ' + m.proposed.join(', ') + '; que otra persona la apruebe en Novedades fijas.' : '')
-          + (m.already.length ? ' Ya marcados: ' + m.already.join(', ') + '.' : '')
-          + (m.failed.length ? ' No se pudo marcar: ' + m.failed.join('; ') + '.' : ''));
-        return;
-      }
-      if (st.missing.length) {
-        if (st.salaryPending) { status('Hay una propuesta del maestro pendiente. Que otra persona la apruebe en «Aprobar todo» y volvé a tocar el botón.'); return; }
-        await proposeSalary(st);
-        status('Paso 1 de 2 listo: se propusieron ' + st.missing.length + ' definiciones e importes docentes en el maestro. Que otra persona los apruebe en «Aprobar todo»; después volvé a tocar este botón.');
-        return;
-      }
-      if (st.programPending) { status('Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo» y volvé a tocar el botón.'); return; }
-      status('Proponiendo el programa (tarda unos minutos; no cierres esta pestaña)…');
-      const done = await proposeProgram(st, delta);
-      const later = done.deferred.length ? ' Queda para después la corrección ' + done.deferred.join(', ') + ' (seguro mutual una vez por persona), porque cambia la cobertura de un mes ya aprobado; no afecta noviembre.' : '';
-      if (st.present.length === AGREEMENTS.length && !st.sacMissing.length && !done.applied.length) { status('Listo: se propuso la emisión en el recibo de las asignaciones 302 y 306 de los convenios docentes (' + done.emission.join(', ') + '). Sin ella no se podían calcular 12, 13 y 14. Que otra persona la apruebe en «Aprobar todo» y después calculá.' + later); return; }
-      status(st.present.length === AGREEMENTS.length && !st.sacMissing.length && !st.fixesPending.length
-        ? 'Listo: se propuso la emisión en el recibo de las asignaciones 302 y 306 de los convenios docentes (' + st.rowEmissionPending.join(', ') + '). Sin ella no se podían calcular 12, 13 y 14. Que otra persona la apruebe en «Aprobar todo» y después calculá.'
-        : st.present.length === AGREEMENTS.length && !st.sacMissing.length
-        ? 'Listo: se propusieron las correcciones docentes desde diciembre (presentismo del convenio 13 y antigüedad del 14)' + (st.rowEmissionPending.length ? ' y la emisión de las asignaciones 302 y 306 de los convenios docentes' : '') + '. Que otra persona las apruebe en «Aprobar todo».'
-        : 'Paso 2 de 2 listo: se propuso el programa con los convenios docentes y el aguinaldo. Cuando otra persona lo apruebe en «Aprobar todo», ya se pueden calcular.');
-    } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; $('go').disabled = false; }
-  });
-  $('facts').addEventListener('click', async () => {
-    if (busy) return; busy = true; $('facts').disabled = true;
-    try {
-      status('Leyendo el recibo de GRH de noviembre y los contratos…');
-      const r = await proposeFacts((i, t) => status('Preparando antigüedad y jornada: ' + i + ' de ' + t + '…'));
-      status('Listo: ' + r.conditions + ' condiciones docentes, ' + r.seniority + ' antigüedades y ' + r.workingTime + ' jornadas propuestas para que otra persona las apruebe en «Aprobar todo».'
-        + (r.skipped.length ? ' Sin cambios o pendientes: ' + r.skipped.slice(0, 20).join(', ') + (r.skipped.length > 20 ? '…' : '') + '.' : '')
-        + (r.missing.length ? ' Legajos de GRH sin registro en MuniControl: ' + r.missing.join(', ') + '.' : ''));
-    } catch (e) { status(e.message || 'No se pudo completar.'); } finally { busy = false; $('facts').disabled = false; }
+      const p = await programStep(delta);
+      status('Preparando antigüedad, jornada y marca docente de noviembre…');
+      const f = await proposeFacts((i, t) => status('Preparando antigüedad y jornada: ' + i + ' de ' + t + '…'));
+      const factsN = f.conditions + f.seniority + f.workingTime;
+      const parts = [p.text, factsN ? 'Se prepararon ' + factsN + ' datos de antigüedad, jornada y docencia de noviembre.' : ''].filter(Boolean);
+      const anything = p.proposed || factsN > 0;
+      const next = p.waiting || anything
+        ? ' AHORA: otra persona (no vos) entra en «Para aprobar» y toca «Aprobar todo lo que revisé».' + (p.again ? ' Después volvé a tocar este botón.' : ' Después ya se puede calcular.')
+        : ' No falta nada: ya se puede calcular.';
+      status((anything ? 'Listo. ' : p.waiting ? 'Esperando aprobación. ' : 'Todo al día. ') + parts.join(' ') + next
+        + (f.missing.length ? ' Legajos de GRH que no están en MuniControl: ' + f.missing.join(', ') + '.' : ''));
+    } catch (e) { status('No se pudo terminar: ' + (e.message || 'error desconocido') + ' Probá de nuevo en un momento; si se repite, avisá a soporte.'); }
+    finally { busy = false; $('go').disabled = false; }
   });
   return host;
 }

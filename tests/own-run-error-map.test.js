@@ -13,11 +13,11 @@ test('el rechazo de la captura docente (lista de políticas vacía) es 422 y dic
   for (const code of ['POLICY_SUCCESSION_INVALID', 'OWN_RUN_ROW_EMISSION_CAPTURE_SCOPE_INVALID']) {
     const [e, logged] = quiet(() => runError(pg(code)));
     assert.equal(e.code, 'OWN_RUN_POLICY_REQUIRED'); assert.equal(e.status, 422);
-    assert.match(e.message, /Habilitar docentes y aguinaldo/); assert.match(e.message, /Reglas de cálculo/);
+    assert.match(e.message, /Preparar docentes y aguinaldo/); assert.match(e.message, /Reglas de cálculo/);
     assert.equal(logged.length, 0, 'un código mapeado no se registra como desconocido');
   }
   const js = runError(new OwnPayrollError('ROW_EMISSION_POLICY_REQUIRED', 'Falta una política de emisión declarada para el período; no se prolonga la anterior.'));
-  assert.equal(js.code, 'OWN_RUN_ROW_EMISSION_POLICY_REQUIRED'); assert.equal(js.status, 422); assert.match(js.message, /Habilitar docentes y aguinaldo/);
+  assert.equal(js.code, 'OWN_RUN_ROW_EMISSION_POLICY_REQUIRED'); assert.equal(js.status, 422); assert.match(js.message, /Preparar docentes y aguinaldo/);
 });
 
 test('códigos de la base por familia: estado y código', () => {
