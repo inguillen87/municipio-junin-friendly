@@ -105,7 +105,7 @@ try {
   await page.goto(origin + '/'); for (const css of [...fs.readFileSync(path.join(root, 'nomina-control.html'), 'utf8').matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1])) await page.addStyleTag({ content: css }); await page.addStyleTag({ content: 'body{background:#f3f6f5!important}main{padding:16px 400px 16px 16px!important;max-width:1440px}' }); await page.waitForTimeout(400);
   await mark([{ sel: '[data-bc-mode=calc]', n: 1, text: 'Elegí la tarea: Calcular, Confirmar, Anular o Cerrar' }, { sel: '[data-bc-guide]', n: 2, text: '¿Primera vez? El recorrido te muestra cada parte' }]);
   await shot('01-tareas'); captured.push('01-tareas');
-  await $('period').fill('2026-11'); await $('agreement').focus(); await page.waitForFunction(() => document.querySelector('[data-bc-agreement]').options.length === 3);
+  await $('period').selectOption('2026-11'); await $('agreement').focus(); await page.waitForFunction(() => document.querySelector('[data-bc-agreement]').options.length === 3);
   await $('agreement').selectOption('PLANTA PERMANENTE (EJEMPLO)');
   await mark([{ sel: '[data-bc-period]', n: 1, text: 'El mes a liquidar' }, { sel: '[data-bc-type]', n: 2, text: 'El tipo: Mensual, Aguinaldo…' }, { sel: '[data-bc-agreement]', n: 3, text: 'El convenio' }]);
   await shot('02-mes-convenio'); captured.push('02-mes-convenio');
