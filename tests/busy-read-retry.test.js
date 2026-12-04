@@ -26,7 +26,29 @@ test('a read retries a collision with backoff and returns the first success; oth
 
 test('only GET bootstraps are wrapped; mutations keep a single attempt', async () => {
   const fs = await import('node:fs');
-  for (const file of ['api/internal-own-payroll-program.js', 'api/internal-own-payroll-run.js', 'api/internal-employment-catalog.js']) {
+  for (const file of ['api/internal-own-payroll-run.js', 'api/internal-employment-catalog.js']) {
     assert.match(fs.readFileSync(file, 'utf8'), /=== 'GET' \? busyRetrySql\(await getSql\(env\)\) : await getSql\(env\)/, file);
   }
+  // El programa lee bootstrap y current por la conexión larga: también se reintentan, sólo en GET.
+  assert.match(fs.readFileSync('api/internal-own-payroll-program.js', 'utf8'), /method === 'GET' \? busyRetrySql\(connection\) : connection/);
+});
+
+test('programa: la lectura completa por la conexión larga se reintenta ante el bloqueo del catálogo; una propuesta no', async () => {
+  const { createOwnProgramHandler } = await import('../api/internal-own-payroll-program.js');
+  const { bootstrap, command, uid } = await import('./fixtures/own-payroll-program-synthetic.js');
+  const caps = ['workforce.employee.read', 'payroll.parameter.read', 'payroll.parameter.prepare', 'payroll.parameter.approve'];
+  const principal = { user: { email: 'qa@example.invalid' }, tenant: { source: 'membership', id: uid(1), membershipId: uid(2), effectiveCapabilities: caps } };
+  const session = { email: 'qa@example.invalid', id: uid(3), version: 1, releaseSha: 'd'.repeat(40) };
+  const response = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(n) { this.statusCode = n; return this; }, json(v) { this.value = v; return this; } });
+  const busy = () => Error('psql:<stdin>:1: ERROR:  NATIVE_EMPLOYMENT_CATALOG_BUSY');
+  const setup = collisions => { const calls = []; const sql = { query: async q => { calls.push(q); if (calls.length <= collisions) throw busy(); return [{ result: bootstrap() }]; } };
+    return { calls, handler: createOwnProgramHandler({ env: { INTERNAL_APP_ORIGIN: 'https://municipio.example' }, requireAccess: async () => ({ mode: 'managed', principal }), sessionFor: () => session, getSql: async () => sql, getLongSql: async () => sql }) }; };
+  for (const resource of ['bootstrap', 'current']) {
+    const { handler, calls } = setup(2), res = response();
+    await handler({ method: 'GET', url: '/api/internal-own-payroll-program?resource=' + resource, query: { resource }, headers: {} }, res);
+    assert.equal(res.statusCode, 200, resource); assert.equal(calls.length, 3, resource); assert.equal(calls[2], calls[0], resource);
+  }
+  const { handler, calls } = setup(1), res = response();
+  await handler({ method: 'POST', url: '/api/internal-own-payroll-program', query: {}, headers: { origin: 'https://municipio.example', 'content-type': 'application/json', 'idempotency-key': uid(9) }, body: JSON.stringify({ operation: 'command', payload: command() }) }, res);
+  assert.equal(calls.length, 1, 'una propuesta no se reenvía'); assert.notEqual(res.statusCode, 200);
 });
