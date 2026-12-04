@@ -170,7 +170,7 @@ test('al volver se ofrece «Volver a cargar», dentro del diálogo modal abierto
 test('ningún panel vuelve a borrar al ocultar: visibilitychange y document.hidden quedan sólo en el módulo y en pausas de refresco', () => {
   const dir = new URL('../assets/', import.meta.url);
   // Archivos que todavía leen document.hidden sólo para no refrescar en segundo plano (no retiran datos ni cortan pedidos).
-  const pauseOnly = new Set(['attendance-clock-operations.js', 'reason-defaults.js', 'internal-capability-gate.js', 'pending-bell.js', 'workspace-quickbar.js', 'approvals-inbox.js', 'legal-contract-agenda-ui.js', 'legal-alert-center-ui.js', 'budget-structure-workbench.js', 'absence-charts.js', 'clock-dashboard.js', 'clock-fleet-panel.js', 'clock-fleet-workspace-panel.js', 'pm10-reception.js', 'payroll-navigation.js', 'report-centre.js']);
+  const pauseOnly = new Set(['attendance-clock-operations.js', 'reason-defaults.js', 'approvals-pulse.js', 'internal-capability-gate.js', 'pending-bell.js', 'workspace-quickbar.js', 'approvals-inbox.js', 'legal-contract-agenda-ui.js', 'legal-alert-center-ui.js', 'budget-structure-workbench.js', 'absence-charts.js', 'clock-dashboard.js', 'clock-fleet-panel.js', 'clock-fleet-workspace-panel.js', 'pm10-reception.js', 'payroll-navigation.js', 'report-centre.js']);
   const offenders = [];
   for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'page-privacy.js')) {
     const source = fs.readFileSync(new URL(name, dir), 'utf8');
