@@ -129,7 +129,9 @@ test('the actual send handler reauthorizes every retry and keeps original body, 
   work:operation=>operation(),renderRows:()=>{},renderPeople:()=>{},controls:()=>{},live:()=>true,
   $:name=>name==='confirm'?{checked:true}:{addEventListener:(_event,handler)=>listeners.set(name,handler)},
   request:async(_url,options)=>{calls.push(options);if(calls.length===1)throw Error('Synthetic timeout');return {data:receiptFor(context.attempt)};},
-  accept:async value=>ownNoveltyReceipt(value,context.attempt)};
+  accept:async value=>ownNoveltyReceipt(value,context.attempt),
+  // Acuse grande (assets/action-ack.js): se anota, no se dibuja.
+  receipt:null,acks:[],ackReceipt:command=>context.acks.push(['ok',command]),ackWriteFailure:(e,command)=>context.acks.push(['error',command,e.message])};
  vm.createContext(context);
  const start=source.indexOf("$('send').addEventListener('click',"),end=source.indexOf("$('recover').addEventListener('click',",start);
  assert.ok(start>=0&&end>start);vm.runInContext(source.slice(start,end),context);
@@ -141,4 +143,6 @@ test('the actual send handler reauthorizes every retry and keeps original body, 
  assert.deepEqual(JSON.parse(calls[0].body),{operation:'command',payload:body});
  context.authorized=async()=>{throw Object.assign(Error('Synthetic revocation'),{status:403});};
  await assert.rejects(listeners.get('send')(),{status:403});assert.equal(calls.length,2);assert.equal(context.attempt,attempt);
+ // Cada falla del envío muestra el acuse rojo con su motivo (sin código); la respuesta pendiente sigue recuperable.
+ assert.deepEqual(context.acks.filter(a=>a[0]==='error').map(a=>a.slice(1)),[['approve','Synthetic timeout'],['approve','Synthetic revocation']]);
 });

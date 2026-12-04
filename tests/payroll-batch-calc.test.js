@@ -158,3 +158,21 @@ test('«No liquidar este mes» se recalcula al cambiar de convenio: no arrastra 
   assert.match(src, /\$\('period'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\);/);
   assert.doesNotMatch(src, /\|\| \$\('excluded'\)\.value\.trim\(\)\) return;/);
 });
+
+test('Anular: una corrida confirmada y otra más nueva sólo calculada aparecen por separado, sin mezclarse', async () => {
+  const { batchCalcAnnulGroups } = await import('../assets/payroll-batch-calc-model.js');
+  const id = n => 'aaaaaaaa-aaaa-4aaa-8aaa-' + String(n).padStart(12, '0');
+  const wanted = new Set(Array.from({ length: 43 }, (_, i) => id(i + 1)));
+  const people = state => [...wanted].map(contractId => ({ contractId, state, allowedCommands: state === 'confirmed' ? ['annul'] : ['confirm', 'cancel'] }));
+  const newest = { run: { id: 'nueva', createdAt: '2026-12-02T10:00:00Z' }, employees: people('calculated') };
+  const older = { run: { id: 'vieja', createdAt: '2026-11-28T10:00:00Z' }, employees: people('confirmed') };
+  const found = batchCalcAnnulGroups([newest, older], wanted);
+  // Antes: «0 confirmadas y 43 calculadas» (la más nueva tapaba a la confirmada). Ahora: dos grupos, cada uno con su estado.
+  assert.deepEqual(found.groups.map(g => [g.run.id, g.command, g.state, g.contractIds.length, g.who]), [['nueva', 'cancel', 'calculated', 43, 'otra'], ['vieja', 'annul', 'confirmed', 43, null]]);
+  assert.equal(found.confirmed, 43); assert.equal(found.calculated, 43); assert.equal(found.both, 43);
+  for (const g of found.groups) assert.ok(g.command === (g.state === 'confirmed' ? 'annul' : 'cancel'), 'un grupo nunca mezcla confirmadas y calculadas');
+  // Lo calculado por quien consulta (sólo «cancel») se marca como propio; lo que no admite cambios no entra en ningún grupo.
+  const mine = batchCalcAnnulGroups([{ run: { id: 'r' }, employees: [{ contractId: id(1), state: 'calculated', allowedCommands: ['cancel'] }, { contractId: id(2), state: 'confirmed', allowedCommands: [] }, { contractId: id(99), state: 'confirmed', allowedCommands: ['annul'] }] }], wanted);
+  assert.deepEqual(mine.groups.map(g => [g.command, g.contractIds, g.who]), [['cancel', [id(1)], 'vos']]);
+  assert.equal(mine.blocked, 1); assert.equal(mine.both, 0);
+});

@@ -7,7 +7,7 @@ import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand} from './native-salary-catalog-model.js';
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
-import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE} from './card-plain.js';
+import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE, cardOutcome} from './card-plain.js';
 import {garantiaSalaryItems, garantiaProgram, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
   GARANTIA_TRAMOS, GARANTIA_AGOSTO_2026, GARANTIA_AUX} from './arraigo-garantia-compose.js';
 
@@ -151,7 +151,7 @@ export function mountArraigoGarantia(host) {
       const anything = a.proposed || b.proposed, waiting = a.waiting || b.waiting;
       const next = b.choose ? '' : anything || waiting ? ' ' + NEXT_APPROVE + (a.again ? ' Después volvé a tocar este botón para el paso siguiente.' : '')
         : /No se pudo|todavía no|falta/.test(a.text + b.text) ? '' : ' No falta nada: ya se puede calcular.';
-      status((b.choose ? 'Falta tu decisión. ' : anything ? 'Listo. ' : waiting ? 'Esperando aprobación. ' : '') + a.text + ' ' + b.text + next);
+      cardOutcome(status, (b.choose ? 'Falta tu decisión. ' : anything ? 'Listo. ' : waiting ? 'Esperando aprobación. ' : '') + a.text + ' ' + b.text + next);
     } finally { busy = false; $('go').disabled = false; }
   });
   // Valores vigentes del maestro para el mes elegido (si los hay), para no tipearlos de nuevo.

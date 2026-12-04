@@ -60,3 +60,15 @@
 .own-novelties-progress li{min-width:0}.own-novelties-progress li span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:720px){.own-novelties-progress{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.own-novelties-progress{grid-template-columns:minmax(0,1fr)}}
+/* 04/12 · Lote abierto: resumen de una línea y decisiones arriba de la tabla, grandes; la tabla se ve de a 10 filas. */
+.own-novelties-detail-line{margin:14px 0 8px;padding:10px 14px;border-radius:8px;background:#eef7f4;border-left:4px solid #14766d;color:#123d45;font-size:1.05rem;font-weight:700}
+.own-novelties-decisions{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px}
+.own-novelties .own-novelties-big{min-height:48px;padding:10px 20px;font-size:1.05rem;font-weight:700}
+.own-novelties-decisions .own-novelties-big{background:#14766d;color:#fff;border:1px solid #14766d;border-radius:8px}
+.own-novelties-decisions .own-novelties-big[data-command=cancel],.own-novelties-decisions .own-novelties-big[data-command=reject]{background:#fff;color:#8a1c12;border-color:#b42318}
+.own-novelties-decisions .own-novelties-big:disabled{opacity:.55}
+.own-novelties [data-n-draft]>[data-n-review]{margin:4px 0 12px}
+/* Áreas de Novedades: «Cargar» no muestra los lotes guardados; «Lotes» muestra sólo los lotes y su decisión. */
+@media screen{.mc-novelty-area-cargar .own-novelties [data-n-batches]{display:none}
+.mc-novelty-area-lotes .own-novelties>header,.mc-novelty-area-lotes .own-novelties>[data-n-progress],.mc-novelty-area-lotes .own-novelties [data-n-fields],.mc-novelty-area-lotes .own-novelties [data-n-restored],.mc-novelty-area-lotes .own-novelties [data-n-draft]{display:none!important}}
+@media(max-width:640px){.own-novelties-decisions .own-novelties-big{flex:1 1 100%}}

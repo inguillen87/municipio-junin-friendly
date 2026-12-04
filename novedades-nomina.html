@@ -180,6 +180,7 @@
     }
     @media print { .sidebar, .topbar, .button, .busy, .message, #entrySection { display: none !important; } .app { display: block; } main { max-width: none; padding: 0; } }
   </style>
+<style data-novelty-areas>@media screen{.mc-novelty-area-lotes #noveltyReferenceWorkspace>:not(#lotes):not(#detailPanel){display:none!important}.mc-novelty-area-lotes #noveltyReferenceWorkspace{border:0;padding:0;background:none}.mc-novelty-area-archivos #lotes,.mc-novelty-area-archivos #detailPanel{display:none!important}}</style>
 <style data-report-novelties-fix>#manualAmountEnabled{width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:0}label[for="manualAmountEnabled"]{display:flex;gap:10px;align-items:center;min-height:44px}.field input[type="checkbox"]{width:20px;height:20px}#amountPolicyHelp{display:block;margin-top:8px}</style>
 <link rel="stylesheet" href="assets/payroll-novelty-review.css">
 <link rel="stylesheet" href="assets/payroll-novelty-legajo-list.css">
@@ -243,7 +244,7 @@
 
           <details class="novelty-reference" id="noveltyReferenceWorkspace">
             <summary>Otras cargas, archivos incorporados y lotes anteriores</summary>
-            <p>Acá seguís un lote anterior, una carga por archivo o la novedad abierta desde una ficha. Para cargar novedades de todos los días usá la pestaña «Cargar novedades»: pide menos datos.</p><p><button class="button" type="button" data-novelty-jump="ownNativeBulkNovelties">Ir a Cargar novedades</button></p>
+            <p>Acá seguís un lote anterior, una carga por archivo o la novedad abierta desde una ficha. Para cargar novedades de todos los días usá «Cargar novedades a uno o varios legajos», arriba: pide menos datos.</p><p><button class="button" type="button" data-novelty-jump="ownNativeBulkNovelties">Ir a Cargar novedades</button></p>
           <section class="section" id="readOnlySection" aria-labelledby="readOnlyTitle" hidden>
             <header class="section-head"><div><span class="section-index">CONSULTA HABILITADA</span><h2 id="readOnlyTitle">Bandeja visible sin permiso de carga</h2><p>Tu perfil puede consultar la bandeja habilitada por el servidor. El detalle nominal, la auditoría y la exportación aparecen únicamente si tus capacidades efectivas los autorizan.</p></div><span class="status submitted">Sólo lectura</span></header>
           </section>
@@ -351,14 +352,14 @@
             <div class="preview" id="previewPanel" hidden>
               <header><div><h3>Previsualización antes de guardar</h3><p class="panel-note" id="previewCaption"></p></div><span class="status draft">Validación local · sin guardar</span></header>
               <section class="native-monthly-review" id="nativeMonthlyReview" hidden></section>
-              <div class="table-wrap"><table><thead><tr><th>Fila</th><th>Legajo</th><th>Concepto</th><th>Unidades</th><th>Importe</th><th>Forzado</th><th>Observación</th></tr></thead><tbody id="previewRows"></tbody></table></div>
+              <div class="table-wrap"><table><thead><tr><th>Fila</th><th>Legajo</th><th>Concepto</th><th>Unidades</th><th>Importe</th><th>Forzado</th><th>Observación</th></tr></thead><tbody id="previewRows" data-mc-pager="10" data-mc-pager-mode="more" data-mc-pager-noun="filas" data-mc-pager-placeholder="Legajo, concepto o período"></tbody></table></div>
             </div>
           </section>
 
           <section class="section" id="lotes" aria-labelledby="batchesTitle">
             <header class="section-head"><div><span class="section-index">02 · PREPARACIÓN Y REVISIÓN</span><h2 id="batchesTitle">Lotes y decisiones</h2><p>Abrí un lote para revisar sus filas, aprobarlo o consultar su historial.</p></div></header>
             <div class="empty" id="batchEmpty">No hay lotes anteriores disponibles para esta cuenta y ámbito.</div>
-            <div class="table-wrap" id="batchTable" hidden><table><thead><tr><th>Lote</th><th>Período</th><th>Liquidación</th><th>Filas</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="batchRows"></tbody></table></div>
+            <div class="table-wrap" id="batchTable" hidden><table><thead><tr><th>Lote</th><th>Período</th><th>Liquidación</th><th>Filas</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="batchRows" data-mc-pager="10" data-mc-pager-mode="more" data-mc-pager-noun="lotes" data-mc-pager-placeholder="Legajo, concepto o período"></tbody></table></div>
             <details id="monthlyDecisions" hidden><summary>Decidir varios lotes</summary></details>
             <details id="monthlyAnnul" hidden><summary>Anular lotes de novedades aprobados</summary></details>
             <details id="monthlyCorrection" hidden><summary>Corregir lotes de novedades aprobados</summary></details>
@@ -367,11 +368,11 @@
           <section class="section" id="detailPanel" aria-labelledby="detailTitle" hidden>
             <header class="section-head"><div><span class="section-index">03 · DETALLE Y AUDITORÍA</span><h2 id="detailTitle">Detalle del lote</h2><p id="detailState">—</p></div><button class="button close" id="closeDetail" type="button">Cerrar detalle</button></header>
             <div class="detail-summary"><div><span>Período</span><strong id="detailPeriod">—</strong></div><div><span>Liquidación</span><strong id="detailType">—</strong></div><div><span>Filas</span><strong id="detailCount">—</strong></div><div><span>Validaciones</span><strong id="detailIssues">—</strong></div></div>
+            <div class="detail-toolbar"><div class="field" id="rejectReasonField" hidden><label for="rejectReason">Motivo de rechazo</label><select id="rejectReason"><option value="invalid_rows">Filas inválidas</option><option value="unsupported_concept">Concepto sin homologar</option><option value="duplicate_or_conflict">Duplicado o conflicto</option></select></div><div class="detail-actions" id="detailActions"></div></div>
             <section id="savedReviewPanel" aria-label="Revisión completa del lote guardado" hidden>
               <p id="savedReviewCaption" class="panel-note"></p>
-              <div class="table-wrap" role="region" aria-label="Filas del lote guardado" tabindex="0"><table><thead><tr><th>Fila</th><th>Legajo</th><th>Concepto</th><th>Unidades</th><th>Importe</th><th>Validación</th></tr></thead><tbody id="detailRows"></tbody></table></div>
+              <div class="table-wrap" role="region" aria-label="Filas del lote guardado" tabindex="0"><table><thead><tr><th>Fila</th><th>Legajo</th><th>Concepto</th><th>Unidades</th><th>Importe</th><th>Validación</th></tr></thead><tbody id="detailRows" data-mc-pager="10" data-mc-pager-mode="more" data-mc-pager-noun="filas" data-mc-pager-placeholder="Legajo, concepto o período"></tbody></table></div>
             </section>
-            <div class="detail-toolbar"><div class="field" id="rejectReasonField" hidden><label for="rejectReason">Motivo de rechazo</label><select id="rejectReason"><option value="invalid_rows">Filas inválidas</option><option value="unsupported_concept">Concepto sin homologar</option><option value="duplicate_or_conflict">Duplicado o conflicto</option></select></div><div class="detail-actions" id="detailActions"></div></div>
             <p class="panel-note" id="detailExportNote"><strong>Excel de revisión:</strong> conserva legajos, conceptos e importes como texto exacto para abrirlos sin pérdida de precisión. El CSV es la salida técnica de integración; no lo abras y vuelvas a guardar con Excel.</p>
           </section>
           </details>

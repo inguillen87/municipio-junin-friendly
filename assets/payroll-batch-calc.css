@@ -86,3 +86,10 @@
 .mc-batch-table th,.mc-batch-table td{padding:5px 8px;border-bottom:1px solid #e3e9ec;text-align:right;white-space:nowrap}
 .mc-batch-table th:nth-child(-n+2),.mc-batch-table td:nth-child(-n+2){text-align:left}
 .mc-batch-table td:nth-child(2){white-space:normal;min-width:140px}
+/* Anular: una tarjeta por corrida, con su estado bien a la vista y su propio botón. */
+.mc-batch-run{margin:10px 0;padding:14px 16px;border:2px solid #cbd5e1;border-left-width:8px;border-radius:10px;background:#fff}
+.mc-batch-run.is-confirmed{border-left-color:#15803d}.mc-batch-run.is-calculated{border-left-color:#b45309}
+.mc-batch-run h5{margin:0 0 4px;font-size:1.1rem;color:#14303a}
+.mc-batch-run-facts{margin:0 0 8px;font-size:1.05rem}
+.mc-batch-run label{display:block;margin:6px 0}.mc-batch-run textarea{width:100%;box-sizing:border-box}
+.mc-batch-run [data-bc-annul-one]{min-height:48px;font-size:1.05rem;font-weight:800}

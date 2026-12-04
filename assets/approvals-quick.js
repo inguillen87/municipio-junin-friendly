@@ -2,6 +2,7 @@
 // Cubre lotes de novedades propias enviados, novedades fijas pendientes, propuestas de participación del período y bajas o reingresos de legajos. Cada aprobación sigue siendo una
 // decisión registrada por propuesta, con el mismo control independiente del servidor: lo que preparó esta misma cuenta
 // se muestra como «lo preparaste vos» y no se intenta aprobar.
+import {ackDone,showActionAck} from './action-ack.js';
 import {monthSelect} from './month-select.js';
 import {participationPending, decideParticipation} from './own-period-participation-model.js';
 import {periodLabel, patientRead, visibleApprovalSources} from './approvals-inbox-model.js';
@@ -200,12 +201,17 @@ host.className='mc-quick-approvals';host.dataset.cardRole='aprobar';
   for(const [i,x] of todo.entries()){$('status').textContent='Aprobando '+(i+1)+' de '+todo.length+'…';
    x.onProgress=()=>{$('status').textContent='Aprobando '+(i+1)+' de '+todo.length+' · '+x.label+': '+x.progress+'…';};
    try{await approveOne(x);x.state='ok';ok++;}catch(e){x.state='error';if(e.code==='LIFECYCLE_STALE')x.stale=true;x.message=/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo aprueba otra persona':(e.message||'No se aprobó.');}render();}
-  busy=false;$('status').textContent=ok+' de '+todo.length+' aprobados.'+(ok<todo.length?' Revisá los que quedaron marcados.':'');render();onDone?.();}
+  busy=false;$('status').textContent=ok+' de '+todo.length+' aprobados.'+(ok<todo.length?' Revisá los que quedaron marcados.':'');render();onDone?.();
+  // Acuse grande: verde si se aprobó todo; rojo con cada pendiente que no se aprobó y qué hacer.
+  const bad=todo.filter(x=>x.state==='error');
+  if(bad.length)showActionAck({tone:'error',title:'No se pudo aprobar '+(bad.length===1?'1 pendiente':bad.length+' pendientes')+(ok?' (se aprobaron '+ok+' de '+todo.length+').':'.'),detail:bad.map(x=>x.label+': '+x.message).join(' · '),todo:bad.some(x=>/lo preparaste vos/.test(x.message))?'Lo que preparaste vos lo aprueba otra persona con permiso. Para el resto, tocá «Ver pendientes» y volvé a intentar.':'Tocá «Ver pendientes» para leer todo de nuevo y volvé a intentar. Si se repite, avisá a soporte.'});
+  else if(ok)ackDone('Listo: '+(ok===1?'se aprobó 1 pendiente':'se aprobaron los '+ok+' pendientes')+'.','Ya no esperan tu decisión.');}
  // Descartar = rechazar con un motivo fijo, sólo lo que ya no aplica; la decisión queda registrada a nombre de quien toca el botón.
  async function discardOld(){if(busy)return;const old=items.filter(x=>x.stale&&x.canApprove&&x.state!=='ok');if(!old.length)return;busy=true;render();let ok=0;
   for(const [i,x] of old.entries()){$('status').textContent='Descartando '+(i+1)+' de '+old.length+'…';
    try{await approveOne({...x,decision:'reject'});x.state='ok';x.discarded=true;ok++;}catch(e){x.message=e.message||'No se descartó.';}render();}
-  busy=false;$('status').textContent=ok+' de '+old.length+' descartadas.';render();onDone?.();}
+  busy=false;$('status').textContent=ok+' de '+old.length+' descartadas.';render();onDone?.();
+  if(ok<old.length)showActionAck({tone:'error',title:'No se pudo descartar '+(old.length-ok===1?'1 pendiente':(old.length-ok)+' pendientes')+'.',detail:old.filter(x=>x.state!=='ok').map(x=>x.label+': '+x.message).join(' · '),todo:'Tocá «Ver pendientes» y volvé a intentar.'});else ackDone('Listo: '+(ok===1?'se descartó 1 pendiente que ya no aplicaba':'se descartaron '+ok+' pendientes que ya no aplicaban')+'.','Quedó registrado a tu nombre.');}
  $('discard').addEventListener('click',discardOld);
  $('load').addEventListener('click',load);$('period').addEventListener('change',load);$('approve').addEventListener('click',approveAll);
  // No consulta sola al abrir la pantalla: sus lecturas chocaban con lo que la persona estaba haciendo (503).

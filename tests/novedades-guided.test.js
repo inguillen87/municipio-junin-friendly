@@ -15,7 +15,7 @@ test('concept catalogue: codes, groups and search by code or words without perso
   assert.doesNotMatch(source, /\b\d{7,8}\b/, 'no DNI-like numbers in the catalogue');
 });
 
-test('Novedades: guided own flow, no endless roster, tabs and catalogue on every concept field', () => {
+test('Novedades: guided own flow, no endless roster, task areas and catalogue on every concept field', () => {
   const panel = fs.readFileSync('assets/own-payroll-novelties-panel.js', 'utf8');
   assert.match(panel, /filtered=!query\|\|many\?\[\]:/, 'nothing is listed until something is typed');
   assert.match(panel, /data-n-concept list="ownNoveltyConcepts"/);
@@ -25,8 +25,9 @@ test('Novedades: guided own flow, no endless roster, tabs and catalogue on every
   const page = fs.readFileSync('novedades-nomina.html', 'utf8');
   assert.match(page, /<script type="module" src="assets\/novedades-tabs.js"><\/script>/);
   const tabs = fs.readFileSync('assets/novedades-tabs.js', 'utf8');
-  assert.match(tabs, /panels: \['#ownNativeBulkNovelties'\]/);
-  assert.match(tabs, /panels: \['#noveltyReferenceWorkspace'\]/);
+  assert.match(tabs, /id: 'cargar', [^\n]*panels: \['#ownNativeBulkNovelties'\]/);
+  assert.match(tabs, /id: 'archivos', [^\n]*panels: \['#noveltyReferenceWorkspace'\]/);
+  assert.match(tabs, /import \{ mountTaskGrid \} from '\.\/task-grid\.js';/);
   assert.match(tabs, /setAttribute\('list', 'mcConceptList'\)/);
   const quickbar = fs.readFileSync('assets/workspace-quickbar.js', 'utf8');
   assert.match(quickbar, /globalThis\.mcSectionTabsReveal\?\.\(node\)/);

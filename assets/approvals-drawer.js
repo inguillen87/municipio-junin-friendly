@@ -6,6 +6,7 @@
 // convenios calculados (run-confirm-*). El servidor vuelve a validar cada decisión y la separación de funciones.
 import {approveOne,loadQuickApprovals,quickApprovalsVisible} from './approvals-quick.js';
 import {approverSummary} from './novelty-approver-model.js';
+import {ackDone,showActionAck,plainFailure} from './action-ack.js';
 import {RUN_CONFIRM_CAPS,groupNet,runConfirmGroups,runConfirmMeta,runConfirmTitle,runsToInspect} from './run-confirm-model.js';
 import {ownLiquidationCommand,ownLiquidationStates} from './own-payroll-liquidation-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
@@ -107,13 +108,16 @@ export function mountApprovalsDock({doc=document}={}){
  const paintBulk=()=>{const left=open_(),n=left.filter(x=>x.reviewed).length;bulk.disabled=busy||!left.length;all.disabled=busy||!left.length;all.checked=left.length>0&&n===left.length;bulk.textContent=confirmAll?'¿Revisaste las '+left.length+'? Tocá de nuevo para aprobarlas':n===1?'Aprobar el marcado':n?'Aprobar los '+n+' marcados':left.length>1?'Aprobar las '+left.length:'Aprobar';};
  all.addEventListener('change',()=>{for(const x of open_()){x.reviewed=all.checked;if(x.cb)x.cb.checked=all.checked;}confirmAll=false;paintBulk();});
  async function decide(list,note=status){
-  if(busy)return;busy=true;paintBulk();let ok=0;
+  if(busy)return;busy=true;paintBulk();let ok=0;const failed=[];
   for(const [i,x] of list.entries()){
    note.textContent=(list.length>1?'Aprobando '+(i+1)+' de '+list.length:'Aprobando')+'…';
    try{if(x.runs)await confirmGroup(x,{reason:'Confirmación de la liquidación de '+x.agreement+' ('+x.period+') revisada desde «Para aprobar».'});else await approveOne(x);x.state='ok';ok++;x.li?.classList.add('is-ok');if(x.cb){x.cb.checked=true;x.cb.disabled=true;}const s=x.li?.querySelector('summary');if(s)s.textContent='Aprobado';x.li?.querySelector('details')?.removeAttribute('open');}
-   catch(e){x.li?.classList.add('is-error');note.textContent=(x.runs?runConfirmTitle(x):x.label)+': '+(/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo aprueba otra persona.':e.message||'No se aprobó.');}
+   catch(e){x.li?.classList.add('is-error');const why=/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo aprueba otra persona.':e.message||'No se aprobó.';note.textContent=(x.runs?runConfirmTitle(x):x.label)+': '+why;failed.push({name:x.runs?runConfirmTitle(x):x.label,why,e});}
   }
   busy=false;if(ok){note.textContent=ok===1?'Listo: aprobado.':'Listo: '+ok+' aprobados.';doc.dispatchEvent(new CustomEvent('mc:pending-refresh'));}
+  // Acuse grande: qué quedó aprobado y, si algo falló, qué fue y qué hacer (queda hasta tocar «Entendido»).
+  if(failed.length){const f=plainFailure(failed[0].e);showActionAck({doc,tone:'error',title:failed.length===1&&!ok?'No se pudo aprobar: '+failed[0].name+'.':'No se pudo aprobar '+(failed.length===1?'1 pendiente':failed.length+' pendientes')+(ok?' (se aprobaron '+ok+').':'.'),detail:failed.map(x=>x.name+': '+(/\s/.test(x.why)?x.why:f.what)).join(' · '),todo:/lo preparaste vos/.test(failed[0].why)?'Pedile a otra persona con permiso de aprobar que lo apruebe.':f.todo});}
+  else if(ok)ackDone(ok===1?'Listo: se aprobó '+(list[0].runs?runConfirmTitle(list[0]):list[0].label)+'.':'Listo: se aprobaron '+ok+' pendientes.','Ya no esperan tu decisión.',{doc});
   paintCounts();paintBulk();
  }
  bulk.addEventListener('click',()=>{const left=open_(),marked=left.filter(x=>x.reviewed);if(marked.length){confirmAll=false;return decide(marked);}if(!confirmAll){confirmAll=true;paintBulk();return;}confirmAll=false;decide(left);});
