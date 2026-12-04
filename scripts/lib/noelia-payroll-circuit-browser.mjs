@@ -37,6 +37,8 @@ export async function createNoeliaCircuitBrowser({handlers,env,getCurrent,qa,out
     res.json=value=>{
     if(kind!=='run'&&req.method==='POST'&&value.ok&&req.headers['idempotency-key']){writes.push({kind,key:req.headers['idempotency-key'],receipt:value.data});if(drop){drop=false;res.statusCode=503;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:false,error:'Respuesta sintética interrumpida después de conservar el lote.'}));return res;}}
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify(value));return res;};await handlers[kind](req,res);return;}
+   // Firma del recibo oficial (309): el esquema sintético no la tiene; el servidor real contesta «no instalada» y el recibo sale como copia.
+   if(url.pathname==='/api/internal-own-receipt-signature'&&url.searchParams.get('resource')==='official'){json(503,{ok:false,code:'OWN_RECEIPT_SIGNATURE_NOT_INSTALLED',error:'La firma del recibo oficial todavía no está instalada en este municipio (migración 309).'});return;}
    if(url.pathname.startsWith('/api/')){json(503,{ok:false,error:'API ajena al circuito no disponible en esta prueba sintética.'});return;}
    const base=path.join(root,'public'),file=path.resolve(base,'.'+decodeURIComponent(url.pathname));if(req.method!=='GET'||!file.startsWith(base+path.sep)||!/\.(html|js|css|png|svg|webp)$/.test(file)||!fs.existsSync(file)){res.writeHead(404).end();return;}
    res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'image/svg+xml'}).end(fs.readFileSync(file));
