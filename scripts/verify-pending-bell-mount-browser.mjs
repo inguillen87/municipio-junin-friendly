@@ -22,11 +22,15 @@ const html = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="v
 const browser = await chromium.launch({headless: true});
 try {
   async function open(scenario) {
-    const context = await browser.newContext({viewport: {width: 1366, height: 800}, locale: 'es-AR', reducedMotion: 'reduce', serviceWorkers: 'block'}), asked = [];
+    const context = await browser.newContext({viewport: {width: 1366, height: 800}, locale: 'es-AR', reducedMotion: 'reduce', serviceWorkers: 'block'}), asked = [], pulses = [];
     await context.route('**/*', route => {
       const req = route.request(), u = new URL(req.url());
       if (u.origin !== origin) return route.abort();
       if (u.pathname === '/') return route.fulfill({status: 200, contentType: 'text/html', body: html.replace('__ACTIONS__', scenario.actionsClass ?? 'top-actions')});
+      // Pulso de «Para aprobar» (316): se anota aparte. Sin escenario responde 503 como un municipio sin la 316 instalada.
+      if (u.pathname === '/api/internal-approvals-pulse') { pulses.push(req.method() + ' ' + (req.headers()['if-none-match'] ?? ''));
+        const r = scenario.pulse?.() ?? {status: 503, body: {ok: false, code: 'APPROVALS_PULSE_UNAVAILABLE'}};
+        return route.fulfill({status: r.status, contentType: 'application/json', headers: r.etag ? {etag: r.etag} : {}, body: r.status === 304 ? '' : JSON.stringify(r.body)}); }
       if (u.pathname.startsWith('/api/')) {
         asked.push(req.method() + ' ' + u.pathname + u.search);
         if (u.pathname === '/api/internal-auth') return route.fulfill({status: scenario.session ? 200 : 401, contentType: 'application/json', body: JSON.stringify(scenario.session ? auth(scenario.caps) : {ok: false})});
@@ -43,7 +47,7 @@ try {
     const page = await context.newPage(); page.setDefaultTimeout(10000);
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/40[134]|503/.test(m.text())) errors.push(m.text()); });
     await page.goto(origin + '/'); await page.waitForFunction(() => document.readyState === 'complete'); await page.waitForTimeout(600);
-    return {context, page, asked};
+    return {context, page, asked, pulses};
   }
 
   // 1. Con sesión, permisos y una revisión pendiente más una decisión reciente
@@ -86,6 +90,31 @@ try {
   await s.page.locator('.mc-bell-button').waitFor(); await s.page.waitForFunction(() => document.querySelector('.mc-bell-badge')?.textContent === '1');
   check(await s.page.locator('.topbar-actions > [data-pending-bell-host]').count() === 1, 'en Inicio la campanita queda en la barra superior y avisa lo que espera a la cuenta');
   await s.page.screenshot({path: path.join(output, 'campanita-inicio.png')});
+  check(s.pulses.length === 1, 'sin la 316 instalada el pulso responde 503 una vez y se aparta: la campanita funciona igual');
+  await s.context.close();
+
+  // 6. Tiempo real sin F5: dos pestañas del mismo navegador; otra persona prepara una propuesta del maestro salarial.
+  //    Una sola pestaña pregunta el pulso; al cambiar la huella las dos releen y muestran el aviso sin recargar.
+  let changed = false; const T1 = '1'.repeat(64), T2 = '2'.repeat(64);
+  const live = {session: true, caps: CAPS, body: {ok: true, data: pending([], [])}, circuits: {}, pulse: () => {
+    const token = changed ? T2 : T1, etag = '"ap1-' + token + '"';
+    return {status: 200, etag, body: {ok: true, data: {token}}}; }};
+  s = await open(live);
+  const second = await s.context.newPage(); second.setDefaultTimeout(10000); second.on('pageerror', e => errors.push(e.message));
+  await second.goto(origin + '/'); await second.waitForFunction(() => document.readyState === 'complete');
+  for (const p of [s.page, second]) await p.waitForFunction(() => document.querySelector('.mc-bell-button') && document.querySelector('.mc-bell-button').getAttribute('aria-label') !== 'Pendientes: consultando');
+  check(await s.page.locator('.mc-bell-badge').isHidden() && await second.locator('.mc-bell-badge').isHidden(), 'al abrir no hay nada pendiente en ninguna pestaña');
+  await s.page.waitForTimeout(3000);
+  check(s.pulses.length === 1 && s.pulses.every(p => p.startsWith('GET ')), 'con dos pestañas abiertas pregunta el pulso una sola (candado del navegador), por GET');
+  const before = s.asked.filter(a => a.startsWith('GET /api/internal-native-salary?')).length;
+  changed = true; live.circuits['/api/internal-native-salary'] = masterWaiting;
+  const started = Date.now();
+  await Promise.all([s.page, second].map(p => p.waitForFunction(() => document.querySelector('.mc-bell-badge')?.textContent === '1', null, {timeout: 30000})));
+  const took = Date.now() - started;
+  check(took <= 25000, 'el aviso aparece solo en las dos pestañas antes de 25 s, sin F5 (' + Math.round(took / 1000) + ' s)');
+  const after = s.asked.filter(a => a.startsWith('GET /api/internal-native-salary?')).length;
+  check(after - before === 2, 'cada pestaña relee los circuitos una sola vez por cambio');
+  check(s.pulses.length <= 3 && s.pulses.slice(1).every(p => p.endsWith('"ap1-' + T1 + '"') || p.endsWith('"ap1-' + T2 + '"')), 'las consultas siguientes mandan la huella conocida (If-None-Match)');
   await s.context.close();
 
   // 6. No responde nada: no dice «no hay nada»

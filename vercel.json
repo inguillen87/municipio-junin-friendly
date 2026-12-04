@@ -133,6 +133,9 @@
     },
     "api/internal-own-payroll-program.js": {
       "maxDuration": 300
+    },
+    "api/internal-approvals-pulse.js": {
+      "maxDuration": 10
     }
   },
   "rewrites": [

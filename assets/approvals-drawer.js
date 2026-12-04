@@ -82,7 +82,7 @@ export function mountApprovalsDock({doc=document}={}){
   open.setAttribute('aria-label','Para aprobar: '+(mine===null?'consultando':mine===1?'1 pendiente':mine+' pendientes'));
   waiting.textContent='Esperando a otra persona'+(loadedAt?' ('+others+')':'');waiting.hidden=loadedAt>0&&others===0;
  };
- doc.addEventListener('mc:pending-counts',e=>{if(loadedAt)return;bellMine=approverSummary(e.detail?.circuits).total;paintCounts();});
+ doc.addEventListener('mc:pending-counts',e=>{const total=approverSummary(e.detail?.circuits).total;if(loadedAt){if(loadedAt===1)bellMine=total;return;}bellMine=total;paintCounts();});
  function row(x,{run=false}={}){
   const li=el('li','mc-approve-row'),head=el('div','mc-approve-head');
   head.append(el('span','mc-approve-kind',KIND[run?'run':x.kind]??'Pendiente'),el('span','mc-approve-what',run?runTitle(x,x.net):x.label));
@@ -133,8 +133,14 @@ export function mountApprovalsDock({doc=document}={}){
  const show=focusOthers=>{if(!dialog.open)dialog.showModal();if(!loadedAt||Date.now()-loadedAt>120000)load();(focusOthers?$('[data-others] h3'):$('h2')).scrollIntoView({block:'start'});};
  open.addEventListener('click',()=>show(false));waiting.addEventListener('click',()=>show(true));
  $('.mc-approve-close').addEventListener('click',()=>dialog.close());
+ // Lista vencida por un cambio avisado mientras se revisaba: al cerrar, el número vuelve a ser el de la campanita.
+ dialog.addEventListener('close',()=>{if(loadedAt===1&&!busy){loadedAt=0;paintCounts();}});
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
- doc.addEventListener('mc:pending-refresh',()=>{if(!dialog.open)loadedAt=0;});
+ // Cerrado: el número vuelve a salir de la campanita. Abierto y con un cambio avisado por el pulso (otra persona preparó
+ // o decidió algo): la lista se vuelve a leer sola, salvo mientras aprueba o si la persona está revisando un renglón
+ // (algo marcado «Lo revisé» o un detalle abierto); en ese caso se relee al volver a abrirla.
+ doc.addEventListener('mc:pending-refresh',e=>{if(!dialog.open){loadedAt=0;return;}if(e?.detail?.source!=='pulse')return;
+  if(busy||confirmAll||[...groups,...items].some(x=>x.reviewed&&x.state!=='ok')||dialog.querySelector('details.mc-approve-detail[open]')){loadedAt=1;return;}load();});
  // Sólo para cuentas que aprueban algo: sin circuitos ni confirmación de liquidaciones no aparece.
  (async()=>{
   // Los permisos salen del control de acceso que ya cargó la página (sin otra consulta); si no está, de la sesión.

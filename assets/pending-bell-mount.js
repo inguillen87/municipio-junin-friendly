@@ -10,6 +10,7 @@ import {salaryConditionsPending} from './own-contract-salary-conditions-pending.
 import {SALARY_CONDITIONS_READ} from './own-contract-salary-conditions-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
 import {circuitFacts, bellAlerts, rosterAlerts, loadThresholds, ALERTS_HREF, ALERT_ROSTER} from './smart-alerts-model.js';
+import {startApprovalsPulse} from './approvals-pulse.js';
 
 export const PENDING_BELL_READERS = Object.freeze([
   Object.freeze({key: 'condiciones', title: 'Condiciones salariales', href: '/nomina#condiciones', url: '/api/internal-own-contract-salary-conditions?resource=pending', capabilities: SALARY_CONDITIONS_READ, parse: salaryConditionsPending}),
@@ -141,7 +142,9 @@ async function getJson(url) {
 }
 
 /** Monta la campanita en la barra superior si hay sesión y al menos un circuito que la cuenta pueda consultar. Si no, no muestra nada. */
-export async function startPendingBell(doc = document, read = getJson, {retry = (fn, ms) => setTimeout(fn, ms), settled = pageSettled} = {}) {
+// Pulso (316): sólo en la página real; las pruebas pasan su propio documento y no arrancan consultas.
+const defaultPulse = doc => doc === globalThis.document ? startApprovalsPulse({doc}) : null;
+export async function startPendingBell(doc = document, read = getJson, {retry = (fn, ms) => setTimeout(fn, ms), settled = pageSettled, pulse = defaultPulse} = {}) {
   const actions = doc.querySelector('.topbar .top-actions, .topbar .topbar-actions');
   if (!actions || actions.querySelector('[data-pending-bell-host]')) return null;
   let access; try { access = ownRunWorkspaceAccess(await read('/api/internal-auth')); } catch { return null; }
@@ -174,6 +177,9 @@ export async function startPendingBell(doc = document, read = getJson, {retry = 
   // «Tenés N cosas para aprobar» arriba de todo). Sin nombres, legajos ni fundamentos.
   const announced = async () => { const r = await reading.read(); try { doc.dispatchEvent(new CustomEvent('mc:pending-counts', {detail: {circuits: r.circuits.map(c => ({key: c.key, title: c.title, href: c.href, count: c.count ?? null, reviewable: c.reviewable ?? null, error: c.error === true}))}})); } catch { /* sólo aviso */ } return r; };
   bell = mountPendingBell({host, accountKey: await pendingBellAccountKey(access.key), read: announced, inboxHref: sources.length ? '/nomina#resumen' : '', alertsHref: ALERTS_HREF});
+  // Tiempo real sin F5: con circuitos de aprobación, una pestaña por navegador pregunta cada 20 s si algo cambió y, si
+  // cambió, dispara «mc:pending-refresh» (la campanita relee, «Para aprobar» y Novedades se repintan con la nueva cuenta).
+  if (sources.length || readers.length) { try { pulse(doc); } catch { /* sin pulso: la campanita sigue como antes */ } }
   return bell;
 }
 
