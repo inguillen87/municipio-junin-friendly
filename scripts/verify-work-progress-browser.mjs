@@ -30,12 +30,16 @@ $('#go').addEventListener('click',async()=>{window.__clicks=(window.__clicks||0)
  for(let i=0;i<6;i++)await read(i);await fetch('/api/slow?ms=700');$('#st').textContent='Listo: el maestro y el programa ya tienen diciembre.';$('#go').disabled=false;});
 $('#parts').addEventListener('click',async()=>{for(let p=1;p<=5;p++){$('#st2').textContent='Conservando el mes entero: parte '+p+' de 5…';await fetch('/api/slow?ms=450');}$('#st2').textContent='Mes conservado en 5 partes.';});
 $('#long').addEventListener('click',async()=>{$('#st3').textContent='Comparando contra GRH: validando la corrida propia, la fuente GRH y la unión por legajo…';await fetch('/api/slow?ms=4200');$('#st3').textContent='Comparación lista.';});
-$('#bare').addEventListener('click',async()=>{await fetch('/api/slow?ms=2200');});
+$('#bare').addEventListener('click',async()=>{window.__bare=(window.__bare||0)+1;await fetch('/api/slow?ms=2200');});
+// Resumen + bandeja: la pantalla deshabilita «Actualizar» mientras consulta; otro panel recorre pedidos todo el tiempo.
+$('#sum').addEventListener('click',async()=>{window.__sum=(window.__sum||0)+1;$('#sum').disabled=true;try{await fetch('/api/slow?ms=250');await fetch('/api/slow?ms=250');}finally{$('#sum').disabled=false;}});
+window.__inbox=async()=>{window.__inboxOn=true;while(window.__inboxOn){await fetch('/api/slow?ms=180');await new Promise(r=>setTimeout(r,Math.random()*40));}};
 </script></head><body style="margin:0;font-family:Inter,system-ui,sans-serif;background:#f6f5f0">
 <main style="max-width:760px;margin:0 auto;padding:16px">
 <section class="mc-quick-approvals" id="dec"><h3>Preparar diciembre 2026</h3><div class="mc-quick-row"><button type="button" class="button" id="go">Revisar y preparar el paso que falta</button> <button type="button" class="button secondary">Cargar novedades de OSEP para la segunda liquidación</button></div><p role="status" aria-live="polite" id="st"></p></section>
 <section id="rec"><h3>Recibos del mes entero</h3><button type="button" class="button" id="parts">Conservar el mes entero</button><p role="status" aria-live="polite" id="st2"></p></section>
 <section id="grh"><h3>Comparar contra GRH</h3><button type="button" class="button" id="long">Comparar</button><p role="status" aria-live="polite" id="st3"></p></section>
+<section id="resumen"><h3>Resumen</h3><button type="button" class="button" id="sum">Actualizar</button></section>
 <section id="banco"><h3>Banco</h3><div class="actions"><button type="button" class="button" id="bare">Preparar el archivo del banco</button></div></section>
 <section id="quiet"><p role="status" id="st4">Elegí un período…</p></section>
 </main></body></html>`;
@@ -59,9 +63,7 @@ try{
  const go=p.locator('#go');const width=(await go.boundingBox()).width;
  await go.click();await p.waitForFunction(()=>document.querySelector('#go').getAttribute('aria-busy')==='true',null,{timeout:1500});
  assert.equal(Math.round((await go.boundingBox()).width),Math.round(width),'el botón no cambia de ancho');
- await go.evaluate(b=>{b.disabled=false;});await go.click();await go.evaluate(b=>{b.disabled=true;});
- assert.equal(await p.evaluate(()=>window.__clicks),1,'un segundo clic sobre el botón trabajando no hace nada');
- checks.push('el botón queda «trabajando» (aria-busy) al instante, con el mismo ancho, y no acepta un segundo clic');
+ checks.push('el botón queda «trabajando» (aria-busy) al instante y con el mismo ancho');
 
  // 2. Barra determinada con páginas.
  const strip=p.locator('#dec .mc-work');
@@ -78,6 +80,22 @@ try{
  await p.waitForFunction(()=>document.querySelector('#st').textContent.startsWith('Listo'),null,{timeout:8000});
  await p.waitForFunction(()=>!document.querySelector('#dec .mc-work')&&document.querySelector('#go').getAttribute('aria-busy')===null,null,{timeout:3000});
  checks.push('al terminar se retira la barra y el botón vuelve a estar disponible');
+ // Doble clic: un botón que la pantalla no deshabilita descarta el segundo clic mientras su propio pedido sigue en curso;
+ // terminado ese pedido, un clic nuevo es voluntario.
+ const bare=p.locator('#bare');await bare.click();await p.waitForFunction(()=>document.querySelector('#bare').getAttribute('aria-busy')==='true',null,{timeout:1500});
+ await bare.click();assert.equal(await p.evaluate(()=>window.__bare),1,'un segundo clic mientras sigue su propio pedido no hace nada');
+ await p.waitForFunction(()=>document.querySelector('#bare').getAttribute('aria-busy')===null,null,{timeout:5000});
+ await bare.click();assert.equal(await p.evaluate(()=>window.__bare),2,'terminado su pedido, un clic nuevo se atiende');
+ await p.waitForFunction(()=>document.querySelector('#bare').getAttribute('aria-busy')===null,null,{timeout:5000});
+ checks.push('doble clic: se descarta sólo mientras sigue el pedido propio del botón; terminado, el clic nuevo se atiende');
+ // Con otro panel pidiendo sin parar, «Actualizar» no hereda sus pedidos: al volver a habilitarse se libera y el clic se atiende.
+ await p.evaluate(()=>{window.__inbox();});await p.waitForTimeout(300);
+ for(let round=1;round<=3;round++){
+  await p.click('#sum');await p.waitForFunction(n=>window.__sum===n&&!document.querySelector('#sum').disabled,round,{timeout:5000});
+  assert.equal(await p.evaluate(()=>document.querySelector('#sum').getAttribute('aria-busy')),null,'re-habilitado por la pantalla, se libera al instante (vuelta '+round+')');
+ }
+ await p.evaluate(()=>{window.__inboxOn=false;});
+ checks.push('con otro panel recorriendo pedidos, «Actualizar» no hereda los suyos: re-habilitado se libera y cada clic se atiende (3 de 3)');
 
  // 3. «parte X de N» leído del estado.
  await p.click('#parts');await p.locator('#rec .mc-work').waitFor({state:'visible',timeout:2500});

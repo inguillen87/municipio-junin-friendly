@@ -66,3 +66,56 @@ export function workValueText({stage='',done=null,total=null,elapsedMs=0}={}){
  const head=stage?String(stage).replace(/(?:…|\.\.\.)$/,''):'Trabajando';
  return head+(share===null?'':', '+Math.round(share*100)+' %')+', '+workElapsedText(elapsedMs).replace(/^hace /,'empezó hace ');
 }
+
+// Botón «trabajando»: a quién pertenece cada pedido a /api/ (sin DOM, para probarlo solo).
+// Un botón queda trabajando sólo por los pedidos que nacieron de SU clic: los que empiezan mientras se atiende ese clic
+// (mismo turno del navegador) y los que continúan uno propio apenas termina (la pantalla lee la respuesta y pide la
+// parte siguiente). Nunca hereda pedidos de otro panel (por ejemplo la bandeja que recorre corridas mientras tanto).
+// Si la pantalla lo deshabilitó y lo vuelve a habilitar, se libera en el acto. El doble clic se descarta sólo mientras
+// su propio pedido sigue en curso.
+export const WORK_CONTINUE_MS=120;   // un pedido que empieza hasta acá después de terminar uno propio lo continúa
+export const WORK_STUCK_DISABLED_MS=8000;
+export function createButtonWork({now=()=>Date.now(),continueMs=WORK_CONTINUE_MS,stuckMs=WORK_STUCK_DISABLED_MS}={}){
+ const entries=new Map();let clickTask=null;
+ const tracker={
+  entries,
+  /** Clic voluntario. {blocked:true} si su propio pedido sigue en curso (doble clic); si no, empieza la tarea del clic
+   *  y {release:true} indica que había que liberar el «trabajando» anterior. */
+  click(button,{disabled=false,inputs=''}={}){
+   const e=entries.get(button);
+   if(e&&e.requests.size>0&&!(e.sawDisabled&&!disabled)&&e.inputs===inputs)return{blocked:true,release:false};
+   if(e)entries.delete(button);
+   clickTask={button,at:now(),inputs};
+   return{blocked:false,release:!!e};
+  },
+  /** Terminó el turno del clic: lo que empiece después ya no nace de él (salvo continuación de un pedido propio). */
+  clickDone(button){if(!button||clickTask?.button===button)clickTask=null;},
+  /** Empieza el pedido `id`. Devuelve el botón que recién pasa a «trabajando» (o null). */
+  start(id){
+   const t=now();
+   if(clickTask){
+    let e=entries.get(clickTask.button),created=null;
+    if(!e){e={since:clickTask.at,requests:new Set(),lastEnd:-Infinity,last:t,sawDisabled:false,inputs:clickTask.inputs};entries.set(clickTask.button,e);created=clickTask.button;}
+    e.requests.add(id);e.last=t;return created;
+   }
+   for(const e of entries.values())if(t-e.lastEnd<=continueMs){e.requests.add(id);e.last=t;}
+   return null;
+  },
+  end(id){const t=now();for(const e of entries.values())if(e.requests.delete(id)){e.lastEnd=t;e.last=t;}},
+  /** La pantalla cambió `disabled`. true: hay que liberarlo ya (lo había deshabilitado y lo volvió a habilitar). */
+  disabledChanged(button,disabled){
+   const e=entries.get(button);if(!e)return false;
+   if(disabled){e.sawDisabled=true;return false;}
+   return e.sawDisabled;
+  },
+  /** ¿Se libera ahora? (ciclo periódico) */
+  settled(button,{disabled=false,connected=true,fresh=false}={}){
+   const e=entries.get(button);if(!e)return false;if(!connected)return true;
+   if(disabled){e.sawDisabled=true;return e.requests.size===0&&now()-e.last>stuckMs&&!fresh;}
+   if(e.sawDisabled)return true;
+   return e.requests.size===0&&now()-e.last>=continueMs;
+  },
+  delete(button){return entries.delete(button);},
+ };
+ return tracker;
+}

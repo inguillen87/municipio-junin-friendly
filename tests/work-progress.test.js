@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {workCountIn,workDurationText,workElapsedText,workRemainingMs,workShare,workSlowNotice,workValueText,workingText,WORK_SLOW_AFTER_MS} from '../assets/work-progress-model.js';
+import {createButtonWork,WORK_CONTINUE_MS,workCountIn,workDurationText,workElapsedText,workRemainingMs,workShare,workSlowNotice,workValueText,workingText,WORK_SLOW_AFTER_MS} from '../assets/work-progress-model.js';
 import {reportWork,withPageProgress,WORK_PROGRESS_EVENT} from '../assets/work-progress-bus.js';
 import {ownReadInOrder} from '../assets/own-payroll-read-pool.js';
 
@@ -96,4 +96,44 @@ test('el componente es accesible, respeta movimiento reducido y nunca es un indi
  for(const f of ['work-progress-bus.js','work-progress-model.js','work-progress.js','work-progress.css'])assert.ok(build.includes(`'assets/${f}'`),f);
  assert.match(build,/<script type="module" src="\/assets\/work-progress\.js"><\/script>/);
  assert.match(fs.readFileSync('assets/mc-activity-bar.js','utf8'),/mc:api-activity/);
+});
+
+// Resumen + bandeja (Noelia, 04/12): la bandeja recorre corridas mientras el resumen consulta; al terminar el resumen, tocar
+// «Actualizar» tiene que atenderse siempre. Antes el botón heredaba pedidos de la bandeja y descartaba el clic.
+test('botón trabajando: sólo hereda los pedidos de su clic; re-habilitado se libera y el clic se atiende', () => {
+ let t=1000;const now=()=>t;const work=createButtonWork({now});const update={id:'actualizar'};let id=0;
+ // Clic: la pantalla deshabilita el botón y pide la sesión en el mismo turno.
+ assert.deepEqual(work.click(update),{blocked:false,release:false});
+ const auth=++id;assert.equal(work.start(auth),update,'el pedido del clic lo pone a trabajar');work.disabledChanged(update,true);work.clickDone(update);
+ // La bandeja pide por su cuenta mientras tanto: no es del botón.
+ t+=40;const inbox1=++id;assert.equal(work.start(inbox1),null);
+ t+=30;work.end(auth);
+ t+=5;const boot=++id;work.start(boot);                       // continuación inmediata del pedido propio
+ t+=WORK_CONTINUE_MS+50;const inbox2=++id;work.start(inbox2);    // la bandeja, lejos de cualquier fin propio
+ const e=work.entries.get(update);
+ assert.deepEqual([...e.requests],[boot],'sólo su sesión y su lectura; ningún pedido de la bandeja');
+ assert.equal(work.click(update,{disabled:true}).blocked,true,'mientras sigue su propio pedido, el doble clic se descarta');
+ t+=20;work.end(boot);
+ // La pantalla lo vuelve a habilitar con la bandeja todavía en curso: se libera en el acto.
+ assert.equal(work.disabledChanged(update,false),true,'re-habilitado después de deshabilitarlo: liberar ya');
+ assert.equal(work.settled(update,{disabled:false}),true);
+ work.delete(update);
+ assert.deepEqual(work.click(update),{blocked:false,release:false},'el clic sobre «Actualizar» se atiende');
+ work.clickDone(update);work.end(inbox1);work.end(inbox2);
+});
+
+test('botón trabajando: sin deshabilitar, descarta el doble clic sólo mientras su pedido sigue; una continuación cuenta', () => {
+ let t=0;const now=()=>t;const work=createButtonWork({now});const b={};let id=0;
+ work.click(b,{inputs:'2026'});const first=++id;work.start(first);work.clickDone(b);
+ assert.equal(work.click(b,{inputs:'2026'}).blocked,true,'mismo pedido en curso: el doble clic se descarta');
+ t+=50;work.end(first);t+=10;const part=++id;work.start(part);
+ assert.deepEqual([...work.entries.get(b).requests],[part],'la parte siguiente continúa el pedido propio');
+ assert.equal(work.settled(b,{disabled:false}),false,'sigue trabajando mientras su parte sigue');
+ t+=30;work.end(part);
+ assert.equal(work.settled(b,{disabled:false}),false,'margen breve por si pide la parte siguiente');
+ t+=WORK_CONTINUE_MS;assert.equal(work.settled(b,{disabled:false}),true);
+ assert.equal(work.click(b,{inputs:'2026'}).blocked,false,'terminado su pedido, un clic nuevo se atiende');
+ const again=++id;work.start(again);work.clickDone(b);
+ // Otro año elegido mientras sigue el anterior: es otro pedido y se atiende.
+ assert.deepEqual(work.click(b,{inputs:'2025'}),{blocked:false,release:true});
 });
