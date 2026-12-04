@@ -7,6 +7,7 @@ import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand} from './native-salary-catalog-model.js';
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
+import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE} from './card-plain.js';
 import {garantiaSalaryItems, garantiaProgram, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
   GARANTIA_TRAMOS, GARANTIA_AGOSTO_2026, GARANTIA_AUX} from './arraigo-garantia-compose.js';
 
@@ -36,17 +37,17 @@ export async function garantiaStep(period, values) {
   const programme = ownProgramBootstrap(await getJson('/api/internal-own-payroll-program?resource=bootstrap'));
   const def = programme.program.definition; if (!def) throw new Error('No hay programa vigente.');
   if (next.report.parametersAdded || next.report.parametersClosed || next.report.definitionsAdded) {
-    if (salary.proposals.some(p => p.status === 'pending')) return {step: 'wait', text: 'Hay una propuesta del maestro pendiente. Que otra persona la apruebe en «Aprobar todo» y volvé a tocar el botón.'};
+    if (salary.proposals.some(p => p.status === 'pending')) return {step: 'wait', again: true, text: 'los mínimos del maestro salarial ya están preparados y esperan aprobación.'};
     await post('/api/internal-native-salary', salaryCommand({command: 'propose', scopeVersion: salary.scopeVersion, baseVersion: salary.catalog.version, classificationVersion: salary.classification.version, proposalId: null, proposalSha256: null,
       items: next.items, reviewConfirmed: false, reason: 'Garantía provincial docente desde ' + period + ': mínimos garantizados por tramo y coeficiente neto ' + values.coefficient + ' como parámetros (antes en la planilla 195 de la oficina).'}));
-    return {step: 'salary', text: 'Paso 1 de 2 listo: se propusieron ' + next.report.parametersAdded + ' parámetros y ' + next.report.definitionsAdded + ' definiciones en el maestro. Que otra persona lo apruebe; después volvé a tocar el botón.'};
+    return {step: 'salary', text: 'paso 1 de 2: se prepararon ' + next.report.parametersAdded + ' mínimos y coeficientes y ' + next.report.definitionsAdded + ' conceptos en el maestro salarial.'};
   }
-  if (def.rules.some(r => r.code === GARANTIA_AUX.difference && r.validUntil == null)) return {step: 'done', text: 'Listo: el maestro tiene los mínimos de ' + period + ' y el programa ya calcula la garantía. Cuando la DGE cambie el mínimo, cargá el mes nuevo acá.'};
-  if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'Hay una propuesta de programa pendiente. Que otra persona la apruebe o la descarte en «Aprobar todo».'};
+  if (def.rules.some(r => r.code === GARANTIA_AUX.difference && r.validUntil == null)) return {step: 'done', text: 'al día: el maestro tiene los mínimos de ' + period + ' y las reglas ya calculan la garantía. Cuando la DGE cambie el mínimo, cargá el mes nuevo acá.'};
+  if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'la regla de la garantía ya está preparada y espera aprobación.'};
   const prog = garantiaProgram(def, {period});
   await post('/api/internal-own-payroll-program', ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
     program: prog.definition, reviewConfirmed: false, reason: 'Garantía provincial docente calculada desde ' + period + ' en ' + prog.report.agreements.join('; ') + '. La novedad 195/199 del mes, si se carga, sigue mandando.'}, programme.salaryCatalog.items));
-  return {step: 'program', text: 'Paso 2 de 2 listo: garantía calculada en ' + prog.report.agreements.join('; ') + '.' + (prog.report.excludedFromBase.length ? ' Fuera de la base (dependen de la garantía): ' + prog.report.excludedFromBase.join('; ') + '.' : '') + ' Que otra persona lo apruebe en «Aprobar todo».'};
+  return {step: 'program', text: 'paso 2 de 2: se preparó la regla que calcula la garantía en ' + prog.report.agreements.join('; ') + '.' + (prog.report.excludedFromBase.length ? ' Fuera de la base (dependen de la garantía): ' + prog.report.excludedFromBase.join('; ') + '.' : '')};
 }
 
 // Recibos mensuales del mes: cierres propios (sólo la mensual) o, si el mes se liquidó en GRH, su recibo mensual.
@@ -89,43 +90,69 @@ const nextMonth = () => { const d = new Date(); return d.getFullYear() + '-' + S
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 export function mountArraigoGarantia(host) {
   if (!host || host.dataset.agMounted) return null; host.dataset.agMounted = '';
-  host.className = 'mc-quick-approvals';
+  host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
   const g = GARANTIA_AGOSTO_2026;
-  host.innerHTML = '<header><h3>Arraigo y garantía docentes</h3><p>Antes se calculaban en Excel y se importaban como TXT. La garantía provincial (195, y 199 con 20 años o más en Jardines) la calcula el programa con los mínimos del mes; el arraigo municipal (97) sale del cierre de la J55 como lote de novedades del segundo legajo. Cada paso lo aprueba otra persona en «Aprobar todo».</p></header>'
-    + '<fieldset><legend>Garantía provincial: mínimos garantizados del mes (DGE)</legend><label>Desde el mes <input type="month" data-ag-period value="' + nextMonth() + '"></label>'
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Arraigo y garantía docentes</h3>' + cardWhat({
+      sirve: 'Para pagar a los docentes la garantía provincial (195, y 199 con 20 años o más en Jardines) y el arraigo municipal (97) sin la planilla de Excel ni el archivo TXT de antes.',
+      hace: 'En orden, lo que falte: 1) guarda los mínimos garantizados del mes (DGE) en el maestro salarial; 2) prepara la regla que calcula la garantía; 3) con el cierre de la J55 del mes, calcula el arraigo y carga las novedades del segundo legajo (J42). Si el porcentaje de arraigo de alguien no coincide con su antigüedad, te pide elegir antes de cargar. No liquida ni paga nada.',
+      impacta: 'En el recibo de los docentes de los convenios 5, 12, 13 y 14 (garantía) y en el segundo legajo J42 de Jardines (arraigo 97).',
+      sigue: 'Otra persona revisa y aprueba cada paso en «Para aprobar». Si falta otro paso, volvé a tocar este botón después de la aprobación.'})
+    + '</header><fieldset><legend>Datos de la garantía provincial: mínimos garantizados del mes (DGE)</legend><label>Desde el mes <input type="month" data-ag-period value="' + nextMonth() + '"></label>'
     + GARANTIA_TRAMOS.map(t => ' <label>' + esc(t.label) + ' <input inputmode="decimal" data-ag-min="' + t.tramo + '" value="' + g.minimums[t.tramo] + '"></label>').join('')
-    + ' <label>Coeficiente neto <input inputmode="decimal" data-ag-coef value="' + g.coefficient + '"></label><p data-ag-current></p>'
-    + '<div class="mc-quick-row"><button type="button" class="button" data-ag-go>Revisar y preparar el paso que falta</button></div></fieldset>'
-    + '<fieldset><legend>Arraigo municipal (97)</legend><label>Mes <input type="month" data-ag-aperiod value="' + nextMonth() + '"></label> <label>Antigüedad municipal al <input type="date" data-ag-ref value="' + new Date().getFullYear() + '-06-30"></label>'
-    + '<div class="mc-quick-row"><button type="button" class="button secondary" data-ag-prep>Calcular el arraigo</button> <button type="button" class="button" data-ag-load hidden>Cargar el lote</button></div><div data-ag-review></div></fieldset>'
-    + '<p role="status" aria-live="polite" data-ag-status></p>';
+    + ' <label>Coeficiente neto <input inputmode="decimal" data-ag-coef value="' + g.coefficient + '"></label><p data-ag-current></p></fieldset>'
+    + '<fieldset><legend>Datos del arraigo municipal (97)</legend><label>Mes <input type="month" data-ag-aperiod value="' + nextMonth() + '"></label> <label>Antigüedad municipal al <input type="date" data-ag-ref value="' + new Date().getFullYear() + '-06-30"></label><div data-ag-review></div></fieldset>'
+    + '<div class="mc-quick-row"><button type="button" class="button mc-big-action" data-ag-go>Preparar arraigo y garantía docentes</button></div>'
+    + '<p class="mc-big-status" role="status" aria-live="polite" data-ag-status>Revisá los datos de arriba y tocá el botón: prepara lo que falte y te dice qué sigue.</p>';
   const $ = s => host.querySelector('[data-ag-' + s + ']'), status = t => { $('status').textContent = t; };
-  let busy = false, prepared = null;
-  const guard = (btn, fn) => btn.addEventListener('click', async () => { if (busy) return; busy = true; btn.disabled = true; try { await fn(); } catch (e) { status(e.message || 'No se pudo completar el paso.'); } finally { busy = false; btn.disabled = false; } });
-  guard($('go'), async () => {
-    const period = $('period').value; if (!/^\d{4}-\d{2}$/.test(period)) throw new Error('Elegí el mes.');
+  // Lista de porcentajes ya mostrada para elegir: con el mismo mes y fecha, el segundo toque carga lo elegido.
+  let busy = false, shown = null;
+  async function garantia() {
+    const period = $('period').value; if (!/^\d{4}-\d{2}$/.test(period)) return {text: 'Garantía: falta elegir «Desde el mes».'};
     const values = {minimums: Object.fromEntries(GARANTIA_TRAMOS.map(t => [t.tramo, host.querySelector('[data-ag-min="' + t.tramo + '"]').value.trim().replace(',', '.')])), coefficient: $('coef').value.trim().replace(',', '.')};
-    status('Leyendo el maestro y el programa…');
-    const r = await garantiaStep(period, values); status(r.text);
-  });
-  guard($('prep'), async () => {
-    const period = $('aperiod').value; if (!/^\d{4}-\d{2}$/.test(period)) throw new Error('Elegí el mes.');
-    status('Leyendo el cierre de la J55, el mes anterior y el padrón…');
-    prepared = await arraigoPrepare(period, $('ref').value);
-    const choose = prepared.review.filter(x => x.generated && x.scalePercent != null);
-    const other = prepared.review.filter(x => !(x.generated && x.scalePercent != null));
-    $('review').innerHTML = (choose.length ? '<p>El porcentaje del mes anterior no coincide con la escala por los años del padrón. Elegí cuál usar:</p><table><thead><tr><th>Legajo J55</th><th>Mes anterior</th><th>Escala (padrón)</th></tr></thead><tbody>'
-      + choose.map(x => '<tr><td>' + esc(x.legajo) + '</td><td><label><input type="radio" name="ag-' + esc(x.legajo) + '" value="' + x.previousPercent + '" checked> ' + x.previousPercent + ' %</label></td><td><label><input type="radio" name="ag-' + esc(x.legajo) + '" value="' + x.scalePercent + '"> ' + x.scalePercent + ' %</label></td></tr>').join('') + '</tbody></table>' : '')
-      + (other.length ? '<p>Sin renglón (revisar):</p><ul>' + other.map(x => '<li>Legajo ' + esc(x.legajo) + ': ' + esc(x.reason) + '</li>').join('') + '</ul>' : '');
-    $('load').hidden = !prepared.rows.length;
-    status(prepared.rows.length + ' renglones de arraigo calculados para ' + period + '. Revisá la lista y tocá «Cargar el lote».');
-  });
-  guard($('load'), async () => {
-    if (!prepared) return;
-    const overrides = {}; for (const i of host.querySelectorAll('[data-ag-review] input[type=radio]:checked')) overrides[i.name.slice(3)] = Number(i.value);
-    const n = await arraigoLoad($('aperiod').value, prepared, overrides);
-    $('load').hidden = true; prepared = null;
-    status(n ? 'Lote de arraigo con ' + n + ' renglones enviado; otra persona lo aprueba en «Aprobar todo».' : 'Nadie tiene arraigo positivo: no hace falta lote.');
+    status('Garantía: leyendo el maestro salarial y las reglas…');
+    try {
+      const r = await garantiaStep(period, values);
+      return {proposed: r.step === 'salary' || r.step === 'program', waiting: r.step === 'wait', again: r.step === 'salary' || r.again === true, text: 'Garantía: ' + r.text};
+    } catch (e) { return {text: 'Garantía: ' + plainError(e, 'preparar la garantía')}; }
+  }
+  async function arraigo() {
+    const period = $('aperiod').value, ref = $('ref').value; if (!/^\d{4}-\d{2}$/.test(period)) return {text: 'Arraigo: falta elegir el mes.'};
+    try {
+      status('Arraigo: revisando si el lote de ' + period + ' ya está cargado…');
+      const boot = await getJson('/api/internal-own-payroll-novelties?resource=bootstrap'); ownNoveltyBootstrap(boot);
+      const already = await loadedNoveltyLot(getJson, boot, {periodMonth: period + '-01', payrollType: 'monthly', match: v => String(v.conceptSourceId) === '97' && String(v.observation ?? '').startsWith('Arraigo municipal ' + period)});
+      if (already) { $('review').replaceChildren(); shown = null; return {waiting: already === 'submitted', text: 'Arraigo: el lote de ' + period + ' ya estaba cargado' + (already === 'approved' ? ' y aprobado.' : ' y espera aprobación.')}; }
+      status('Arraigo: leyendo el cierre de la J55, el mes anterior y el padrón…');
+      let prepared;
+      try { prepared = await arraigoPrepare(period, ref); }
+      catch (e) { if (/No hay cierre mensual propio/.test(e.message || '')) return {text: 'Arraigo: todavía no se puede calcular ' + period + ': falta cerrar la liquidación de la J55 de ese mes. Volvé a tocar el botón cuando esté cerrada.'}; throw e; }
+      const choose = prepared.review.filter(x => x.generated && x.scalePercent != null);
+      const other = prepared.review.filter(x => !(x.generated && x.scalePercent != null));
+      const key = period + '|' + ref + '|' + choose.map(x => x.legajo).join(',');
+      if (choose.length && shown !== key) {
+        $('review').innerHTML = '<p><strong>Elegí el porcentaje de arraigo de estas personas:</strong> el del mes anterior no coincide con el que corresponde por los años del padrón.</p><table><thead><tr><th>Legajo J55</th><th>Mes anterior</th><th>Por antigüedad (padrón)</th></tr></thead><tbody>'
+          + choose.map(x => '<tr><td>' + esc(x.legajo) + '</td><td><label><input type="radio" name="ag-' + esc(x.legajo) + '" value="' + x.previousPercent + '" checked> ' + x.previousPercent + ' %</label></td><td><label><input type="radio" name="ag-' + esc(x.legajo) + '" value="' + x.scalePercent + '"> ' + x.scalePercent + ' %</label></td></tr>').join('') + '</tbody></table>'
+          + (other.length ? '<p>Sin arraigo (revisar):</p><ul>' + other.map(x => '<li>Legajo ' + esc(x.legajo) + ': ' + esc(x.reason) + '</li>').join('') + '</ul>' : '');
+        shown = key;
+        return {choose: true, text: 'Arraigo: falta tu decisión. ' + choose.length + ' persona(s) tienen dos porcentajes posibles: elegí en la lista de arriba y volvé a tocar el botón para cargar el lote.'};
+      }
+      const overrides = {}; for (const i of host.querySelectorAll('[data-ag-review] input[type=radio]:checked')) overrides[i.name.slice(3)] = Number(i.value);
+      status('Arraigo: cargando el lote de ' + period + '…');
+      const n = await arraigoLoad(period, prepared, overrides);
+      shown = null;
+      $('review').innerHTML = other.length ? '<p>Sin arraigo (revisar):</p><ul>' + other.map(x => '<li>Legajo ' + esc(x.legajo) + ': ' + esc(x.reason) + '</li>').join('') + '</ul>' : '';
+      return {proposed: n > 0, text: n ? 'Arraigo: se cargó el lote de ' + period + ' con ' + n + ' renglones.' : 'Arraigo: nadie tiene arraigo positivo en ' + period + ': no hace falta lote.'};
+    } catch (e) { return {text: 'Arraigo: ' + plainError(e, 'preparar el arraigo')}; }
+  }
+  $('go').addEventListener('click', async () => {
+    if (busy) return; busy = true; $('go').disabled = true;
+    try {
+      const a = await garantia(), b = await arraigo();
+      const anything = a.proposed || b.proposed, waiting = a.waiting || b.waiting;
+      const next = b.choose ? '' : anything || waiting ? ' ' + NEXT_APPROVE + (a.again ? ' Después volvé a tocar este botón para el paso siguiente.' : '')
+        : /No se pudo|todavía no|falta/.test(a.text + b.text) ? '' : ' No falta nada: ya se puede calcular.';
+      status((b.choose ? 'Falta tu decisión. ' : anything ? 'Listo. ' : waiting ? 'Esperando aprobación. ' : '') + a.text + ' ' + b.text + next);
+    } finally { busy = false; $('go').disabled = false; }
   });
   // Valores vigentes del maestro para el mes elegido (si los hay), para no tipearlos de nuevo.
   const show = async () => { try { const s = await readSalary(); const p = garantiaParameters(s.catalog.items, $('period').value); const known = GARANTIA_TRAMOS.filter(t => p.minimums[t.tramo]);

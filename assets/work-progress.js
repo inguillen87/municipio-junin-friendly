@@ -233,7 +233,12 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
   const d=event.detail;if(!d)return;
   const sameWork=state.work&&state.work.id===d.id;
   state.work=d.end?null:{...d,at:now()};
-  let entry=sameWork&&state.workOwner&&!state.workOwner.controller.ended&&state.strips.get(state.workOwner.anchor)===state.workOwner?state.workOwner:null;
+  // El aviso va a la barra de la tarjeta del último botón tocado que sigue trabajando: el dueño anterior sólo se conserva si
+  // está en esa zona (otra lectura con el mismo id, por ejemplo la de otra tarjeta al abrir la página, no se queda la barra).
+  const owner=state.workOwner,last=state.lastClick&&state.buttons.has(state.lastClick.button)?regionOf(state.lastClick.button):null;
+  const inLast=e=>!last||last.contains(e.controller.element);
+  let entry=sameWork&&owner&&!owner.controller.ended&&state.strips.get(owner.anchor)===owner&&inLast(owner)?owner:null;
+  if(!entry&&last)for(const e of state.strips.values())if(!e.controller.ended&&last.contains(e.controller.element))entry=e;
   if(!entry)for(const [button] of state.buttons){const region=regionOf(button);for(const e of state.strips.values())if(!e.controller.ended&&region?.contains(e.controller.element))entry=e;}
   entry??=newest();
   if(!entry){const button=[...state.buttons.keys()].at(-1);if(button){tick();entry=newest();}}

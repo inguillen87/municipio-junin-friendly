@@ -10,6 +10,7 @@ import {agreementWorkingTimeBootstrap,prepareAgreementWorkingTime} from './own-a
 import {seniorityBootstrap,prepareSeniority,seniorityPending} from './own-salary-seniority-model.js';
 import {workingTimeBootstrap,prepareWorkingTime,workingTimePending} from './own-contract-working-time-model.js';
 import {periodLabel,patientRead} from './approvals-inbox-model.js';
+import {cardWhat,plainError,ensureCardStyles} from './card-plain.js';
 import {januarySeniority} from './own-seniority-year-end.js';
 
 export function previousMonth(period){const [y,m]=period.split('-').map(Number);return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');}
@@ -103,18 +104,26 @@ export async function prepareMonth(to,{onProgress}={}){
 
 export function mountMonthPrepare(host){
  if(!host||host.dataset.monthPrepareMounted)return null;host.dataset.monthPrepareMounted='';
- host.className='mc-quick-approvals mc-month-prepare';
- host.innerHTML='<header><h3>Preparar el mes siguiente</h3><p>Copia lo aprobado del mes anterior (condiciones, familia, antigüedad y jornada) para el mes que elijas. Después otra persona lo aprueba con «Aprobar todo».</p></header>'
-  +'<div class="mc-quick-row"><label>Mes a preparar <input type="month" data-mp-period></label><button type="button" class="button" data-mp-go>Preparar</button></div>'
-  +'<progress data-mp-bar max="6" value="0" hidden></progress><p role="status" aria-live="polite" data-mp-status></p><ul class="mc-quick-list" data-mp-list></ul>';
+ ensureCardStyles(host.ownerDocument);
+ host.className='mc-quick-approvals mc-month-prepare';host.dataset.cardRole='preparar';
+ host.innerHTML='<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Preparar el mes siguiente</h3>'+cardWhat({
+   sirve:'Para que el mes nuevo arranque con los mismos datos aprobados del mes anterior y se pueda calcular sin cargarlos de nuevo.',
+   hace:'Copia lo aprobado del mes anterior al mes que elijas: antigüedad, título e insalubridad; docencia, vivienda y base de días; datos familiares; horas por convenio; antigüedad reconocida y jornada. Lo que ya está preparado no se repite. No liquida ni paga nada.',
+   impacta:'En el recibo del mes elegido de cada persona: adicionales por antigüedad, título, insalubridad, asignaciones familiares y horas.',
+   sigue:'Otra persona revisa y aprueba lo copiado en «Aprobar todo». Recién ahí se puede calcular el mes.'})
+  +'</header><div class="mc-quick-row"><label>Mes a preparar <input type="month" data-mp-period></label> <button type="button" class="button mc-big-action" data-mp-go>Preparar el mes siguiente</button></div>'
+  +'<progress data-mp-bar max="6" value="0" hidden></progress><p class="mc-big-status" role="status" aria-live="polite" data-mp-status>Elegí el mes y tocá el botón: copia lo que falte y te dice qué sigue.</p><ul class="mc-quick-list" data-mp-list></ul>';
  const $=s=>host.querySelector('[data-mp-'+s+']');let busy=false;
  const now=new Date();$('period').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
  const li=(text,cls)=>{const x=document.createElement('li');if(cls)x.className=cls;x.textContent=text;return x;};
- $('go').addEventListener('click',async()=>{if(busy)return;const to=$('period').value;if(!/^\d{4}-\d{2}$/.test(to))return;busy=true;$('go').disabled=true;$('bar').hidden=false;$('bar').value=0;$('list').replaceChildren();
+ $('go').addEventListener('click',async()=>{if(busy)return;const to=$('period').value;if(!/^\d{4}-\d{2}$/.test(to)){$('status').textContent='Falta elegir el mes. QUÉ HACER: elegí «Mes a preparar» y volvé a tocar el botón.';return;}busy=true;$('go').disabled=true;$('bar').hidden=false;$('bar').value=0;$('list').replaceChildren();
   try{const r=await prepareMonth(to,{onProgress:(text,steps)=>{$('status').textContent=text;$('bar').value=steps.length;}});
    $('list').replaceChildren(...r.steps.map(s=>li(s.name+': '+(s.prepared?s.prepared+' preparado'+(s.prepared===1?'':'s'):'nada nuevo')+(s.skipped?' · '+s.skipped+' ya estaba'+(s.skipped===1?'':'n'):'')+(s.failed.length?' · '+s.failed.length+' con problema: '+s.failed[0]:''),s.failed.length?'is-error':'is-ok')));
-   $('status').textContent='Listo. Ahora otra persona entra a «Aprobar todo», elige '+periodLabel(to)+' y aprueba.';}
-  catch(e){$('status').textContent=e.message;}
+   const made=r.steps.reduce((a,s)=>a+s.prepared,0),failed=r.steps.filter(s=>s.failed.length).map(s=>s.name);
+   $('status').textContent=(made?'Listo. Se prepararon '+made+' datos de '+periodLabel(to)+' (detalle abajo). AHORA: otra persona (no vos) entra a «Aprobar todo», elige '+periodLabel(to)+' y aprueba.'
+     :'Todo al día. '+periodLabel(to)+' ya tenía todo preparado o aprobado: no hizo falta copiar nada.')
+    +(failed.length?' Con problema: '+failed.join(', ')+' (detalle abajo). QUÉ HACER: volvé a tocar el botón; si se repite, avisá a soporte.':'');}
+  catch(e){$('status').textContent=plainError(e,'preparar '+periodLabel(to));}
   finally{busy=false;$('go').disabled=false;$('bar').value=6;}});
  return {};
 }

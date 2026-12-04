@@ -22,10 +22,31 @@ test('cuenta sólo lo que esta cuenta puede decidir; un circuito sin respuesta n
 test('las tarjetas de Novedades dicen para quién son y no repiten el mismo botón', () => {
  const read=f=>fs.readFileSync('assets/'+f,'utf8');
  assert.match(read('approvals-quick.js'),/dataset\.cardRole='aprobar'[\s\S]*Para quien aprueba/);
- for(const f of ['sac-prepare-panel.js','docentes-enable-panel.js','diciembre-2026-panel.js'])assert.match(read(f),/dataset\.cardRole = 'preparar'[\s\S]*Para quien prepara · lo aprueba otra persona/,f);
- const labels=['docentes-enable-panel.js','diciembre-2026-panel.js'].map(f=>read(f).match(/data-(?:doc|dec)-go>([^<]+)</)[1]);
- assert.deepEqual(labels,['Preparar docentes y aguinaldo','Preparar diciembre 2026']);
- assert.doesNotMatch(read('docentes-enable-panel.js')+read('diciembre-2026-panel.js'),/Revisar y preparar el paso que falta/);
+ const cards=['sac-prepare-panel.js','docentes-enable-panel.js','diciembre-2026-panel.js','arraigo-garantia-panel.js','grh-coexistence-panel.js','month-prepare.js'];
+ for(const f of cards){
+  const src=read(f);
+  assert.match(src,/dataset\.cardRole ?= ?'preparar'[\s\S]*Para quien prepara · lo aprueba otra persona/,f);
+  // Las cuatro preguntas a la vista, un solo botón grande y el resultado en letra grande.
+  if(f!=='docentes-enable-panel.js')assert.match(src,/cardWhat\(\{[\s\S]*sirve:[\s\S]*hace:[\s\S]*impacta:[\s\S]*sigue:/,f);
+  const card=src.slice(src.search(/dataset\.cardRole ?= ?'preparar'/));assert.equal((card.slice(0,card.indexOf('addEventListener')).match(/<button /g)||[]).length,1,f+': una sola acción por tarjeta');
+  assert.match(src,/class="button mc-big-action"/,f);assert.match(src,/class="mc-big-status" role="status"/,f);
+ }
+ const labels=cards.map(f=>read(f).match(/data-(?:sac|doc|dec|ag|grh|mp)-go>([^<]+)</)[1]);
+ assert.deepEqual(labels,['Preparar el aguinaldo del semestre','Preparar docentes y aguinaldo','Preparar diciembre 2026','Preparar arraigo y garantía docentes','Preparar el redondeo como GRH','Preparar el mes siguiente']);
+ assert.equal(new Set(labels).size,labels.length,'ningún botón se repite');
+ assert.doesNotMatch(cards.map(read).join(''),/Revisar y preparar el paso que falta|Cargar novedades de OSEP para la segunda liquidación/);
+ const plain=read('card-plain.js');
+ assert.match(plain,/<dt>Para qué sirve<\/dt>[\s\S]*<dt>Qué hace<\/dt>[\s\S]*<dt>Dónde impacta<\/dt>[\s\S]*<dt>Qué sigue<\/dt>/);
+ assert.match(plain,/AHORA: otra persona \(no vos\) entra en «Para aprobar» y toca «Aprobar todo lo que revisé»/);
  assert.match(read('pending-bell-mount.js'),/mc:pending-counts/);
  assert.doesNotMatch(read('pending-bell-mount.js').match(/const announced[^\n]+/)[0],/name|legajo|reason|actor/i,'el aviso lleva sólo cantidades');
+});
+
+test('los errores de las tarjetas dicen qué pasó y qué hacer, sin códigos', async () => {
+ const {plainError}=await import('../assets/card-plain.js');
+ const coded=plainError(Object.assign(new Error('OWN_NOVELTY_CONTRACT_INVALID'),{code:'OWN_NOVELTY_CONTRACT_INVALID',status:422}),'preparar el aguinaldo');
+ assert.doesNotMatch(coded,/[A-Z]{3,}_[A-Z_]+/);assert.match(coded,/^No se pudo preparar el aguinaldo\. .+ QUÉ HACER: /);
+ assert.match(plainError(new TypeError('Failed to fetch'),'x'),/No hay conexión[\s\S]*QUÉ HACER: Revisá la conexión/);
+ assert.match(plainError(Object.assign(new Error('x'),{status:403}),'x'),/no tiene permiso/);
+ assert.match(plainError(Object.assign(new Error('No hay programa vigente.'),{status:400}),'preparar diciembre'),/^No se pudo preparar diciembre\. No hay programa vigente\. QUÉ HACER:/);
 });

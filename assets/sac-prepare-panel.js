@@ -5,6 +5,7 @@ import {sourceReportCatalog, payrollSourceReport} from './payroll-source-report-
 import {grhStatementLinesExpand} from './own-grh-comparison-model.js';
 import {sacPrepare, sacNoveltyRows, sacSemesterMonths, sacStatementsFromOwnClose, SAC_GRH_TYPES, SAC_OWN_TYPES} from './sac-prepare-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
+import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE} from './card-plain.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const money = c => (Number(c) / 100).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -72,43 +73,50 @@ export async function readSemester(period) {
 export function mountSacPrepare(host) {
   if (!host || host.dataset.sacMounted) return null; host.dataset.sacMounted = '';
   host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
-  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Preparar aguinaldo</h3><p>Toma la mejor remuneración del semestre (993 + 169 + 195 sin retroactivos, sumando todas las liquidaciones del mes salvo el bono) y los días liquidados menos suspensión, inasistencias y licencia sin goce, como GRH, y carga las novedades del aguinaldo para que otra persona las apruebe.</p></header>'
-    + '<div class="mc-quick-row"><label>Aguinaldo de <select data-sac-period></select></label><button type="button" class="button secondary" data-sac-read>Ver bases</button> <button type="button" class="button" data-sac-load hidden>Cargar novedades del aguinaldo</button></div>'
-    + '<p role="status" aria-live="polite" data-sac-status></p><div data-sac-table></div>';
+  host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Preparar aguinaldo</h3>' + cardWhat({
+      sirve: 'Para pagar el aguinaldo (medio aguinaldo de junio o de diciembre) a cada persona, calculado igual que GRH.',
+      hace: 'Lee los recibos del semestre, toma la mejor remuneración de cada persona (conceptos 993 + 169 + 195, sin retroactivos ni bono) y los días trabajados (menos suspensión, inasistencias y licencia sin goce), y carga las novedades del aguinaldo. Muestra abajo la lista de lo que cargó. No liquida ni paga nada.',
+      impacta: 'En el recibo de aguinaldo de cada persona (concepto 3) y en su obra social adicional (682). Los docentes se calculan aparte, con sus reglas.',
+      sigue: 'Otra persona revisa y aprueba el lote en «Para aprobar». Después se calcula en «Calcular», tipo aguinaldo.'})
+    + '</header><div class="mc-quick-row"><label>Aguinaldo de <select data-sac-period></select></label> <button type="button" class="button mc-big-action" data-sac-go>Preparar el aguinaldo del semestre</button></div>'
+    + '<p class="mc-big-status" role="status" aria-live="polite" data-sac-status>Elegí el semestre y tocá el botón: calcula, carga las novedades y te dice qué sigue.</p><div data-sac-table></div>';
   const $ = s => host.querySelector('[data-sac-' + s + ']');
   const y = new Date().getFullYear();
   for (const p of [y + '-12', y + '-06', (y - 1) + '-12']) $('period').append(new Option(p.endsWith('12') ? 'diciembre ' + p.slice(0, 4) : 'junio ' + p.slice(0, 4), p));
-  let prepared = null, busy = false;
+  let busy = false;
   const status = t => { $('status').textContent = t; };
-  $('read').addEventListener('click', async () => {
-    if (busy) return; busy = true; $('load').hidden = true; prepared = null; $('table').replaceChildren(); status('Leyendo los recibos del semestre…');
+  const label = p => (p.endsWith('12') ? 'diciembre ' : 'junio ') + p.slice(0, 4);
+  $('go').addEventListener('click', async () => {
+    if (busy) return; busy = true; $('go').disabled = true; $('table').replaceChildren();
+    const period = $('period').value;
     try {
-      const period = $('period').value, months = await readSemester(period);
-      if (!months.length) throw new Error('No hay recibos mensuales incorporados para ese semestre.');
-      prepared = sacPrepare({period, months});
+      status('Revisando si el aguinaldo de ' + label(period) + ' ya está cargado…');
+      const boot = await getJson('/api/internal-own-payroll-novelties?resource=bootstrap'); ownNoveltyBootstrap(boot);
+      const already = await loadedNoveltyLot(getJson, boot, {periodMonth: period + '-01', payrollType: 'sac', match: v => String(v.conceptSourceId) === '3' && String(v.observation ?? '').startsWith('Aguinaldo ' + period)});
+      if (already) { status('Todo al día. El aguinaldo de ' + label(period) + ' ya estaba cargado' + (already === 'approved' ? ' y aprobado. No falta nada: ya se puede calcular en «Calcular», tipo aguinaldo.' : ' y espera aprobación. ' + NEXT_APPROVE)); return; }
+      status('Leyendo los recibos del semestre…');
+      const months = await readSemester(period);
+      if (!months.length) { status('Todavía no se puede: no hay recibos mensuales incorporados para el semestre de ' + label(period) + '. QUÉ HACER: incorporá los recibos (o cerrá los meses en MuniControl) y volvé a tocar el botón.'); return; }
+      const prepared = sacPrepare({period, months});
+      if (prepared.missingMonths.length) { status('Todavía no se puede: faltan los recibos de ' + prepared.missingMonths.join(', ') + '. No se cargó nada. QUÉ HACER: incorporá esos meses (o cerralos en MuniControl) y volvé a tocar el botón.'); return; }
+      if (!prepared.rows.length) { status('No hay a quién pagarle aguinaldo en ese semestre: nadie tiene remuneración. No se cargó nada.'); return; }
+      const {rows, missing} = sacNoveltyRows(prepared, boot.subjects);
+      if (!rows.length) { status('No se cargó nada: ninguna persona del semestre está registrada en MuniControl. QUÉ HACER: avisá a soporte.'); return; }
+      status('Cargando ' + rows.length + ' novedades del aguinaldo…');
+      const body = {command: 'prepare', periodMonth: prepared.period + '-01', payrollType: 'sac', rows, reviewConfirmed: true};
+      prepareOwnNoveltyReview(boot, body);
+      const saved = await post(body), snap = saved.snapshot;
+      await post({command: 'submit', batchId: snap.id, expectedRevision: snap.revision, reasonReference: null, reviewConfirmed: true});
       const table = el('table', 'mc-table'), head = el('tr');
       for (const h of ['Legajo', 'Mejor mes', 'Mejor remuneración', 'Días', 'Aguinaldo estimado']) head.append(el('th', null, h));
       table.append(head);
       for (const r of prepared.rows) { const tr = el('tr'); for (const v of [r.legajo, r.bestMonth, money(r.bestCents), r.days, money(r.sacCents)]) tr.append(el('td', null, v)); table.append(tr); }
       $('table').replaceChildren(table);
       const total = prepared.rows.reduce((a, r) => a + BigInt(r.sacCents), 0n);
-      status(prepared.rows.length + ' personas, total estimado $ ' + money(total.toString()) + '. ' + (prepared.missingMonths.length ? 'Faltan los recibos de ' + prepared.missingMonths.join(', ') + ': volvé a preparar cuando estén incorporados. ' : '') + (prepared.excluded.length ? prepared.excluded.length + ' quedan fuera (docentes o sin remuneración en el semestre).' : ''));
-      $('load').hidden = prepared.missingMonths.length > 0 || !prepared.rows.length;
-    } catch (e) { status(e.message); } finally { busy = false; }
-  });
-  $('load').addEventListener('click', async () => {
-    if (busy || !prepared) return; busy = true; status('Cargando el lote del aguinaldo…');
-    try {
-      const boot = await getJson('/api/internal-own-payroll-novelties?resource=bootstrap'); ownNoveltyBootstrap(boot);
-      const {rows, missing} = sacNoveltyRows(prepared, boot.subjects);
-      if (!rows.length) throw new Error('Ninguna persona del semestre está registrada en MuniControl.');
-      const body = {command: 'prepare', periodMonth: prepared.period + '-01', payrollType: 'sac', rows, reviewConfirmed: true};
-      prepareOwnNoveltyReview(boot, body);
-      const saved = await post(body), snap = saved.snapshot;
-      await post({command: 'submit', batchId: snap.id, expectedRevision: snap.revision, reasonReference: null, reviewConfirmed: true});
-      $('load').hidden = true;
-      status('Listo: lote de aguinaldo con ' + rows.length + ' filas enviado. Otra persona lo aprueba en «Aprobar todo»' + (missing.length ? '. Sin registro en MuniControl: legajos ' + missing.join(', ') + '.' : '.'));
-    } catch (e) { status(e.message); } finally { busy = false; }
+      status('Listo. Se cargó el aguinaldo de ' + label(period) + ' para ' + prepared.rows.length + ' personas, total estimado $ ' + money(total.toString()) + ' (lista abajo).'
+        + (prepared.excluded.length ? ' ' + prepared.excluded.length + ' quedan fuera (docentes, que se calculan con sus reglas, o sin remuneración).' : '')
+        + (missing.length ? ' Legajos sin registro en MuniControl: ' + missing.join(', ') + '.' : '') + ' ' + NEXT_APPROVE);
+    } catch (e) { status(plainError(e, 'preparar el aguinaldo')); } finally { busy = false; $('go').disabled = false; }
   });
   return host;
 }

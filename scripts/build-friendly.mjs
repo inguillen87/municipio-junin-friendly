@@ -660,6 +660,7 @@ const shellFiles = [
   'assets/approvals-inbox-model.js',
   'assets/approvals-inbox.js',
   'assets/approvals-quick.js',
+  'assets/card-plain.js',
   'assets/sac-prepare-model.js',
   'assets/sac-prepare-panel.js',
   'assets/docentes-enable-panel.js',
