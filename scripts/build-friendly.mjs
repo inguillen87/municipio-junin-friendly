@@ -89,6 +89,7 @@ const shellFiles = [
   'assets/pending-bell.js',
   'assets/pending-bell.css',
   'assets/pending-bell-mount.js',
+  'assets/approvals-pulse.js',
   'assets/own-contract-salary-conditions-panel.css',
   'assets/own-contract-family-payroll-facts-model.js',
   'assets/own-contract-family-payroll-facts-workspace.js',
