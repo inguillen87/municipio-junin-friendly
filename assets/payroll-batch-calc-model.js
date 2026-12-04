@@ -129,6 +129,18 @@ export function batchCalcPeople(rows, agreement) {
   }
   return [...seen.values()].sort((a, b) => Number(a.legajo) - Number(b.legajo));
 }
+// «No liquidar este mes» al cambiar de convenio o de mes: lo sugerido antes (los que no se liquidaron la última vez en el
+// convenio anterior) se descarta y se recalcula para el convenio nuevo; de lo agregado a mano queda sólo lo que sigue
+// activo en ese convenio. `people`: personas activas del convenio nuevo (null si el padrón no está leído: no se filtra).
+// `saved`: lo recordado para el convenio nuevo ({legajos, period}) o null.
+export function batchCalcExcludedSuggestion({ current = [], suggested = [], saved = null, people = null } = {}) {
+  const active = Array.isArray(people) ? new Set(people.map(p => canon(p.legajo))) : null;
+  const keep = l => LEGAJO.test(l) && (!active || active.has(l));
+  const before = new Set(suggested.map(canon));
+  const manual = [...new Set(current.map(canon))].filter(l => !before.has(l) && keep(l));
+  const offer = saved && Array.isArray(saved.legajos) ? [...new Set(saved.legajos.map(canon))].filter(l => keep(l) && !manual.includes(l)) : [];
+  return { legajos: [...manual, ...offer], suggested: offer, period: offer.length ? (saved.period ?? null) : null };
+}
 const fold = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // Busca por número de legajo (desde el comienzo) o por palabras del nombre, sin importar tildes ni mayúsculas.
 export function batchCalcSearch(people, query, { limit = 8, skip = [] } = {}) {

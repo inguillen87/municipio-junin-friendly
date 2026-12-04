@@ -131,3 +131,30 @@ test('the light run states read keeps only states and commands, and rejects an i
   assert.throws(() => ownLiquidationStates({ ...base, employees: [{ ...base.employees[0], allowedCommands: ['annul'] }] }));
   assert.throws(() => ownLiquidationStates({ ...base, effects: { ...base.effects, periodClosed: true } }));
 });
+
+test('«No liquidar este mes» se recalcula al cambiar de convenio: no arrastra lo sugerido del anterior', async () => {
+  const { batchCalcExcludedSuggestion, batchCalcPeople } = await import('../assets/payroll-batch-calc-model.js');
+  const rows = [
+    { contractId: id(1), legajo: '501', agreement: 'ORQUESTAS INFANTILES', status: 'active' },
+    { contractId: id(2), legajo: '502', agreement: 'ORQUESTAS INFANTILES', status: 'active' },
+    { contractId: id(3), legajo: '601', agreement: 'HORAS CATEDRAS DEP', status: 'active' },
+    { contractId: id(4), legajo: '602', agreement: 'HORAS CATEDRAS DEP', status: 'active' },
+    { contractId: id(5), legajo: '603', agreement: 'HORAS CATEDRAS DEP', status: 'active' },
+  ];
+  // Orquestas: se sugirió 501 (la última vez no se liquidó) y la persona agregó a mano 502.
+  const orq = batchCalcExcludedSuggestion({ current: [], suggested: [], saved: { legajos: ['501'], period: '2026-10' }, people: batchCalcPeople(rows, 'ORQUESTAS INFANTILES') });
+  assert.deepEqual(orq, { legajos: ['501'], suggested: ['501'], period: '2026-10' });
+  // Cambia a Horas Cátedra DEP: 501 (sugerido de Orquestas) y 502 (manual, no activo en DEP) se van; entran los sugeridos de DEP.
+  const dep = batchCalcExcludedSuggestion({ current: ['501', '502'], suggested: orq.suggested, saved: { legajos: ['601', '603', '999'], period: '2026-11' }, people: batchCalcPeople(rows, 'HORAS CATEDRAS DEP') });
+  assert.deepEqual(dep, { legajos: ['601', '603'], suggested: ['601', '603'], period: '2026-11' });
+  // Lo agregado a mano que sigue activo en el convenio nuevo se conserva, sin duplicar con la sugerencia.
+  const back = batchCalcExcludedSuggestion({ current: ['601', '602'], suggested: ['601'], saved: { legajos: ['602'], period: '2026-11' }, people: batchCalcPeople(rows, 'HORAS CATEDRAS DEP') });
+  assert.deepEqual(back, { legajos: ['602'], suggested: [], period: null });
+  // Sin nada recordado para el convenio nuevo: no queda nada del anterior.
+  assert.deepEqual(batchCalcExcludedSuggestion({ current: ['501'], suggested: ['501'], saved: null, people: batchCalcPeople(rows, 'HORAS CATEDRAS DEP') }), { legajos: [], suggested: [], period: null });
+  // La tarjeta recalcula al cambiar convenio y mes (ya no se saltea cuando la lista tiene algo).
+  const src = fs.readFileSync('assets/payroll-batch-calc.js', 'utf8');
+  assert.match(src, /\$\('agreement'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\);/);
+  assert.match(src, /\$\('period'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\);/);
+  assert.doesNotMatch(src, /\|\| \$\('excluded'\)\.value\.trim\(\)\) return;/);
+});

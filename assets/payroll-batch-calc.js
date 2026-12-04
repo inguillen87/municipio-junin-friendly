@@ -3,7 +3,7 @@
 // referencia de intento, igual que una corrida hecha desde «Calcular».
 import { OWN_RUN_COMMAND_VERSION, ownRunCommand } from './own-payroll-run-model.js';
 import { OWN_RUN_FULL_JSON } from './own-payroll-response.js';
-import { batchCalcAgreements, batchCalcLegajos, batchCalcMoney, batchCalcPeople, batchCalcPlan, batchCalcSearch, batchCalcSum, batchCalcTotals, batchCalcType, batchCalcUndoRuns, batchCalcUndoScan, BATCH_CALC_TYPES } from './payroll-batch-calc-model.js';
+import { batchCalcAgreements, batchCalcExcludedSuggestion, batchCalcLegajos, batchCalcMoney, batchCalcPeople, batchCalcPlan, batchCalcSearch, batchCalcSum, batchCalcTotals, batchCalcType, batchCalcUndoRuns, batchCalcUndoScan, BATCH_CALC_TYPES } from './payroll-batch-calc-model.js';
 import { ownLiquidationCommand, ownLiquidationStates } from './own-payroll-liquidation-model.js';
 import { fetchOwnLiquidationDetail, OWN_LIQ_DETAIL_ENDPOINT } from './own-payroll-liquidation-read.js';
 import { fetchOwnClose, sendOwnCloseCommand } from './own-payroll-close-read.js';
@@ -175,7 +175,7 @@ export function mountBatchCalc(host) {
   const $ = name => host.querySelector('[data-bc-' + name + ']');
   // Selector de mes propio en castellano («noviembre de 2026»), igual en cualquier navegador.
   const setPeriod = monthSelect($('period'));
-  let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null, autoFind = false;
+  let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null, autoFind = false, suggestedExcluded = [];
   const status = text => { $('status').textContent = text; };
   const controls = () => {
     $('load').disabled = busy; $('load').hidden = !rows; $('agreement').disabled = busy; $('period').disabled = busy; $('type').disabled = busy; $('excluded').disabled = busy; $('only').disabled = busy;
@@ -264,13 +264,15 @@ export function mountBatchCalc(host) {
   }
   pickers = [picker('only', 'Solo estos legajos'), picker('excluded', 'No liquidar este mes')];
   const [, excludedPicker] = pickers;
-  // Al elegir el convenio, si «No liquidar» está vacío, se proponen los de la última vez para revisarlos.
+  // Al elegir el convenio o el mes, «No liquidar» se recalcula para ese convenio: se proponen los que no se liquidaron la
+  // última vez en él (para revisarlos) y, de lo agregado a mano, queda sólo lo que sigue activo en ese convenio.
   function offerExcluded() {
-    const agreement = $('agreement').value; if (mode !== 'calc' || !agreement || $('excluded').value.trim()) return;
-    const saved = recall(localStorage, 'excluded:' + agreement);
-    if (!saved || !Array.isArray(saved.legajos) || !saved.legajos.length) return;
-    $('excluded').value = saved.legajos.join(', '); controls();
-    excludedPicker.note('Son los que no se liquidaron en ' + monthName(saved.period) + '. Quitá a quien este mes sí se liquida.');
+    const agreement = $('agreement').value; if (mode !== 'calc') return;
+    const saved = agreement ? recall(localStorage, 'excluded:' + agreement) : null;
+    const next = batchCalcExcludedSuggestion({ current: batchCalcLegajos($('excluded').value).valid, suggested: suggestedExcluded, saved: saved && typeof saved === 'object' ? saved : null, people: rows && agreement ? batchCalcPeople(rows, agreement) : null });
+    $('excluded').value = next.legajos.join(', '); $('excluded').dispatchEvent(new Event('input', { bubbles: true }));
+    suggestedExcluded = next.suggested; controls();
+    if (next.suggested.length) excludedPicker.note('Son los que no se liquidaron en ' + monthName(next.period) + '. Quitá a quien este mes sí se liquida.');
   }
   // Ritmo: cuánto tardaron las tandas ya hechas (segundos por persona). Con eso, cuánto lleva y cuánto falta.
   function rate() { const done = state.filter(s => s.state === 'done' && s.seconds > 0); const people = done.reduce((n, s) => n + s.batch.people, 0); return people ? done.reduce((n, s) => n + s.seconds, 0) / people : null; }
@@ -515,7 +517,7 @@ export function mountBatchCalc(host) {
   });
   $('agreement').addEventListener('change', () => { offerExcluded(); saveForm(); });
   // El mes y el tipo elegidos se conservan al pasar entre Calcular, Confirmar, Anular y Cerrar, y al volver a la pantalla.
-  $('period').addEventListener('change', saveForm); $('type').addEventListener('change', saveForm);
+  $('period').addEventListener('change', () => { offerExcluded(); saveForm(); }); $('type').addEventListener('change', saveForm);
   // Una decisión en curso no se corta por cerrar la pestaña sin querer.
   addEventListener('beforeunload', event => { if (busy) { event.preventDefault(); event.returnValue = ''; } });
   // El padrón se trae al primer toque sobre la lista de convenios: nada se lee al abrir la pantalla.
