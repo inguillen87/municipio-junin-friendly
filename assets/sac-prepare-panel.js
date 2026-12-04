@@ -5,7 +5,7 @@ import {sourceReportCatalog, payrollSourceReport} from './payroll-source-report-
 import {grhStatementLinesExpand} from './own-grh-comparison-model.js';
 import {sacPrepare, sacNoveltyRows, sacSemesterMonths, sacStatementsFromOwnClose, SAC_GRH_TYPES, SAC_OWN_TYPES} from './sac-prepare-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
-import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE} from './card-plain.js';
+import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE, cardOutcome} from './card-plain.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const money = c => (Number(c) / 100).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -93,15 +93,15 @@ export function mountSacPrepare(host) {
       status('Revisando si el aguinaldo de ' + label(period) + ' ya está cargado…');
       const boot = await getJson('/api/internal-own-payroll-novelties?resource=bootstrap'); ownNoveltyBootstrap(boot);
       const already = await loadedNoveltyLot(getJson, boot, {periodMonth: period + '-01', payrollType: 'sac', match: v => String(v.conceptSourceId) === '3' && String(v.observation ?? '').startsWith('Aguinaldo ' + period)});
-      if (already) { status('Todo al día. El aguinaldo de ' + label(period) + ' ya estaba cargado' + (already === 'approved' ? ' y aprobado. No falta nada: ya se puede calcular en «Calcular», tipo aguinaldo.' : ' y espera aprobación. ' + NEXT_APPROVE)); return; }
+      if (already) { cardOutcome(status, 'Todo al día. El aguinaldo de ' + label(period) + ' ya estaba cargado' + (already === 'approved' ? ' y aprobado. No falta nada: ya se puede calcular en «Calcular», tipo aguinaldo.' : ' y espera aprobación. ' + NEXT_APPROVE)); return; }
       status('Leyendo los recibos del semestre…');
       const months = await readSemester(period);
-      if (!months.length) { status('Todavía no se puede: no hay recibos mensuales incorporados para el semestre de ' + label(period) + '. QUÉ HACER: incorporá los recibos (o cerrá los meses en MuniControl) y volvé a tocar el botón.'); return; }
+      if (!months.length) { cardOutcome(status, 'Todavía no se puede: no hay recibos mensuales incorporados para el semestre de ' + label(period) + '. QUÉ HACER: incorporá los recibos (o cerrá los meses en MuniControl) y volvé a tocar el botón.'); return; }
       const prepared = sacPrepare({period, months});
-      if (prepared.missingMonths.length) { status('Todavía no se puede: faltan los recibos de ' + prepared.missingMonths.join(', ') + '. No se cargó nada. QUÉ HACER: incorporá esos meses (o cerralos en MuniControl) y volvé a tocar el botón.'); return; }
-      if (!prepared.rows.length) { status('No hay a quién pagarle aguinaldo en ese semestre: nadie tiene remuneración. No se cargó nada.'); return; }
+      if (prepared.missingMonths.length) { cardOutcome(status, 'Todavía no se puede: faltan los recibos de ' + prepared.missingMonths.join(', ') + '. No se cargó nada. QUÉ HACER: incorporá esos meses (o cerralos en MuniControl) y volvé a tocar el botón.'); return; }
+      if (!prepared.rows.length) { cardOutcome(status, 'No hay a quién pagarle aguinaldo en ese semestre: nadie tiene remuneración. No se cargó nada.'); return; }
       const {rows, missing} = sacNoveltyRows(prepared, boot.subjects);
-      if (!rows.length) { status('No se cargó nada: ninguna persona del semestre está registrada en MuniControl. QUÉ HACER: avisá a soporte.'); return; }
+      if (!rows.length) { cardOutcome(status, 'No se cargó nada: ninguna persona del semestre está registrada en MuniControl. QUÉ HACER: avisá a soporte.'); return; }
       status('Cargando ' + rows.length + ' novedades del aguinaldo…');
       const body = {command: 'prepare', periodMonth: prepared.period + '-01', payrollType: 'sac', rows, reviewConfirmed: true};
       prepareOwnNoveltyReview(boot, body);
@@ -113,10 +113,10 @@ export function mountSacPrepare(host) {
       for (const r of prepared.rows) { const tr = el('tr'); for (const v of [r.legajo, r.bestMonth, money(r.bestCents), r.days, money(r.sacCents)]) tr.append(el('td', null, v)); table.append(tr); }
       $('table').replaceChildren(table);
       const total = prepared.rows.reduce((a, r) => a + BigInt(r.sacCents), 0n);
-      status('Listo. Se cargó el aguinaldo de ' + label(period) + ' para ' + prepared.rows.length + ' personas, total estimado $ ' + money(total.toString()) + ' (lista abajo).'
+      cardOutcome(status, 'Listo. Se cargó el aguinaldo de ' + label(period) + ' para ' + prepared.rows.length + ' personas, total estimado $ ' + money(total.toString()) + ' (lista abajo).'
         + (prepared.excluded.length ? ' ' + prepared.excluded.length + ' quedan fuera (docentes, que se calculan con sus reglas, o sin remuneración).' : '')
         + (missing.length ? ' Legajos sin registro en MuniControl: ' + missing.join(', ') + '.' : '') + ' ' + NEXT_APPROVE);
-    } catch (e) { status(plainError(e, 'preparar el aguinaldo')); } finally { busy = false; $('go').disabled = false; }
+    } catch (e) { cardOutcome(status, plainError(e, 'preparar el aguinaldo')); } finally { busy = false; $('go').disabled = false; }
   });
   return host;
 }

@@ -57,12 +57,17 @@ try{
  if(shots)await p.screenshot({path:path.join(shots,'para-aprobar.png')});
  checks.push('el panel lista con nombres llanos lo que te espera (confirmar convenio, lote de novedades) y aparte lo que espera a otra persona');
  await mine.nth(1).getByText('Ver y aprobar').click();await mine.nth(1).getByRole('button',{name:'Aprobar'}).click();
+ // Acuse grande (assets/action-ack.js): verde, «Listo: se aprobó …», hasta tocar «Entendido».
+ const ack=async()=>{const a=p.getByRole('alertdialog');await a.waitFor();const r={tone:await a.getAttribute('data-action-ack'),title:await a.locator('h2').innerText()};await a.getByRole('button',{name:'Entendido'}).click();await a.waitFor({state:'detached'});return r;};
+ {const a=await ack();assert.equal(a.tone,'ok');assert.match(a.title,/^Listo: se aprobó /);checks.push('aprobar muestra un acuse verde grande «Listo: se aprobó …» que queda hasta tocar «Entendido»');}
  await p.waitForFunction(()=>document.querySelectorAll('[data-mine] .mc-approve-row')[1]?.classList.contains('is-ok')&&/Aprobado/.test(document.querySelectorAll('[data-mine] .mc-approve-row')[1].innerText));
  assert.equal(posts.at(-1).path,'/api/internal-own-payroll-novelties');assert.equal(posts.at(-1).body.payload.command,'approve');
  checks.push('«Ver y aprobar» muestra lo mínimo y aprueba ahí mismo, sin ir a la pantalla técnica');
  assert.equal(await mine.nth(0).getByLabel('Lo revisé').count(),0,'una liquidación no se puede marcar para aprobar en bloque');
  await mine.nth(0).getByText('Ver y aprobar').click();await mine.nth(0).getByRole('button',{name:/^Confirmar/}).click();
- await p.waitForFunction(()=>/Listo: aprobado/.test(document.querySelector('.mc-approve-status')?.textContent||''),null,{timeout:10000});
+ {const a=await ack();assert.equal(a.tone,'ok');assert.match(a.title,/^Listo: se aprobó /);}
+ // La confirmación de una sola liquidación escribe su resultado en su propio renglón (decide([x],note)).
+ await p.waitForFunction(()=>[...document.querySelectorAll('[data-mine] .mc-approve-note')].filter(n=>/Listo: aprobado/.test(n.textContent)).length===2,null,{timeout:10000});
  const confirm=posts.find(x=>x.path==='/api/internal-own-payroll-liquidation');assert.equal(confirm.body.payload.command,'confirm');assert.deepEqual(confirm.body.payload.selection,{kind:'contracts',values:[id(11),id(12)]});
  assert.equal(await p.locator('.mc-approve-count').innerText(),'0');
  checks.push('una liquidación no entra en «Marcar todo»: se confirma sola con su botón (y el número baja a 0)');

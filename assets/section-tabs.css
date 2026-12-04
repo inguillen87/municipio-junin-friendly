@@ -32,3 +32,6 @@ html:not(.mc-tabs-all) .mc-tab-off{display:none!important}
 .mc-pager-button:disabled{opacity:.45;cursor:default}
 .mc-page-tabs-on [data-mc-tab] :is(.section-index,.section-number,.section-kicker-number){display:none}
 @media print{.mc-pager{display:none!important}.mc-page-off{display:revert!important}.mc-tab-replaced{display:revert!important}html:not(.mc-tabs-all) .mc-tab-off{display:block!important}}
+.mc-pager-more-mode.mc-pager-bottom{gap:10px}
+.mc-pager-more-mode .mc-pager-status{font-size:14px;font-weight:700;color:#1d4a50}
+.mc-pager-more-mode .mc-pager-button{min-height:44px;font-size:15px}

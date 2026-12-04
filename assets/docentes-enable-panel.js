@@ -2,6 +2,7 @@
 // 1) Propone en el maestro los importes docentes y las definiciones de conceptos que faltan.
 // 2) Cuando el maestro está aprobado, propone el programa con las reglas docentes verificadas contra GRH.
 // Nada se aplica solo: cada propuesta la aprueba otra persona en «Aprobar todo». No liquida ni paga.
+import {cardOutcome, plainError} from './card-plain.js';
 import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
 import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand, salaryRowKey} from './native-salary-catalog-model.js';
@@ -294,9 +295,9 @@ export function mountDocentesEnable(host) {
       const next = p.waiting || anything
         ? ' AHORA: otra persona (no vos) entra en «Para aprobar» y toca «Aprobar todo lo que revisé».' + (p.again ? ' Después volvé a tocar este botón.' : ' Después ya se puede calcular.')
         : ' No falta nada: ya se puede calcular.';
-      status((anything ? 'Listo. ' : p.waiting ? 'Esperando aprobación. ' : 'Todo al día. ') + parts.join(' ') + next
+      cardOutcome(status, (anything ? 'Listo. ' : p.waiting ? 'Esperando aprobación. ' : 'Todo al día. ') + parts.join(' ') + next
         + (f.missing.length ? ' Legajos de GRH que no están en MuniControl: ' + f.missing.join(', ') + '.' : ''));
-    } catch (e) { status('No se pudo terminar: ' + (e.message || 'error desconocido') + ' Probá de nuevo en un momento; si se repite, avisá a soporte.'); }
+    } catch (e) { cardOutcome(status, plainError(e, 'terminar de preparar docentes y aguinaldo')); }
     finally { busy = false; $('go').disabled = false; }
   });
   return host;

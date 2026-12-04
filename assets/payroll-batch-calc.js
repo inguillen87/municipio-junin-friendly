@@ -3,13 +3,14 @@
 // referencia de intento, igual que una corrida hecha desde «Calcular».
 import { OWN_RUN_COMMAND_VERSION, ownRunCommand } from './own-payroll-run-model.js';
 import { OWN_RUN_FULL_JSON } from './own-payroll-response.js';
-import { batchCalcAgreements, batchCalcExcludedSuggestion, batchCalcLegajos, batchCalcMoney, batchCalcPeople, batchCalcPlan, batchCalcSearch, batchCalcSum, batchCalcTotals, batchCalcType, batchCalcUndoRuns, batchCalcUndoScan, BATCH_CALC_TYPES } from './payroll-batch-calc-model.js';
+import { batchCalcAgreements, batchCalcExcludedSuggestion, batchCalcLegajos, batchCalcMoney, batchCalcPeople, batchCalcPlan, batchCalcSearch, batchCalcSum, batchCalcTotals, batchCalcType, batchCalcUndoRuns, batchCalcUndoScan, batchCalcAnnulGroups, BATCH_CALC_TYPES } from './payroll-batch-calc-model.js';
 import { ownLiquidationCommand, ownLiquidationStates } from './own-payroll-liquidation-model.js';
 import { fetchOwnLiquidationDetail, OWN_LIQ_DETAIL_ENDPOINT } from './own-payroll-liquidation-read.js';
 import { fetchOwnClose, sendOwnCloseCommand } from './own-payroll-close-read.js';
 import { ownCloseCommand } from './own-payroll-close-model.js';
 import { workDurationText, workElapsedText } from './work-progress-model.js';
-import { calculatedWhen, confirmButtonLabel, confirmSummary } from './batch-confirm-model.js';
+import { calculatedWhen, confirmButtonLabel, confirmSummary, dateTimeEs } from './batch-confirm-model.js';
+import { ackDone, ackFailed } from './action-ack.js';
 import { monthSelect, validPeriod } from './month-select.js';
 
 const RUN = '/api/internal-own-payroll-run', ROSTER = '/api/internal-data?resource=nativeroster&schema=2&status=all';
@@ -401,6 +402,22 @@ export function mountBatchCalc(host) {
       const runs = batchCalcUndoRuns((await getJson(OWN_LIQ_DETAIL_ENDPOINT + '?resource=bootstrap')).runs, wantedPlan.period, wantedPlan.liquidationType)
         .filter(run => !Array.isArray(known[run.id]) || known[run.id].some(id => wanted.has(id)));
       $('undo-status').textContent = 'Leyendo las corridas del mes: 0 de ' + runs.length + '…';
+      // Anular: cada corrida por separado (la más nueva no tapa a una confirmada anterior), con su propio botón.
+      if (mode === 'annul') {
+        const reads = [];
+        await readRunsInOrder(runs, (run, detail, index) => {
+          if (!Array.isArray(known[run.id])) { known[run.id] = detail.employees.map(e => e.contractId); remember(localStorage, 'runs', known); }
+          reads.push({ run, employees: detail.employees });
+          $('undo-status').textContent = 'Leyendo las corridas del mes: ' + (index + 1) + ' de ' + runs.length + '…';
+        });
+        const found = batchCalcAnnulGroups(reads, wanted);
+        undo = { targets: [], groups: found.groups };
+        const totals = await readTotals(found.groups.map(g => g.run.id));
+        renderAnnulGroups(found.groups, totals, wantedPlan);
+        $('undo-status').textContent = (found.groups.length ? 'En ' + monthName(wantedPlan.period) + ' hay ' + found.groups.length + (found.groups.length === 1 ? ' corrida' : ' corridas') + ' para anular: ' + found.confirmed + ' confirmadas y ' + found.calculated + ' calculadas sin confirmar, cada corrida por separado. Elegí cuál anular.' : 'No hay nada calculado ni confirmado que puedas anular para esas personas en ' + monthName(wantedPlan.period) + '.')
+          + (found.both ? ' Ojo: ' + found.both + (found.both === 1 ? ' persona tiene' : ' personas tienen') + ' una liquidación confirmada y otra calculada en otra corrida: anulá sólo la que corresponde.' : '') + (found.blocked ? ' ' + found.blocked + ' no admiten cambios con tu cuenta o ya están cerradas.' : '');
+        return;
+      }
       await readRunsInOrder(runs, (run, detail, index) => {
         if (!Array.isArray(known[run.id])) { known[run.id] = detail.employees.map(e => e.contractId); const ids = Object.keys(known); for (const old of ids.slice(0, Math.max(0, ids.length - 400))) delete known[old]; remember(localStorage, 'runs', known); }
         if (seen.size === wanted.size) return false;
@@ -426,9 +443,15 @@ export function mountBatchCalc(host) {
   // (vos u otra persona) y el detalle por persona. Los totales salen de lo guardado en cada corrida (lectura del mismo
   // intento); si alguna no se puede leer, se dice y el botón no muestra un neto incompleto.
   async function showConfirmSummary(targets) {
+    const { keys, totals } = await readTotals(targets.filter(t => t.command === 'confirm' || t.command === 'cancel').map(t => t.run.id));
+    const withDates = targets.map(t => ({ ...t, run: { ...t.run, createdAt: keys.get(t.run.id)?.createdAt ?? t.run.createdAt } }));
+    paintConfirmSummary(withDates, totals);
+  }
+  // Totales guardados de cada corrida (bruto, descuentos y neto por persona), leídos con la referencia de su intento.
+  async function readTotals(ids) {
     const keys = new Map(); const totals = new Map();
     try { for (const r of (await getJson(RUN + '?resource=bootstrap&contractVersion=2')).runs ?? []) keys.set(r.id, r); } catch { /* sin claves: sin totales */ }
-    const runs = [...new Set(targets.filter(t => t.command === 'confirm' || t.command === 'cancel').map(t => t.run.id))];
+    const runs = [...new Set(ids)];
     for (const [index, id] of runs.entries()) {
       $('undo-status').textContent = 'Leyendo los totales calculados: corrida ' + (index + 1) + ' de ' + runs.length + '…';
       const key = keys.get(id)?.key; if (!key) continue;
@@ -438,7 +461,42 @@ export function mountBatchCalc(host) {
         if (response.ok && value?.ok === true && Array.isArray(result?.employeeTotals)) totals.set(id, result.employeeTotals);
       } catch { /* esa corrida queda sin totales */ }
     }
-    const withDates = targets.map(t => ({ ...t, run: { ...t.run, createdAt: keys.get(t.run.id)?.createdAt ?? t.run.createdAt } }));
+    return { keys, totals };
+  }
+  // Anular: una tarjeta por corrida y estado, con fecha y hora, quién la calculó, Confirmada / Calculada sin confirmar,
+  // personas y neto, su motivo y su propio botón «Anular esta». Nunca se juntan confirmadas y calculadas en un botón.
+  function renderAnnulGroups(groups, { keys, totals }, wantedPlan) {
+    const box = $('undo-summary'); box.replaceChildren(); box.hidden = !groups.length;
+    for (const group of groups) {
+      const when = dateTimeEs(keys.get(group.run.id)?.createdAt ?? group.run.createdAt), confirmed = group.state === 'confirmed';
+      const part = confirmSummary([{ ...group, command: 'confirm' }], totals, rows ?? []).others, count = group.contractIds.length;
+      const card = node('article', null, 'mc-batch-run ' + (confirmed ? 'is-confirmed' : 'is-calculated')); card.dataset.bcAnnulGroup = group.state;
+      card.append(node('h5', (confirmed ? 'Confirmada' : 'Calculada sin confirmar') + (when ? ' · ' + when : '')));
+      const who = confirmed ? 'ya confirmada por otra persona' : group.who === 'vos' ? 'la calculaste vos' : group.who === 'varias' ? 'la calcularon vos y otra persona' : 'la calculó otra persona';
+      card.append(node('p', count + (count === 1 ? ' persona' : ' personas') + (part.missing === 0 && part.rows.length === count ? ' · neto ' + batchCalcMoney(part.total.net) : ' · neto no disponible') + ' · ' + who + '.', 'mc-batch-run-facts'));
+      const reason = node('textarea'); reason.rows = 2; reason.maxLength = 500; reason.dataset.mcReason = 'module';
+      reason.value = ('Anulación de la liquidación ' + (confirmed ? 'confirmada' : 'calculada') + (when ? ' del ' + when : '') + ' (' + batchCalcType(wantedPlan.liquidationType).label.toLowerCase() + ' de ' + monthName(wantedPlan.period) + ' de ' + wantedPlan.agreement + ', ' + count + (count === 1 ? ' persona' : ' personas') + '), para corregir y volver a calcular.').slice(0, 500);
+      const label = node('label', 'Motivo'); label.append(reason);
+      const check = node('label', null, 'mc-batch-check'), box2 = node('input'); box2.type = 'checkbox'; check.append(box2, ' Revisé a quiénes alcanza esta corrida');
+      const go = node('button', 'Anular esta (' + count + (count === 1 ? ' persona' : ' personas') + ')', 'button danger'); go.type = 'button'; go.dataset.bcAnnulOne = '';
+      const paintGo = () => { go.disabled = busy || reason.value.trim().length < 10 || !box2.checked; }; reason.addEventListener('input', paintGo); box2.addEventListener('change', paintGo); paintGo();
+      go.addEventListener('click', async () => {
+        if (go.disabled) return; busy = true; controls(); go.disabled = true;
+        const what = 'la liquidación ' + (confirmed ? 'confirmada' : 'calculada') + (when ? ' del ' + when : '');
+        try {
+          $('undo-status').textContent = 'Anulando ' + what + '. No cierres ni cambies de pantalla.';
+          const people = await undoRun(group.run, group.command, group.contractIds, reason.value.trim());
+          card.remove(); undo.groups = undo.groups.filter(g => g !== group); if (!box.childElementCount) box.hidden = true;
+          $('undo-status').textContent = 'Listo: se anuló ' + what + ' (' + people + (people === 1 ? ' persona' : ' personas') + '). Para corregirla, volvé a «Calcular».';
+          ackDone('Listo: se anuló ' + what + ' (' + people + (people === 1 ? ' persona' : ' personas') + ').', 'Se conservan el resultado y el historial. Para corregirla, volvé a «Calcular».');
+          document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
+        } catch (e) { $('undo-status').textContent = 'No se anuló ' + what + ': ' + e.message; ackFailed(e, 'anular ' + what + '.'); }
+        finally { busy = false; controls(); paintGo(); }
+      });
+      card.append(label, check, go); box.append(card);
+    }
+  }
+  function paintConfirmSummary(withDates, totals) {
     const summary = confirmSummary(withDates, totals, rows ?? []); undo.summary = summary;
     const box = $('undo-summary'), part = summary.others.count ? summary.others : summary.mine;
     const dl = node('dl', null, 'mc-batch-total'); dl.append(...[['Personas', String(part.count)], ['Bruto', batchCalcMoney(part.total.gross)], ['Descuentos', batchCalcMoney(part.total.deduction)], ['Neto', batchCalcMoney(part.total.net)]].map(([k, v]) => { const d = node('div'); d.append(node('dt', k), node('dd', v)); return d; }));

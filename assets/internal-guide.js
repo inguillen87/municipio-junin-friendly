@@ -72,13 +72,15 @@
     },
     'payroll-novelties': {
       sectionId: 'novedades', title: 'Novedades de nómina',
-      // Current Novedades layout: three tabs; the guided form asks «¿A quién?» and «¿Qué novedad?».
+      // Current Novedades layout: «¿Qué querés hacer?» arriba, un botón por área; el formulario pregunta «¿A quién?» y «¿Qué novedad?».
       tour: [
+        ['#mcTab-aprobar', 'Aprobar lo del mes', 'Quien aprueba ve acá todo lo que preparó otra persona y lo aprueba junto.'],
         ['#mcTab-cargar', 'Cargar novedades', 'La carga del mes: elegís personas y concepto, y queda lista para revisar y aprobar.'],
         ['[data-n-search]', '1 · ¿A quién?', 'Escribí un legajo o un apellido. También podés pegar varios legajos separados por coma.'],
         ['[data-n-concept]', '2 · ¿Qué novedad?', 'Buscá el concepto por código o por nombre en la lista de conceptos, que viene del sistema anterior (GRH); no hace falta saberlo de memoria.'],
+        ['#mcTab-lotes', 'Lotes guardados', 'Abrís un lote guardado: arriba ves su estado y los botones para aprobarlo, rechazarlo o cancelarlo.'],
         ['#mcTab-fijas', 'Novedades fijas', 'Las que se repiten todos los meses hasta su vencimiento: altas, vigencias y bajas.'],
-        ['#mcTab-otras', 'Archivos y lotes anteriores', 'Importar planilla o TXT/CSV, preparte de relojes, y anular o corregir lotes ya cargados.'],
+        ['#mcTab-archivos', 'Archivos y relojes', 'Importar planilla o TXT/CSV y el preparte de relojes.'],
         ['#aprobar', 'Aprobar todo lo del mes', 'Quien aprueba elige el mes y toca «Ver pendientes»: novedades, datos de contratos, maestro y reglas, todo junto. Lo que preparaste vos lo aprueba otra persona.'],
         ['#aguinaldo', 'Aguinaldo', 'En junio y diciembre: «Ver bases» muestra la mejor remuneración y los días de cada persona; «Cargar novedades del aguinaldo» deja el lote para aprobar. Los meses sin recibo del sistema anterior (GRH) se toman de los cierres propios de MuniControl.'],
         ['[data-doc-go]', 'Convenios docentes', 'Revisa si a los convenios 5, 12, 13 y 14 les falta algo (maestro, reglas, correcciones) y prepara sólo ese paso.']

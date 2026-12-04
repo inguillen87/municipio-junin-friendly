@@ -2,6 +2,8 @@
 // «Para qué sirve · Qué hace · Dónde impacta · Qué sigue», el aviso final de qué sigue y los errores en palabras simples.
 // Sólo presentación: no lee ni escribe datos.
 
+import {ackFromText} from './action-ack.js';
+
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 
 /** Bloque <dl class="mc-what"> con las cuatro preguntas, como en «Docentes y aguinaldo». */
@@ -54,3 +56,9 @@ export function ensureCardStyles(doc = globalThis.document) {
   if ([...doc.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) return;
   const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = href; doc.head.append(link);
 }
+
+/**
+ * Resultado final de una tarjeta: además de la línea de estado, un acuse grande («Listo…» en verde, «No se pudo… QUÉ
+ * HACER: …» en rojo) que queda hasta tocar «Entendido». Los mensajes de avance («Leyendo…») no pasan por acá.
+ */
+export function cardOutcome(status, text) { status(text); ackFromText(text); return text; }

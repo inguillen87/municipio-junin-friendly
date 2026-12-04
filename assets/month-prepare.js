@@ -10,7 +10,7 @@ import {agreementWorkingTimeBootstrap,prepareAgreementWorkingTime} from './own-a
 import {seniorityBootstrap,prepareSeniority,seniorityPending} from './own-salary-seniority-model.js';
 import {workingTimeBootstrap,prepareWorkingTime,workingTimePending} from './own-contract-working-time-model.js';
 import {periodLabel,patientRead} from './approvals-inbox-model.js';
-import {cardWhat,plainError,ensureCardStyles} from './card-plain.js';
+import {cardWhat,plainError,ensureCardStyles,cardOutcome} from './card-plain.js';
 import {januarySeniority} from './own-seniority-year-end.js';
 
 export function previousMonth(period){const [y,m]=period.split('-').map(Number);return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');}
@@ -120,10 +120,10 @@ export function mountMonthPrepare(host){
   try{const r=await prepareMonth(to,{onProgress:(text,steps)=>{$('status').textContent=text;$('bar').value=steps.length;}});
    $('list').replaceChildren(...r.steps.map(s=>li(s.name+': '+(s.prepared?s.prepared+' preparado'+(s.prepared===1?'':'s'):'nada nuevo')+(s.skipped?' · '+s.skipped+' ya estaba'+(s.skipped===1?'':'n'):'')+(s.failed.length?' · '+s.failed.length+' con problema: '+s.failed[0]:''),s.failed.length?'is-error':'is-ok')));
    const made=r.steps.reduce((a,s)=>a+s.prepared,0),failed=r.steps.filter(s=>s.failed.length).map(s=>s.name);
-   $('status').textContent=(made?'Listo. Se prepararon '+made+' datos de '+periodLabel(to)+' (detalle abajo). AHORA: otra persona (no vos) entra a «Aprobar todo», elige '+periodLabel(to)+' y aprueba.'
+   cardOutcome(t=>{$('status').textContent=t;},(made?'Listo. Se prepararon '+made+' datos de '+periodLabel(to)+' (detalle abajo). AHORA: otra persona (no vos) entra a «Aprobar todo», elige '+periodLabel(to)+' y aprueba.'
      :'Todo al día. '+periodLabel(to)+' ya tenía todo preparado o aprobado: no hizo falta copiar nada.')
-    +(failed.length?' Con problema: '+failed.join(', ')+' (detalle abajo). QUÉ HACER: volvé a tocar el botón; si se repite, avisá a soporte.':'');}
-  catch(e){$('status').textContent=plainError(e,'preparar '+periodLabel(to));}
+    +(failed.length?' Con problema: '+failed.join(', ')+' (detalle abajo). QUÉ HACER: volvé a tocar el botón; si se repite, avisá a soporte.':''));}
+  catch(e){cardOutcome(t=>{$('status').textContent=t;},plainError(e,'preparar '+periodLabel(to)));}
   finally{busy=false;$('go').disabled=false;$('bar').value=6;}});
  return {};
 }

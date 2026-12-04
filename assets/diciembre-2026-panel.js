@@ -11,7 +11,7 @@ import {salaryCommand} from './native-salary-catalog-model.js';
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
 import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
-import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE} from './card-plain.js';
+import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE, cardOutcome} from './card-plain.js';
 import {decemberSalaryItems, decemberProgram, decemberNeeds, bonusNoveltyRows, DEC_PERIOD, NOV_PERIOD} from './diciembre-2026-compose.js';
 
 async function getJson(url) {
@@ -139,8 +139,8 @@ export function mountDecemberPrepare(host) {
       const next = rules.waiting || anything
         ? ' ' + NEXT_APPROVE + (rules.again ? ' Después volvé a tocar este botón para el paso siguiente.' : '')
         : ' No falta nada: ya se puede calcular diciembre. Al calcular el bono, elegí sólo a quienes lo cobran (clases 3-A a 13-I).';
-      status((anything ? 'Listo. ' : rules.waiting ? 'Esperando aprobación. ' : 'Todo al día. ') + rules.text + ' ' + bonusText + next);
-    } catch (e) { status(plainError(e, 'preparar diciembre 2026')); }
+      cardOutcome(status, (anything ? 'Listo. ' : rules.waiting ? 'Esperando aprobación. ' : 'Todo al día. ') + rules.text + ' ' + bonusText + next);
+    } catch (e) { cardOutcome(status, plainError(e, 'preparar diciembre 2026')); }
     finally { busy = false; $('go').disabled = false; }
   });
   return host;

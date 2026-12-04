@@ -153,3 +153,27 @@ export function batchCalcSearch(people, query, { limit = 8, skip = [] } = {}) {
   const found = []; for (const p of Array.isArray(people) ? people : []) { if (hit(p)) { found.push(p); if (found.length >= limit) break; } }
   return found;
 }
+
+// Anular, corrida por corrida. A diferencia de batchCalcUndoScan, la corrida más nueva no tapa a las anteriores: si
+// una persona tiene una liquidación CONFIRMADA y después otra corrida más nueva sólo CALCULADA, aparecen las dos, cada
+// una por separado. Un grupo nunca mezcla confirmadas con calculadas: «annul» (confirmadas que esta cuenta puede anular)
+// o «cancel» (calculadas sin confirmar que esta cuenta puede descartar). `reads`: [{run, employees}] de la más nueva a
+// la más vieja. `who`: 'vos' si todas las calculadas las calculó quien consulta, 'otra' si ninguna, 'varias' si hay de
+// las dos, null en las confirmadas (la lectura no dice quién calculó).
+export function batchCalcAnnulGroups(reads, wanted) {
+  const groups = [], confirmedIn = new Map(), calculatedIn = new Map(); let blocked = 0;
+  for (const read of Array.isArray(reads) ? reads : []) {
+    const annul = [], cancel = []; let mine = 0, others = 0;
+    for (const e of Array.isArray(read?.employees) ? read.employees : []) {
+      if (!e || !wanted.has(e.contractId)) continue;
+      const allowed = Array.isArray(e.allowedCommands) ? e.allowedCommands : [];
+      if (e.state === 'confirmed') { if (allowed.includes('annul')) { annul.push(e.contractId); confirmedIn.set(e.contractId, read.run.id); } else blocked += 1; }
+      else if (e.state === 'calculated') { if (allowed.includes('cancel')) { cancel.push(e.contractId); calculatedIn.set(e.contractId, read.run.id); if (allowed.includes('confirm')) others += 1; else mine += 1; } else blocked += 1; }
+    }
+    if (annul.length) groups.push({ run: read.run, command: 'annul', state: 'confirmed', contractIds: annul.sort(), who: null });
+    if (cancel.length) groups.push({ run: read.run, command: 'cancel', state: 'calculated', contractIds: cancel.sort(), who: mine && others ? 'varias' : mine ? 'vos' : 'otra' });
+  }
+  // Personas con una confirmada y, además, una calculada en otra corrida: hay que elegir cuál anular.
+  const both = [...confirmedIn.keys()].filter(id => calculatedIn.has(id) && calculatedIn.get(id) !== confirmedIn.get(id)).length;
+  return { groups, blocked, both, confirmed: groups.filter(g => g.state === 'confirmed').reduce((n, g) => n + g.contractIds.length, 0), calculated: groups.filter(g => g.state === 'calculated').reduce((n, g) => n + g.contractIds.length, 0) };
+}

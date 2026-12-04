@@ -3,7 +3,7 @@
 // partes si supera un envío (308): nadie escribe texto a mano. La propuesta la aprueba otra persona en «Aprobar todo».
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
 import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
-import {cardWhat, plainError, NEXT_APPROVE} from './card-plain.js';
+import {cardWhat, plainError, NEXT_APPROVE, cardOutcome} from './card-plain.js';
 import {grhCoexistenceProgram, grhCoexistenceState, GRH_COEXISTENCE_AGREEMENTS, GRH_COEXISTENCE_FROM, GRH_COEXISTENCE_LABEL} from './grh-coexistence-compose.js';
 
 async function getJson(url) {
@@ -44,13 +44,13 @@ export function mountGrhCoexistence(host) {
     if (busy) return; busy = true; $('go').disabled = true;
     const on = $('mode').value === 'on';
     try {
-      const from = $('from').value; if (!/^\d{4}-\d{2}$/.test(from)) { status('Falta elegir «Desde el mes». QUÉ HACER: elegí el mes y volvé a tocar el botón.'); return; }
+      const from = $('from').value; if (!/^\d{4}-\d{2}$/.test(from)) { cardOutcome(status, 'Falta elegir «Desde el mes». QUÉ HACER: elegí el mes y volvé a tocar el botón.'); return; }
       status('Armando las reglas de cálculo (puede tardar unos minutos; se mandan por partes si hace falta)…');
       const r = await proposeGrhCoexistence({from, on, onProgress: p => status('Enviando la parte ' + Math.min(p.index + 1, p.count) + ' de ' + p.count + '…')});
-      status(r.pending ? 'Esperando aprobación. Ya hay un cambio de reglas de cálculo preparado que todavía no se aprobó. ' + NEXT_APPROVE + ' Después volvé a tocar este botón.'
+      cardOutcome(status, r.pending ? 'Esperando aprobación. Ya hay un cambio de reglas de cálculo preparado que todavía no se aprobó. ' + NEXT_APPROVE + ' Después volvé a tocar este botón.'
         : r.nothing ? (on ? 'Todo al día. Las reglas ya redondean como GRH desde ' + from + '. No falta nada.' : 'Todo al día. Las reglas ya usan el redondeo exacto desde ' + from + '. No falta nada.')
         : 'Listo. Se preparó el cambio en ' + (r.report.changed + r.report.split) + ' reglas de concepto (' + Object.entries(r.report.byAgreement).map(([a, n]) => 'convenio ' + a + ': ' + n).join(', ') + '). ' + NEXT_APPROVE);
-    } catch (e) { status(plainError(e, on ? 'preparar el redondeo como GRH' : 'preparar la vuelta al redondeo exacto')); } finally { busy = false; $('go').disabled = false; }
+    } catch (e) { cardOutcome(status, plainError(e, on ? 'preparar el redondeo como GRH' : 'preparar la vuelta al redondeo exacto')); } finally { busy = false; $('go').disabled = false; }
   });
   getJson('/api/internal-own-payroll-program?resource=bootstrap').then(raw => { const def = ownProgramBootstrap(raw).program.definition; if (!def) return; const s = grhCoexistenceState(def, $('from').value);
     $('state').textContent = 'Hoy, en ' + $('from').value + ': ' + Object.entries(s).filter(([a]) => GRH_COEXISTENCE_AGREEMENTS.includes(a)).map(([a, o]) => 'convenio ' + a + ': ' + o.grh + ' de ' + (o.grh + o.other)).join(' · ') + ' conceptos redondean como GRH.'; }).catch(() => {});

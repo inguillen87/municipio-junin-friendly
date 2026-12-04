@@ -11,7 +11,7 @@ test('Liquidaciones tour follows the monthly flow on sidebar entries that exist 
   assert.doesNotMatch(src, /\['#runsTitle', 'Corridas'/);
 });
 
-test('Novedades tour points at the tabs and the guided form', () => {
-  for (const sel of ['#mcTab-cargar', '[data-n-search]', '[data-n-concept]', '#mcTab-fijas', '#mcTab-otras']) assert.ok(src.includes(`['${sel}'`), sel);
+test('Novedades tour points at the «¿Qué querés hacer?» buttons and the guided form', () => {
+  for (const sel of ['#mcTab-aprobar', '#mcTab-cargar', '[data-n-search]', '[data-n-concept]', '#mcTab-lotes', '#mcTab-fijas', '#mcTab-archivos']) assert.ok(src.includes(`['${sel}'`), sel);
   assert.doesNotMatch(src, /\['#previewPanel', 'Previsualización'/);
 });
