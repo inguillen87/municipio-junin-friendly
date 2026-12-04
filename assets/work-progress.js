@@ -4,8 +4,9 @@
 //    indeterminado (franja que se desliza), texto de etapa, tiempo transcurrido («hace 38 s») y un aviso suave cuando
 //    la operación pasa de 20 s. Accesible: role=progressbar con aria-valuenow/aria-valuetext y aviso aria-live polite.
 // 2. Automático en toda página que lo cargue (sin tocar la lógica de cada pantalla):
-//    · el botón que dispara un pedido a /api/ queda «trabajando» (aria-busy, franja fina, mismo ancho) y no acepta un
-//      segundo clic hasta que termina;
+//    · el botón que dispara un pedido a /api/ queda «trabajando» (aria-busy, franja fina, mismo ancho) sólo por los
+//      pedidos que nacieron de su clic (nunca los de otro panel); descarta un segundo clic mientras su propio pedido
+//      sigue en curso y se libera en el acto si la pantalla lo vuelve a habilitar (ver createButtonWork en el modelo);
 //    · un texto de estado (role=status/aria-live) que termina en «…» mientras hay pedidos en curso recibe la barra
 //      debajo; si dice «3 de 12» la barra muestra ese avance;
 //    · los avisos de reportWork() (assets/work-progress-bus.js: páginas del maestro, lecturas de cierres) se muestran
@@ -15,7 +16,7 @@
 // (o dentro de uno) queda fuera del modo automático; uno con data-work-own-progress ya muestra su propio avance:
 // sus botones quedan «trabajando» pero no se les agrega otra barra.
 import {WORK_PROGRESS_EVENT} from './work-progress-bus.js';
-import {WORK_SHOW_AFTER_MS,WORK_SLOW_AFTER_MS,workCountIn,workDurationText,workElapsedText,workRemainingMs,workShare,workSlowNotice,workValueText,workingText} from './work-progress-model.js';
+import {createButtonWork,WORK_SHOW_AFTER_MS,WORK_SLOW_AFTER_MS,workCountIn,workDurationText,workElapsedText,workRemainingMs,workShare,workSlowNotice,workValueText,workingText} from './work-progress-model.js';
 export {reportWork,withPageProgress} from './work-progress-bus.js';
 
 export const API_ACTIVITY_EVENT='mc:api-activity';
@@ -107,8 +108,10 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
  const doc=win?.document;
  if(!doc||win.__mcWorkProgress)return win?.__mcWorkProgress??null;
  const now=()=>Date.now();
- const state={pending:Number(win.__mcApiPending)||0,lastApiStart:0,zeroSince:now(),lastClick:null,buttons:new Map(),strips:new Map(),work:null,workOwner:null,ticker:null};
+ const state={pending:Number(win.__mcApiPending)||0,lastApiStart:0,zeroSince:now(),lastClick:null,buttons:null,strips:new Map(),work:null,workOwner:null,ticker:null};
  const changed=new WeakMap();
+ // Qué pedidos nacieron del clic de cada botón (assets/work-progress-model.js): state.buttons son sus entradas.
+ const work=createButtonWork({now});state.buttons=work.entries;
  win.__mcWorkProgress=state;
  const quietFor=()=>state.pending>0?0:now()-state.zeroSince;
  // Un aviso de avance vale para el trabajo en curso: reciente y no anterior a la barra que lo muestra.
@@ -157,19 +160,18 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
   try{return [...scope.querySelectorAll('input,select,textarea')].filter(n=>n.type!=='hidden'&&n.type!=='button'&&n.type!=='submit').map(n=>n.type==='checkbox'||n.type==='radio'?(n.checked?'1':'0'):String(n.value)).join('\u0001');}catch{return '';}
  }
  function makeBusy(button){
-  if(state.buttons.has(button)||!button.isConnected||button.closest('[data-work-free]'))return;
-  state.buttons.set(button,{since:state.lastClick?.at??now(),release:markButtonWorking(button),requests:new Set(),last:now(),inputs:inputsOf(button)});ensureTicker();
+  const b=state.buttons.get(button);if(!b||b.release)return;
+  if(!button.isConnected||button.closest('[data-work-free]')){work.delete(button);return;}
+  b.release=markButtonWorking(button);if(button.disabled)b.sawDisabled=true;ensureTicker();
  }
- function release(button){const b=state.buttons.get(button);if(!b)return;b.release();state.buttons.delete(button);const e=state.strips.get(button);if(e)end(e,true);}
+ function release(button){const b=state.buttons.get(button);if(!b)return;b.release?.();work.delete(button);const e=state.strips.get(button);if(e)end(e,true);}
  function regionHasStrip(region){for(const e of state.strips.values())if(!e.controller.ended&&region&&region.contains(e.controller.element))return true;return false;}
 
  function tick(){
   const t=now(),quiet=quietFor(),calm=quiet>=700&&!workFresh();
   for(const [button,b] of state.buttons){
-   // Cada botón espera sus propios pedidos (los que salieron al tocarlo y los que siguen en cadena), no los de otros:
-   // una consulta periódica de otra parte de la pantalla no lo deja trabado.
-   const own=b.requests.size?0:t-b.last,ownCalm=b.requests.size===0&&(!button.disabled||own>=700&&!workFresh());
-   if(!button.isConnected||(ownCalm&&(!button.disabled||own>8000))){release(button);continue;}
+   // Cada botón espera sólo sus propios pedidos (nacidos de su clic), nunca los de otro panel.
+   if(work.settled(button,{disabled:!!button.disabled,connected:button.isConnected,fresh:workFresh()})){release(button);continue;}
    if(t-b.since>=showAfter&&!button.closest('[data-work-own-progress]')){
     const region=regionOf(button);
     if(!regionHasStrip(region)){
@@ -195,28 +197,23 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
  }
  function ensureTicker(){if(!state.ticker)state.ticker=setInterval(tick,250);}
 
- // Un segundo clic sobre un botón que ya está trabajando no hace nada (captura: antes que el de la pantalla).
+ // Un segundo clic sobre un botón se descarta sólo mientras su propio pedido sigue en curso (captura: antes que el de la
+ // pantalla). Terminado, o vuelto a habilitar por la pantalla, un nuevo clic es voluntario (por ejemplo «Actualizar»).
  win.addEventListener('click',event=>{
-  const button=event.target?.closest?.(BUTTON_SELECTOR);if(!button)return;
-  if(button.dataset.mcWorking!==undefined){
-   // Sólo se frena mientras su propio pedido sigue en curso. Terminado (aunque la barra todavía se esté retirando), un
-   // nuevo clic es voluntario: por ejemplo «Reintentar» después de una respuesta perdida.
-   const b=state.buttons.get(button);if(b&&(b.requests.size===0||b.inputs!==inputsOf(button))){release(button);}
-   else{event.preventDefault();event.stopImmediatePropagation();return;}
-  }
-  if(!button.closest('[data-work-free]'))state.lastClick={button,at:now()};
+  const button=event.target?.closest?.(BUTTON_SELECTOR);if(!button||button.closest('[data-work-free]'))return;
+  const previous=state.buttons.get(button),verdict=work.click(button,{disabled:!!button.disabled,inputs:inputsOf(button)});
+  if(verdict.blocked){event.preventDefault();event.stopImmediatePropagation();return;}
+  if(verdict.release){previous?.release?.();const e=state.strips.get(button);if(e)end(e,true);}
+  state.lastClick={button,at:now()};
+  // Lo que empieza mientras se atiende este clic (y sus microtareas) nace de él; después, sólo las continuaciones.
+  win.setTimeout(()=>work.clickDone(button),0);
  },true);
  doc.addEventListener(API_ACTIVITY_EVENT,event=>{
   const pending=Math.max(0,Number(event.detail?.pending)||0),grew=pending>state.pending;
   state.pending=pending;if(!pending)state.zeroSince=now();
   const start=event.detail?.start,finish=event.detail?.end;
-  if(finish!==undefined)for(const b of state.buttons.values())if(b.requests.delete(finish))b.last=now();
-  if(start!==undefined){
-   const click=state.lastClick;if(click&&now()-click.at<800&&click.button.isConnected)makeBusy(click.button);
-   // Pedidos en cadena: los primeros 3 s después del clic, o mientras la pantalla tenga el botón deshabilitado (está
-   // trabajando). Un botón que abre una ficha y la deja cargando sus partes no queda trabado.
-   for(const [button,b] of state.buttons){const chained=b.requests.size||now()-b.last<1000;if((chained&&(now()-b.since<3000||button.disabled))||(click?.button===button&&now()-click.at<800)){b.requests.add(start);b.last=now();}}
-  }
+  if(finish!==undefined)work.end(finish);
+  if(start!==undefined){const created=work.start(start);if(created)makeBusy(created);}
   if(grew){
    state.lastApiStart=now();
    queueMicrotask(()=>scanStatuses());
@@ -240,13 +237,14 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
  const observer=new win.MutationObserver(records=>{
   const mark=el=>{if(el&&!el.closest('.mc-work')){seen.add(el);changed.set(el,Date.now());}};
   for(const r of records){
+   if(r.type==='attributes'){const b=r.target;if(state.buttons.has(b)&&work.disabledChanged(b,!!b.disabled))release(b);continue;}
    const node=r.target.nodeType===3?r.target.parentElement:r.target;mark(node?.closest?.(STATUS_SELECTOR));
    // Una pantalla que se dibuja entera (islas, tarjetas nuevas) trae su estado adentro de lo agregado.
    for(const added of r.addedNodes??[])if(added.nodeType===1){if(added.matches(STATUS_SELECTOR))mark(added);else if(added.childElementCount)for(const el of added.querySelectorAll(STATUS_SELECTOR))if(workingText(el.textContent))mark(el);}
   }
   if(seen.size&&!queued){queued=true;queueMicrotask(()=>{queued=false;const list=[...seen];seen.clear();for(const el of list)considerStatus(el);});}
  });
- const watch=()=>observer.observe(doc.body,{subtree:true,childList:true,characterData:true});
+ const watch=()=>observer.observe(doc.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  if(doc.body)watch();else doc.addEventListener('DOMContentLoaded',watch,{once:true});
  state.tick=tick;
  return state;
