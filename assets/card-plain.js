@@ -28,6 +28,7 @@ export function plainError(e, doing) {
   else if (status === 401) { what = 'Se cerró tu sesión.'; todo = 'Volvé a entrar con tu usuario y tocá el botón de nuevo.'; }
   else if (status === 403) { what = 'Tu usuario no tiene permiso para este paso.'; todo = 'Pedí el permiso a quien administra los usuarios, o que lo haga otra persona que lo tenga.'; }
   else if (status === 409) { what = looksCoded(msg) ? 'Alguien cambió los mismos datos mientras tanto.' : dot(msg); todo = 'Volvé a tocar el botón: se lee todo de nuevo.'; }
+  else if (status === 422 || (e?.code && !/BUSY|UNAVAILABLE|TIMEOUT/.test(String(e.code)))) { what = looksCoded(msg) ? 'El sistema no aceptó el pedido.' : dot(msg); todo = 'No es algo que se arregle reintentando: avisá a soporte y contá qué tarjeta usabas (el pedido no se registró, no quedó nada a medias).'; }
   else { what = looksCoded(msg) ? 'El sistema no aceptó el pedido.' : dot(msg); todo = 'Volvé a tocar el botón en un momento. Si se repite, avisá a soporte y contá qué tarjeta usabas.'; }
   return 'No se pudo ' + doing + '. ' + what + ' QUÉ HACER: ' + todo;
 }
