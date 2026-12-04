@@ -12,7 +12,7 @@ export const OWN_PERIOD_CLASSIFICATION_QA_FIXTURE_CHAIN='legacy-native-payroll-w
 const files=Object.freeze({
  'scripts/lib/own-period-participation-installation.mjs':'2274e017f769ea4b490de36cb473360c26fdd7104fe528bf4fac8e669755b713',
  'scripts/lib/noelia-payroll-circuit-qa.mjs':'b0afaef1e8d208e12f7b0fad7b0495c8d4e3840c52133c41eb77c656400d7a2c',
- 'scripts/verify-salary-auxiliary-namespace.mjs':'4311279e854fc062e860f3b36965cecec4f78c3d24c2eb3caa9a5d073b4234ca',
+ 'scripts/verify-salary-auxiliary-namespace.mjs':'cc868658842ff708accda22160efeb4428063bb9ad6e22fbdb8292f663c1a051',
  'scripts/verify-own-salary-seniority.mjs':'016de9ab80d975b5015da5ad7c580f08f389e2bd35a3af965568f29930dc0934',
  'scripts/verify-own-period-participation.mjs':'042cf1ff441c58944c68f9a78cb9f8534c802cb0bc9518f1b1f6a520dbac2877',
  'scripts/lib/qa-lock-observation.mjs':'b2c2e099c6597fafaba59cb952c2a54ca4dfca41d01bf5d67d4c716e6fd706f9',
