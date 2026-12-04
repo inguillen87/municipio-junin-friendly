@@ -163,8 +163,17 @@ export function installWorkProgress({win=globalThis.window,showAfter=WORK_SHOW_A
   const b=state.buttons.get(button);if(!b||b.release)return;
   if(!button.isConnected||button.closest('[data-work-free]')){work.delete(button);return;}
   b.release=markButtonWorking(button);if(button.disabled)b.sawDisabled=true;ensureTicker();
+  b.keep=keepAlive();
  }
- function release(button){const b=state.buttons.get(button);if(!b)return;b.release?.();work.delete(button);const e=state.strips.get(button);if(e)end(e,true);}
+ // Mientras un botón trabaja, la página sigue aunque la persona cambie de pestaña o minimice: la privacidad de la
+ // pestaña oculta no retira datos hasta que termina, y un candado del navegador pide no congelar la pestaña.
+ function keepAlive(){
+  let hold=null,unlock=null,done=false;
+  try{hold=win.MuniControlPagePrivacy?.hold?.()??null;}catch{}
+  try{win.navigator?.locks?.request?.('municontrol-trabajo-'+Math.random().toString(36).slice(2),()=>done?undefined:new Promise(r=>{unlock=r;})).catch(()=>{});}catch{}
+  return ()=>{done=true;try{hold?.();}catch{}hold=null;unlock?.();};
+ }
+ function release(button){const b=state.buttons.get(button);if(!b)return;b.release?.();b.keep?.();b.keep=null;work.delete(button);const e=state.strips.get(button);if(e)end(e,true);}
  function regionHasStrip(region){for(const e of state.strips.values())if(!e.controller.ended&&region&&region.contains(e.controller.element))return true;return false;}
 
  function tick(){
