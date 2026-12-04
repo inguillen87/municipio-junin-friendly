@@ -60,12 +60,12 @@ try{
  await p.waitForFunction(()=>document.querySelectorAll('[data-mine] .mc-approve-row')[1]?.classList.contains('is-ok')&&/Aprobado/.test(document.querySelectorAll('[data-mine] .mc-approve-row')[1].innerText));
  assert.equal(posts.at(-1).path,'/api/internal-own-payroll-novelties');assert.equal(posts.at(-1).body.payload.command,'approve');
  checks.push('«Ver y aprobar» muestra lo mínimo y aprueba ahí mismo, sin ir a la pantalla técnica');
- await mine.nth(0).getByText('Ver y aprobar').click();await mine.nth(0).getByLabel('Lo revisé').check();
- await d.getByRole('button',{name:/Aprobar todo lo que revisé \(1\)/}).click();
+ await mine.nth(0).getByLabel('Lo revisé').check();
+ await d.getByRole('button',{name:/Aprobar el marcado/}).click();
  await p.waitForFunction(()=>/Listo: aprobado/.test(document.querySelector('.mc-approve-status')?.textContent||''),null,{timeout:10000});
  const confirm=posts.find(x=>x.path==='/api/internal-own-payroll-liquidation');assert.equal(confirm.body.payload.command,'confirm');assert.deepEqual(confirm.body.payload.selection,{kind:'contracts',values:[id(11),id(12)]});
  assert.equal(await p.locator('.mc-approve-count').innerText(),'0');
- checks.push('«Aprobar todo lo que revisé» confirma el convenio marcado (sólo lo que esta cuenta puede confirmar) y el número baja a 0');
+ checks.push('«Aprobar los N marcados» confirma el convenio marcado (sólo lo que esta cuenta puede confirmar) y el número baja a 0');
  assert.deepEqual(errors,[]);
  const m=await browser.newPage({viewport:{width:390,height:844}});await m.goto(base);await m.locator('.mc-approve-open').click();await m.locator('.mc-approve-drawer').waitFor();
  await m.waitForFunction(()=>document.querySelectorAll('.mc-approve-row').length>0,null,{timeout:30000});

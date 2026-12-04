@@ -63,3 +63,8 @@
 .mc-task-intro p{margin:0;flex:1 1 280px;min-width:0;font-weight:600;max-width:70ch}
 .mc-task-intro .button{white-space:normal}
 .mc-task-intro-end{color:#5b6b77;font-size:13.5px}
+/* La marca «Lo revisé» está a la vista en cada renglón; «Marcar todo» junto al botón de aprobar. */
+.mc-approve-head .mc-approve-check{min-height:auto;font-weight:600}
+.mc-approve-all{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:1.05rem}
+.mc-approve-foot .button{font-size:1.1rem;min-height:3.1rem}
+.mc-approve-row.is-ok .mc-approve-detail summary{pointer-events:none;border-color:transparent;background:transparent;color:#1b6b4a}

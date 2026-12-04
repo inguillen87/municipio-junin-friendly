@@ -64,10 +64,10 @@ export function mountApprovalsDock({doc=document}={}){
  const dialog=el('dialog','mc-approve-drawer');dialog.setAttribute('aria-labelledby','mcApproveDrawerTitle');
  dialog.innerHTML='<header><h2 id="mcApproveDrawerTitle">Para aprobar</h2><button type="button" class="mc-approve-close" aria-label="Cerrar">×</button></header>'
   +'<p class="mc-approve-status" role="status" aria-live="polite"></p><section data-mine><h3>Te espera a vos</h3><ul class="mc-approve-list"></ul>'
-  +'<div class="mc-approve-foot"><button type="button" class="button primary" data-approve-reviewed disabled>Aprobar todo lo que revisé</button></div></section>'
+  +'<div class="mc-approve-foot"><label class="mc-approve-all"><input type="checkbox" data-approve-all> Marcar todo</label><button type="button" class="button primary" data-approve-reviewed disabled>Aprobar todo lo que revisé</button></div></section>'
   +'<section data-others><h3>Esperando a otra persona</h3><p class="mc-approve-hint">Lo preparaste vos o lo decide alguien con permiso de aprobar. La pelota la tiene otro: no hace falta que hagas nada.</p><ul class="mc-approve-list"></ul></section>';
  doc.body.append(dialog);
- const $=s=>dialog.querySelector(s),status=$('.mc-approve-status'),mineList=$('[data-mine] .mc-approve-list'),othersList=$('[data-others] .mc-approve-list'),bulk=$('[data-approve-reviewed]');
+ const $=s=>dialog.querySelector(s),status=$('.mc-approve-status'),mineList=$('[data-mine] .mc-approve-list'),othersList=$('[data-others] .mc-approve-list'),bulk=$('[data-approve-reviewed]'),all=$('[data-approve-all]');let confirmAll=false;
  let caps=null,items=[],groups=[],busy=false,loadedAt=0,bellMine=null,runExtra=0;
  const CACHE='mc-approve-dock:counts';
  const paintCounts=()=>{
@@ -92,27 +92,29 @@ export function mountApprovalsDock({doc=document}={}){
   const facts=el('dl');const fact=(k,v)=>{if(!v)return;const d=el('div');d.append(el('dt',null,k),el('dd',null,v));facts.append(d);};
   if(run){fact('Qué',runConfirmMeta(x));fact('Neto',x.net!=null?batchCalcMoney(x.net):'se calcula al abrir');}
   else{fact('Qué',x.label);fact('Mes',x.period?x.period.split('-').reverse().join('/'):'');fact('Preparó',x.author??'');}
-  const check=el('label','mc-approve-check');const cb=el('input');cb.type='checkbox';cb.addEventListener('change',()=>{x.reviewed=cb.checked;paintBulk();});check.append(cb,' Lo revisé');
+  const check=el('label','mc-approve-check');const cb=el('input');cb.type='checkbox';cb.dataset.approveMark='';cb.addEventListener('change',()=>{x.reviewed=cb.checked;confirmAll=false;paintBulk();});check.append(cb,' Lo revisé');x.cb=cb;
   const go=el('button','button primary',run?'Confirmar '+x.confirmable+(x.confirmable===1?' persona':' personas'):'Aprobar');go.type='button';
   const note=el('p','mc-approve-note');note.setAttribute('role','status');
   go.addEventListener('click',()=>decide([x],note));
-  box.append(facts,check,go,note);li.append(box);
+  box.append(facts,go,note);head.prepend(check);li.append(box);
   if(run)box.addEventListener('toggle',async()=>{if(!box.open||x.net!==undefined)return;x.net=null;try{const keys=new Map(((await json(RUN+'?resource=bootstrap&contractVersion=2'))?.runs??[]).map(r=>[r.id,r.key])),totals=new Map();for(const id of x.runs.keys()){const k=keys.get(id);if(!k)continue;const v=await json(RUN+'?'+new URLSearchParams({resource:'attempt',key:k}),{accept:OWN_RUN_FULL_JSON});const res=(v?.saved??v)?.result;if(Array.isArray(res?.employeeTotals))totals.set(id,res.employeeTotals);}x.net=groupNet(x,totals);}catch{x.net=null;}
    if(x.net!=null){head.querySelector('.mc-approve-what').textContent=runTitle(x,x.net);facts.querySelector('div:last-child dd').textContent=batchCalcMoney(x.net);go.textContent='Confirmar '+x.confirmable+(x.confirmable===1?' persona':' personas')+' · neto '+batchCalcMoney(x.net);}});
   x.li=li;return li;
  }
- const paintBulk=()=>{const n=[...items,...groups].filter(x=>x.reviewed&&x.state!=='ok').length;bulk.disabled=busy||!n;bulk.textContent='Aprobar todo lo que revisé'+(n?' ('+n+')':'');};
+ const open_=()=>[...groups.filter(g=>g.confirmable),...items.filter(x=>x.canApprove)].filter(x=>x.state!=='ok');
+ const paintBulk=()=>{const left=open_(),n=left.filter(x=>x.reviewed).length;bulk.disabled=busy||!left.length;all.disabled=busy||!left.length;all.checked=left.length>0&&n===left.length;bulk.textContent=confirmAll?'¿Revisaste las '+left.length+'? Tocá de nuevo para aprobarlas':n===1?'Aprobar el marcado':n?'Aprobar los '+n+' marcados':left.length>1?'Aprobar las '+left.length:'Aprobar';};
+ all.addEventListener('change',()=>{for(const x of open_()){x.reviewed=all.checked;if(x.cb)x.cb.checked=all.checked;}confirmAll=false;paintBulk();});
  async function decide(list,note=status){
   if(busy)return;busy=true;paintBulk();let ok=0;
   for(const [i,x] of list.entries()){
    note.textContent=(list.length>1?'Aprobando '+(i+1)+' de '+list.length:'Aprobando')+'…';
-   try{if(x.runs)await confirmGroup(x,{reason:'Confirmación de la liquidación de '+x.agreement+' ('+x.period+') revisada desde «Para aprobar».'});else await approveOne(x);x.state='ok';ok++;x.li?.classList.add('is-ok');const s=x.li?.querySelector('summary');if(s)s.textContent='Aprobado';x.li?.querySelector('details')?.removeAttribute('open');}
+   try{if(x.runs)await confirmGroup(x,{reason:'Confirmación de la liquidación de '+x.agreement+' ('+x.period+') revisada desde «Para aprobar».'});else await approveOne(x);x.state='ok';ok++;x.li?.classList.add('is-ok');if(x.cb){x.cb.checked=true;x.cb.disabled=true;}const s=x.li?.querySelector('summary');if(s)s.textContent='Aprobado';x.li?.querySelector('details')?.removeAttribute('open');}
    catch(e){x.li?.classList.add('is-error');note.textContent=(x.runs?runConfirmTitle(x):x.label)+': '+(/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo aprueba otra persona.':e.message||'No se aprobó.');}
   }
   busy=false;if(ok){note.textContent=ok===1?'Listo: aprobado.':'Listo: '+ok+' aprobados.';doc.dispatchEvent(new CustomEvent('mc:pending-refresh'));}
   paintCounts();paintBulk();
  }
- bulk.addEventListener('click',()=>decide([...items,...groups].filter(x=>x.reviewed&&x.state!=='ok')));
+ bulk.addEventListener('click',()=>{const left=open_(),marked=left.filter(x=>x.reviewed);if(marked.length){confirmAll=false;return decide(marked);}if(!confirmAll){confirmAll=true;paintBulk();return;}confirmAll=false;decide(left);});
  async function load(){
   if(busy)return;busy=true;status.textContent='Buscando todo lo pendiente…';mineList.replaceChildren();othersList.replaceChildren();
   try{
