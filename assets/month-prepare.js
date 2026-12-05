@@ -47,9 +47,14 @@ async function stepSelection(kind,from,to,reason){
  const h=cfg.history(await read(cfg.url+'?'+qs({resource:'history',period:from})));
  let prepared=0,skipped=0;const failed=[];
  for(const p of h.proposals.filter(x=>x.status==='approved')){
-  try{const d=await cfg.detail(await read(cfg.url+'?'+qs({resource:'detail',id:p.id})));const contractIds=[...d.contractIds].sort();
-   const o=cfg.boot(await readPost(cfg.url,{period:from,contractIds})),n=cfg.boot(await readPost(cfg.url,{period:to,contractIds}));
-   if(n.proposals.some(x=>x.status==='pending')||n.configuration.items.length){skipped++;continue;}
+  try{const d=await cfg.detail(await read(cfg.url+'?'+qs({resource:'detail',id:p.id})));let contractIds=[...d.contractIds].sort();
+   let n=cfg.boot(await readPost(cfg.url,{period:to,contractIds}));
+   if(n.proposals.some(x=>x.status==='pending')){skipped++;continue;}
+   // Si el mes nuevo ya tiene algunos de estos contratos (por otra propuesta), se copian sólo los que faltan: antes se
+   // salteaba el grupo entero y quedaban cientos de contratos sin datos del mes.
+   if(n.configuration.items.length){const have=new Set(n.configuration.items.map(i=>String(i.contractId).toLowerCase()));contractIds=contractIds.filter(id=>!have.has(String(id).toLowerCase()));
+    if(!contractIds.length){skipped++;continue;}n=cfg.boot(await readPost(cfg.url,{period:to,contractIds}));if(n.proposals.some(x=>x.status==='pending')||n.configuration.items.length){skipped++;continue;}}
+   const o=cfg.boot(await readPost(cfg.url,{period:from,contractIds}));if(!o.configuration.items.length){skipped++;continue;}
    await propose(cfg.url,cfg.prepare(n,structuredClone(o.configuration.items),reason));prepared++;}
   catch(e){failed.push(e.message);}
  }
