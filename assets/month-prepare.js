@@ -45,20 +45,22 @@ async function stepSelection(kind,from,to,reason){
   ?{url:'/api/internal-own-contract-salary-conditions-native',history:salaryNativeHistory,detail:salaryNativeDetail,boot:salaryNativeBootstrap,prepare:prepareSalaryNative}
   :{url:'/api/internal-own-contract-family-payroll-facts-selection',history:familySelectedHistory,detail:familySelectedDetail,boot:familySelectedBootstrap,prepare:prepareFamilySelected};
  const h=cfg.history(await read(cfg.url+'?'+qs({resource:'history',period:from})));
- let prepared=0,skipped=0;const failed=[];
- for(const p of h.proposals.filter(x=>x.status==='approved')){
-  try{const d=await cfg.detail(await read(cfg.url+'?'+qs({resource:'detail',id:p.id})));let contractIds=[...d.contractIds].sort();
-   let n=cfg.boot(await readPost(cfg.url,{period:to,contractIds}));
-   if(n.proposals.some(x=>x.status==='pending')){skipped++;continue;}
-   // Si el mes nuevo ya tiene algunos de estos contratos (por otra propuesta), se copian sólo los que faltan: antes se
-   // salteaba el grupo entero y quedaban cientos de contratos sin datos del mes.
-   if(n.configuration.items.length){const have=new Set(n.configuration.items.map(i=>String(i.contractId).toLowerCase()));contractIds=contractIds.filter(id=>!have.has(String(id).toLowerCase()));
-    if(!contractIds.length){skipped++;continue;}n=cfg.boot(await readPost(cfg.url,{period:to,contractIds}));if(n.proposals.some(x=>x.status==='pending')||n.configuration.items.length){skipped++;continue;}}
-   const o=cfg.boot(await readPost(cfg.url,{period:from,contractIds}));if(!o.configuration.items.length){skipped++;continue;}
-   await propose(cfg.url,cfg.prepare(n,structuredClone(o.configuration.items),reason));prepared++;}
-  catch(e){failed.push(e.message);}
- }
- return{prepared,skipped,failed};
+ // Todos los contratos con datos aprobados el mes anterior, en UNA propuesta: el servidor admite una sola propuesta
+ // pendiente por mes, así que copiar grupo por grupo dejaba todos menos uno sin preparar. Sólo se copian los que el mes
+ // nuevo todavía no tiene (hasta 1000 por propuesta).
+ const failed=[];const all=new Set();
+ for(const p of h.proposals.filter(x=>x.status==='approved')){try{const d=await cfg.detail(await read(cfg.url+'?'+qs({resource:'detail',id:p.id})));for(const id of d.contractIds)all.add(id);}catch(e){failed.push(e.message);}}
+ const ids=[...all].sort();if(!ids.length)return{prepared:0,skipped:0,failed};
+ const n0=cfg.boot(await readPost(cfg.url,{period:to,contractIds:ids.slice(0,1000)}));
+ if(n0.proposals.some(x=>x.status==='pending'))return{prepared:0,skipped:1,failed:[...failed,'Hay una propuesta de este mes esperando aprobación: aprobala y volvé a tocar «Preparar el mes siguiente» para copiar el resto.']};
+ const have=new Set();for(let k=0;k<ids.length;k+=1000){const b=k?cfg.boot(await readPost(cfg.url,{period:to,contractIds:ids.slice(k,k+1000)})):n0;for(const it of b.configuration.items)have.add(String(it.contractId).toLowerCase());}
+ const missing=ids.filter(id=>!have.has(String(id).toLowerCase()));if(!missing.length)return{prepared:0,skipped:1,failed};
+ const chunk=missing.slice(0,1000);
+ try{const n=cfg.boot(await readPost(cfg.url,{period:to,contractIds:chunk})),o=cfg.boot(await readPost(cfg.url,{period:from,contractIds:chunk}));
+  if(!o.configuration.items.length)return{prepared:0,skipped:1,failed};
+  await propose(cfg.url,cfg.prepare(n,structuredClone(o.configuration.items),reason));}
+ catch(e){return{prepared:0,skipped:0,failed:[...failed,e.message]};}
+ return{prepared:1,skipped:0,failed:missing.length>1000?[...failed,'Quedan '+(missing.length-1000)+' contratos: aprobá esta propuesta y volvé a tocar el botón.']:failed};
 }
 async function stepAgreement(from,to,reason){
  const url='/api/internal-own-agreement-working-time';
