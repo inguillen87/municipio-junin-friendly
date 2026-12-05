@@ -34,7 +34,7 @@ async function calculate(batch, plan, boot, key) {
       const saved = value.data?.saved ?? null, runId = value.data?.id ?? saved?.id ?? null, resultSha256 = saved?.resultSha256 ?? null;
       return { ...batchCalcTotals(result.employeeTotals), runId, resultSha256, selection: body.selection };
     }
-    throw Object.assign(Error(response.status === 401 ? 'La sesión venció. Volvé a ingresar.' : response.status === 403 ? 'Tu cuenta no permite calcular.' : value?.error || 'No se confirmó la corrida.'), { status: response.status });
+    throw Object.assign(Error(response.status === 401 ? 'La sesión venció. Volvé a ingresar.' : response.status === 403 ? 'Tu cuenta no permite calcular.' : value?.error || 'No se confirmó la corrida.'), { status: response.status, code: value?.code ?? null });
   };
   let response;
   try { response = await fetch(RUN, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: OWN_RUN_FULL_JSON, 'Idempotency-Key': key }, body: JSON.stringify({ operation: 'calculate', payload: body }) }); }
@@ -381,7 +381,18 @@ export function mountBatchCalc(host) {
         item.state = 'running'; item.error = ''; item.started = Date.now(); paint(); status('Calculando la tanda ' + item.batch.index + ' de ' + plan.batches.length + '. Podés seguir viendo esta pantalla; no la cierres.');
         const started = Date.now();
         try { item.totals = await calculate(item.batch, plan, boot, item.key); item.seconds = Math.round((Date.now() - started) / 1000); item.state = 'done'; }
-        catch (e) { item.state = 'failed'; item.error = e.message; if (!e.uncertain) item.key = crypto.randomUUID(); if (e.status === 409 || e.status === 422) boot = null; paint(); status('La tanda ' + item.batch.index + ' no se calculó: ' + e.message); return; }
+        catch (e) {
+          // Si el resultado de una tanda es demasiado grande para devolverlo entero, la tanda se parte en dos y se sigue sola.
+          if (e.code === 'LIMIT' && item.batch.contractIds.length > 1) {
+            const ids = item.batch.contractIds, half = Math.ceil(ids.length / 2), at = state.indexOf(item);
+            const part = (list, n) => ({ ...item, state: 'queued', error: '', key: crypto.randomUUID(), confirmKey: crypto.randomUUID(), batch: { ...item.batch, index: item.batch.index + n, people: list.length, contractIds: list } });
+            const a = part(ids.slice(0, half), ''), b = part(ids.slice(half), '·2');
+            a.batch.index = String(item.batch.index) + 'a'; b.batch.index = String(item.batch.index) + 'b';
+            state.splice(at, 1, a, b); queue.splice(queue.indexOf(item) + 1, 0, a, b); paint();
+            status('La tanda ' + item.batch.index + ' era muy grande para devolverla entera: se partió en dos y sigue sola.'); continue;
+          }
+          item.state = 'failed'; item.error = e.message; if (!e.uncertain) item.key = crypto.randomUUID(); if (e.status === 409 || e.status === 422) boot = null; paint(); status('La tanda ' + item.batch.index + ' no se calculó: ' + e.message); return;
+        }
         paint();
       }
       const left = state.filter(s => s.state !== 'done').length;
