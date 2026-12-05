@@ -196,3 +196,12 @@ test('paso a paso: al elegir el convenio avanza sola y al terminar muestra «¿Q
   // Lo que cambia datos (calcular, confirmar, anular, cerrar) sigue pidiendo el toque de la persona.
   assert.doesNotMatch(src.slice(src.indexOf('const advance'), src.indexOf('let advanceTimer')), /run\(|undoAll|closeAll|confirmAll/);
 });
+
+test('confirmar lo que calculó otra persona: los totales vienen del servidor sin bajar el resultado completo', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../assets/payroll-batch-calc.js', import.meta.url), 'utf8');
+  assert.match(src, /resource: 'totals', id/);
+  const api = await readFile(new URL('../api/internal-own-payroll-liquidation.js', import.meta.url), 'utf8');
+  assert.match(api, /q\.resource==='totals'/);
+  assert.match(api, /employeeTotals:saved\.result\.employeeTotals/);
+});

@@ -484,7 +484,16 @@ export function mountBatchCalc(host) {
     const runs = [...new Set(ids)];
     for (const [index, id] of runs.entries()) {
       $('undo-status').textContent = 'Leyendo los totales calculados: corrida ' + (index + 1) + ' de ' + runs.length + '…';
-      const key = keys.get(id)?.key; if (!key) continue;
+      const key = keys.get(id)?.key;
+      // Una corrida calculada por otra persona no tiene intento propio para leer: sus totales vienen del detalle de la
+      // liquidación (el mismo resultado guardado y verificado que se va a confirmar); el servidor responde sólo los totales.
+      if (!key) {
+        try {
+          const list = (await getJson(OWN_LIQ_DETAIL_ENDPOINT + '?' + new URLSearchParams({ resource: 'totals', id })))?.employeeTotals;
+          if (Array.isArray(list)) totals.set(id, list);
+        } catch { /* esa corrida queda sin totales */ }
+        continue;
+      }
       try {
         const response = await fetch(RUN + '?' + new URLSearchParams({ resource: 'attempt', key }), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: OWN_RUN_FULL_JSON } });
         const value = await response.json().catch(() => null); const result = (value?.data?.saved ?? value?.data)?.result;

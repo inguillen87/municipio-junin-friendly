@@ -21,7 +21,7 @@ export function createOwnLiquidationHandler(deps={}){
  const historyActive=historyAdmission.activated===true,historyDestination=historyActive?actionRuntimeDestinationFromTarget(historyAdmission.target):null;
  return async(req,res)=>{schoolCertificateHttp.headers(res);
   try{
-   const method=req.method||'GET',q=req.query??{};let operation,input,access;
+   const method=req.method||'GET',q=req.query??{};let operation,input,access,totalsOnly=false;
    if(!['GET','POST'].includes(method)){res.setHeader('Allow','GET, POST');liquidationFail('METHOD_INVALID',405,'Método no admitido.');}
    if(!q||typeof q!=='object'||Array.isArray(q)||Object.values(q).some(v=>typeof v!=='string'))liquidationFail('QUERY_INVALID',400,'Consulta inválida.');
    if(req.url){const entries=[...new URL(req.url,'http://local.invalid').searchParams];if(entries.length!==Object.keys(q).length||entries.some(([k,v])=>q[k]!==v)||new Set(entries.map(([k])=>k)).size!==entries.length)liquidationFail('QUERY_INVALID',400,'Consulta ambigua.');}
@@ -33,6 +33,9 @@ export function createOwnLiquidationHandler(deps={}){
     if(schoolCertificateHttp.header(req,'content-type').split(';')[0].trim().toLowerCase()!=='application/json')liquidationFail('CONTENT_TYPE',415,'Se requiere un formulario JSON.');schoolCertificateHttp.checkLength(req,OWN_RUN_MAX_BODY);operation='command';
    }else if(q.resource==='bootstrap'&&Object.keys(q).join('|')==='resource'){operation='bootstrap';input={};}
    else if(q.resource==='detail'&&Object.keys(q).sort().join('|')==='id|resource'){operation='detail';input={id:q.id};}
+   // Sólo los totales por persona de una corrida (bruto, descuentos, neto): para confirmar lo que calculó otra persona sin
+   // bajar el resultado completo (decenas de MB por convenio). El servidor lee y verifica el detalle entero y responde poco.
+   else if(q.resource==='totals'&&Object.keys(q).sort().join('|')==='id|resource'){operation='detail';input={id:q.id};totalsOnly=true;}
    else if(q.resource==='states'&&Object.keys(q).sort().join('|')==='id|resource'){operation='states';input={id:q.id};}
    else if(q.resource==='attempt'&&Object.keys(q).sort().join('|')==='key|resource'){operation='attempt';input={key:q.key};}
    else liquidationFail('QUERY_INVALID',400,'Consulta inválida.');
@@ -49,15 +52,17 @@ export function createOwnLiquidationHandler(deps={}){
     if(!salaryExact(body,['operation','payload'])||body.operation!=='command')liquidationFail('INPUT_INVALID',400,'Operación o formulario no admitidos.');
     let payload;try{payload=ownLiquidationCommand(body.payload);}catch{liquidationFail('INPUT_INVALID',422,'Revisá decisión, alcance y motivo.');}const caps=payload.command==='cancel'?OWN_LIQ_CANCEL:OWN_LIQ_REVIEW;if(!principalHasCapabilities(access.principal,caps))liquidationFail('FORBIDDEN',403,'Tu cuenta no permite esta decisión.');input={body:payload,key:schoolCertificateHttp.header(req,'idempotency-key')};
    }
-   const expectedDestination=historyActive&&fullJson?historyDestination:null;let sql;
+   const wide=fullJson||totalsOnly&&historyActive,expectedDestination=historyActive&&wide?historyDestination:null;let sql;
    try{sql=await getSql(env,{expectedDestination});}catch(e){if(method==='GET'&&expectedDestination!==null&&e?.code==='ACTION_DATABASE_DESTINATION_REQUIRED')liquidationFail('UNAVAILABLE',503,'No se pudo verificar el destino de lectura del histórico cerrado. Avisá a administración del sistema antes de volver a consultar.');throw e;}
-   const read=()=>ownLiquidationOperation(sql,access.principal,session,operation,input,{fullJson}),scope=method==='GET'?ownPeriodReadScopeKey(access.principal,session):null;
+   const read=()=>ownLiquidationOperation(sql,access.principal,session,operation,input,{fullJson:wide}),scope=method==='GET'?ownPeriodReadScopeKey(access.principal,session):null;
    const data=method==='GET'?await recoverOwnPeriodRead({method,operation,busyCode:'OWN_LIQ_BUSY',read,reauthorize:async()=>{
     const next=await authorize(req,res,accessOptions);if(!next)return false;assertAccess(next);const nextSession=sessionFor(next,env);
     if(ownPeriodReadScopeKey(next.principal,nextSession)!==scope)liquidationFail('SCOPE_CHANGED',409,'Cambió la cuenta, la sesión o el ámbito municipal. Volvé a abrir la consulta.');
     access=next;session=nextSession;return true;
    }}):await read();
-   if(data===null)return;if(data.replayed)res.setHeader('Idempotency-Replayed','true');const status=method==='POST'&&!data.replayed?201:200;if(fullJson)return await sendOwnPayrollStream(res,status,data);return res.status(status).json({ok:true,data});
+   if(data===null)return;
+   if(totalsOnly){const saved=data.capture?.saved;if(!Array.isArray(saved?.result?.employeeTotals))liquidationFail('CONTRACT_INVALID',502,'No se pudieron leer los totales de la corrida.');return res.status(200).json({ok:true,data:{id:data.id,resultSha256:saved.resultSha256??null,employeeTotals:saved.result.employeeTotals}});}
+   if(data.replayed)res.setHeader('Idempotency-Replayed','true');const status=method==='POST'&&!data.replayed?201:200;if(fullJson)return await sendOwnPayrollStream(res,status,data);return res.status(status).json({ok:true,data});
   }catch(e){if(res.headersSent){res.destroy();return;}const safe=String(e?.code??'').startsWith('SCHOOL_CERTIFICATE_')?schoolCertificateSafeError(e):liquidationError(e);return res.status(safe.status).json({ok:false,code:safe.code,error:safe.message});}
  };
 }
