@@ -308,6 +308,23 @@ export function decemberProgram(definition) {
   const sacMissing = agreements.filter(a => !def.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('sac')));
   let result = def;
   if (sacMissing.length) { const s = buildSac(def, sacMissing); result = s.d; report.sac.push(...s.report); }
+  // La captura de una corrida con tarifa familiar exige al menos un consumidor de la tarifa en el tipo calculado: sin él,
+  // la 2.ª liquidación se detiene (FAMILY_TARIFF_CAPTURE_INVALID). Se agrega un auxiliar de vínculo que lee la primera
+  // entrada de tarifa del convenio y vale cero (no entra en ningún total ni en el recibo); así la corrida del bono lleva
+  // su propia tabla familiar declarada, la misma mensual de diciembre.
+  for (const a of agreements) {
+    const famKeys = (result.bindings ?? []).filter(b => b.agreementCode === a && b.sourceKind === 'family_tariff').map(b => b.key).sort();
+    for (const type of ['vacation']) {
+      const live_ = result.rules.filter(r => r.agreementCode === a && r.liquidationTypes.includes(type) && live(r, DEC_PERIOD));
+      if (!famKeys.length || !live_.length || !result.familyTariffPolicies?.some(p => p.agreementCode === a && p.liquidationType === 'monthly' && live(p, DEC_PERIOD))) continue;
+      if (live_.some(r => familyTariffInputKeys(r.expression).some(k => famKeys.includes(k)))) continue;
+      const link = {code: '800550080', unit: 'money', nature: 'auxiliary', rounding: {mode: 'half_up', precision: 2}, validFrom: DEC_PERIOD, validUntil: DEC_PERIOD, agreementCode: a, liquidationTypes: [type],
+        expression: {op: 'multiply', left: input(famKeys[0], 'money'), right: lit('coefficient', '0')},
+        ruleReference: ('Vínculo de la tarifa familiar en la 2.ª liquidación de dic-2026 C' + a + ': vale cero; sólo declara la tabla del tipo.').slice(0, 180)};
+      result.rules.push(link); treat(result, link, 'Vínculo de tarifa familiar: vale cero, sin prorrateo.');
+      report.notes.push('C' + a + ': vínculo de tarifa familiar en la 2.ª liquidación');
+    }
+  }
   // Políticas por tipo para que la corrida de la 2.ª liquidación y la del aguinaldo puedan capturarse.
   for (const a of agreements) {
     if (result.rules.some(r => r.agreementCode === a && r.liquidationTypes.includes('vacation') && live(r, DEC_PERIOD))) typePolicies(result, a, 'vacation', DEC_PERIOD, report);
