@@ -205,3 +205,13 @@ test('confirmar lo que calculó otra persona: los totales vienen del servidor si
   assert.match(api, /q\.resource==='totals'/);
   assert.match(api, /employeeTotals:saved\.result\.employeeTotals/);
 });
+
+test('Confirmar y Cerrar ofrecen «Todos los convenios»: el mes entero con un tilde y un toque', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../assets/payroll-batch-calc.js', import.meta.url), 'utf8');
+  assert.match(src, /const ALL = '\*';/);
+  assert.match(src, /Todos los convenios \(el mes entero de una vez\)/);
+  // En Calcular y Anular no existe: se trabaja convenio por convenio.
+  assert.match(src, /const want = !!rows && \(mode === 'confirm' \|\| mode === 'close'\);/);
+  assert.match(src, /\$\('agreement'\)\.value === ALL \? planAll\(\)/);
+});

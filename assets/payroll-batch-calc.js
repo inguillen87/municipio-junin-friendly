@@ -13,6 +13,8 @@ import { calculatedWhen, confirmButtonLabel, confirmSummary, dateTimeEs } from '
 import { ackDone, ackFailed } from './action-ack.js';
 import { monthSelect, validPeriod } from './month-select.js';
 
+// «Todos los convenios»: en Confirmar y Cerrar se trabaja el mes entero de una vez (un tilde y un toque).
+const ALL = '*';
 const RUN = '/api/internal-own-payroll-run', ROSTER = '/api/internal-data?resource=nativeroster&schema=2&status=all';
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 async function getJson(url) {
@@ -355,8 +357,8 @@ export function mountBatchCalc(host) {
       rows = rosterRows(await getJson(ROSTER));
       const options = batchCalcAgreements(rows), select = $('agreement'), keep = select.value;
       select.replaceChildren(node('option', options.length ? 'Elegí un convenio' : 'No hay contratos activos'), ...options.map(o => { const option = node('option', o.agreement + ' · ' + o.people + (o.people === 1 ? ' persona' : ' personas')); option.value = o.agreement; return option; }));
-      select.firstChild.value = ''; if (options.some(o => o.agreement === keep)) select.value = keep;
-      const restored = !!restoreAgreement && options.some(o => o.agreement === restoreAgreement); if (restored) select.value = restoreAgreement;
+      select.firstChild.value = ''; syncAll(); if (options.some(o => o.agreement === keep) || keep === ALL && mode !== 'calc' && mode !== 'annul') select.value = keep;
+      const restored = !!restoreAgreement && (options.some(o => o.agreement === restoreAgreement) || restoreAgreement === ALL && mode !== 'calc' && mode !== 'annul'); if (restored) select.value = restoreAgreement;
       restoreAgreement = null;
       status(restored ? 'Se recuperó lo que estabas haciendo. Revisá y seguí.' : options.length ? 'Elegí el convenio.' : 'El padrón propio no tiene contratos activos.');
       if (restored) { autoFind = false; setTimeout(advance, 0); }
@@ -423,7 +425,7 @@ export function mountBatchCalc(host) {
   async function findUndo() {
     if (busy || !rows) return; busy = true; forgetUndo(); controls();
     try {
-      const wantedPlan = batchCalcPlan(rows, { agreement: $('agreement').value, period: $('period').value, liquidationType: $('type').value, only: batchCalcLegajos($('only').value).valid });
+      const wantedPlan = $('agreement').value === ALL ? planAll() : batchCalcPlan(rows, { agreement: $('agreement').value, period: $('period').value, liquidationType: $('type').value, only: batchCalcLegajos($('only').value).valid });
       const wanted = new Set(wantedPlan.batches.flatMap(b => b.contractIds)), seen = new Set(), targets = []; let blocked = 0, confirmed = 0, calculated = 0, own = 0;
       if (!wanted.size) { $('undo-status').textContent = 'No hay personas de ese convenio para buscar.'; return; }
       // Quiénes están en cada corrida no cambia nunca: se recuerda en este navegador y sólo se leen las corridas que
@@ -482,24 +484,16 @@ export function mountBatchCalc(host) {
     const keys = new Map(); const totals = new Map();
     try { for (const r of (await getJson(RUN + '?resource=bootstrap&contractVersion=2')).runs ?? []) keys.set(r.id, r); } catch { /* sin claves: sin totales */ }
     const runs = [...new Set(ids)];
-    for (const [index, id] of runs.entries()) {
-      $('undo-status').textContent = 'Leyendo los totales calculados: corrida ' + (index + 1) + ' de ' + runs.length + '…';
-      const key = keys.get(id)?.key;
-      // Una corrida calculada por otra persona no tiene intento propio para leer: sus totales vienen del detalle de la
-      // liquidación (el mismo resultado guardado y verificado que se va a confirmar); el servidor responde sólo los totales.
-      if (!key) {
-        try {
-          const list = (await getJson(OWN_LIQ_DETAIL_ENDPOINT + '?' + new URLSearchParams({ resource: 'totals', id })))?.employeeTotals;
-          if (Array.isArray(list)) totals.set(id, list);
-        } catch { /* esa corrida queda sin totales */ }
-        continue;
-      }
-      try {
-        const response = await fetch(RUN + '?' + new URLSearchParams({ resource: 'attempt', key }), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: OWN_RUN_FULL_JSON } });
-        const value = await response.json().catch(() => null); const result = (value?.data?.saved ?? value?.data)?.result;
-        if (response.ok && value?.ok === true && Array.isArray(result?.employeeTotals)) totals.set(id, result.employeeTotals);
-      } catch { /* esa corrida queda sin totales */ }
-    }
+    // Sólo los totales por persona (bruto, descuentos, neto), de dos corridas a la vez: el servidor lee y verifica el
+    // resultado guardado y responde unos KB por corrida (antes se bajaba el resultado entero, decenas de MB).
+    let done = 0; const queue = [...runs];
+    const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
+      try { const list = (await getJson(OWN_LIQ_DETAIL_ENDPOINT + '?' + new URLSearchParams({ resource: 'totals', id })))?.employeeTotals; if (Array.isArray(list)) totals.set(id, list); }
+      catch { /* esa corrida queda sin totales */ }
+      done += 1; $('undo-status').textContent = 'Leyendo los totales calculados: ' + done + ' de ' + runs.length + ' corridas…';
+    } };
+    $('undo-status').textContent = 'Leyendo los totales calculados: 0 de ' + runs.length + ' corridas…';
+    await Promise.all([worker(), worker()]);
     return { keys, totals };
   }
   // Anular: una tarjeta por corrida y estado, con fecha y hora, quién la calculó, Confirmada / Calculada sin confirmar,
@@ -565,7 +559,7 @@ export function mountBatchCalc(host) {
       undo = null; $('undo-reason').value = ''; $('undo-reviewed').checked = false;
       $('undo-status').textContent = 'Listo: ' + people + ' ' + (people === 1 ? 'persona ' + verb[2] : 'personas ' + verb[3]) + '.' + (kind === 'confirm' ? '' : ' Para corregirlas, volvé a «Calcular».');
       document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
-      if (kind === 'confirm') nextStep($('undo'), 'Listo: ' + $('agreement').value + ' confirmado. ¿Qué sigue?', [['Confirmar otro convenio', pickAnother, true], ['Cerrar este convenio', () => setMode('close'), false]]);
+      if (kind === 'confirm') nextStep($('undo'), 'Listo: ' + ($('agreement').value === ALL ? 'el mes' : $('agreement').value) + ' confirmado. ¿Qué sigue?', $('agreement').value === ALL ? [['Cerrar el mes entero', () => setMode('close'), true]] : [['Confirmar otro convenio', pickAnother, true], ['Cerrar este convenio', () => setMode('close'), false]]);
       else nextStep($('undo'), 'Listo. Para corregirlo, volvé a calcular este convenio.', [['Ir a Calcular', () => setMode('calc'), true]]);
     } finally { busy = false; controls(); }
   }
@@ -617,8 +611,25 @@ export function mountBatchCalc(host) {
   // Paso a paso sin tocar más botones: al elegir el convenio (o cambiar mes o tipo con un convenio elegido) la tarjeta
   // avanza sola: en Calcular arma las tandas y deja a la vista «Calcular N tandas»; en Confirmar, Anular y Cerrar busca
   // sola lo que hay para hacer y baja hasta ahí. Lo que cambia datos sigue pidiendo el toque de la persona.
+  // Todos los convenios del padrón en un solo pedido: las personas de cada uno, sin tandas (Confirmar y Cerrar leen por corrida).
+  function planAll() {
+    const ids = [], period = $('period').value, liquidationType = $('type').value;
+    for (const o of batchCalcAgreements(rows)) { try { ids.push(...batchCalcPlan(rows, { agreement: o.agreement, period, liquidationType }).batches.flatMap(b => b.contractIds)); } catch { /* convenio sin personas para ese mes */ } }
+    return { agreement: 'todos los convenios', period, liquidationType, people: ids.length, batches: [{ index: 1, people: ids.length, contractIds: ids }] };
+  }
+  // La opción «Todos los convenios» existe sólo en Confirmar y Cerrar; en Calcular y Anular se elige convenio por convenio.
+  function syncAll() {
+    const select = $('agreement'); let opt = select.querySelector('option[value="' + ALL + '"]'); const want = !!rows && (mode === 'confirm' || mode === 'close');
+    if (want && !opt) { opt = node('option', '★ Todos los convenios (el mes entero de una vez)'); opt.value = ALL; select.firstChild.after(opt); }
+    if (!want && opt) { if (select.value === ALL) select.value = ''; opt.remove(); }
+    if (want && !select.value) select.value = ALL;
+    $('only-label').hidden = select.value === ALL;
+  }
+  let loading = false;
   const advance = () => {
-    if (busy || !rows || !$('agreement').value) return;
+    if (busy) return;
+    if (!rows) { if (!loading && mode !== 'calc') { loading = true; load().then(() => { loading = false; if (rows) advance(); }); } return; }
+    syncAll(); if (!$('agreement').value) return;
     if (mode === 'calc') { arrange(); if (plan?.batches.length) reveal($('calc-step')); }
     else { reveal($('undo')); findUndo(); }
   };
@@ -644,6 +655,7 @@ export function mountBatchCalc(host) {
     $('undo-help').textContent = { confirm: 'Busca lo calculado sin confirmar, lo haya calculado quien sea. Después lo confirmás todo junto con un motivo.', annul: 'Busca lo confirmado o calculado del mes para esas personas. Después lo anulás todo junto con un motivo. No se borra nada: queda registrado quién anuló y por qué.', close: 'Busca lo confirmado del mes y lo cierra corrida por corrida. Después del cierre se emiten recibos, banco y reportes; para cambiar algo cerrado primero hay que reabrirlo.' }[mode] ?? '';
     $('reopen').hidden = mode !== 'close';
     host.querySelector('[data-bc-next]')?.remove();
+    if (rows) syncAll();
     status(''); controls(); saveForm(); advanceSoon();
   }
   // Reabrir vive en «Cerrar liquidación», con su revisión por grupo completo. Desde acá se llega con el mes y el tipo ya elegidos.
