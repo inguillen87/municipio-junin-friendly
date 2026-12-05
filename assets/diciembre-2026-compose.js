@@ -201,7 +201,14 @@ export function typePolicies(def, agreementCode, type, validUntil, report) {
     const monthly = latest(def.familyTariffPolicies.filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && live(p, DEC_PERIOD)));
     if (monthly.length !== 1) report?.notes.push('C' + agreementCode + ' ' + type + ': sin una única tarifa familiar mensual de diciembre; la corrida de ese tipo no podrá capturarse');
     else {
-      def.familyTariffPolicies.push({...structuredClone(monthly[0]), policyId: ('familyTariffPolicies.' + agreementCode + '.' + DEC_PERIOD + '.' + type).slice(0, 128), supersedes: null, liquidationType: type, validFrom: DEC_PERIOD, validUntil,
+      // Los consumidores de cada fila de la tabla (v4) son los conceptos que la leen en este tipo: se declaran tal cual.
+      const copy = structuredClone(monthly[0]);
+      for (const m of copy.mappings ?? []) if (Array.isArray(m.consumerCodes)) {
+        const keysOf = new Set((def.bindings ?? []).filter(b => b.agreementCode === agreementCode && b.sourceKind === 'family_tariff' && String(b.sourceCode) === String(m.sourceCode)).map(b => b.key));
+        const consumers = rules.filter(r => familyTariffInputKeys(r.expression).some(k => keysOf.has(k))).map(r => r.code);
+        if (consumers.length) m.consumerCodes = [...new Set([...m.consumerCodes, ...consumers])].sort();
+      }
+      def.familyTariffPolicies.push({...copy, policyId: ('familyTariffPolicies.' + agreementCode + '.' + DEC_PERIOD + '.' + type).slice(0, 128), supersedes: null, liquidationType: type, validFrom: DEC_PERIOD, validUntil,
         sourceReference: ((type === 'sac' ? 'Aguinaldo' : 'Bono') + ' C' + agreementCode + ' dic-2026: la misma tarifa familiar mensual de diciembre, para la ' + (type === 'sac' ? 'liquidación del aguinaldo' : '2.ª liquidación') + ' (Acta 007/2026).').slice(0, 500)});
       added.push('tarifa familiar');
     }
