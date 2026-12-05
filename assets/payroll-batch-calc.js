@@ -178,6 +178,18 @@ export function mountBatchCalc(host) {
   const setPeriod = monthSelect($('period'));
   let rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null, autoFind = false, suggestedExcluded = [];
   const status = text => { $('status').textContent = text; };
+  // Lleva la vista al paso que sigue, sin saltos si ya se ve.
+  const reveal = el => { if (!el || el.hidden) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * 0.6) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
+  // «¿Qué sigue?»: al terminar una tarea aparece un recuadro con el paso siguiente como botón grande.
+  const nextStep = (where, title, actions) => {
+    host.querySelector('[data-bc-next]')?.remove();
+    const box = node('div', null, 'mc-batch-next'); box.dataset.bcNext = ''; box.setAttribute('role', 'region'); box.setAttribute('aria-label', '¿Qué sigue?');
+    box.append(node('p', title));
+    const row = node('div', null, 'mc-batch-actions');
+    for (const [label, fn, primary] of actions) { const b = node('button', label, 'button ' + (primary ? 'primary' : 'secondary')); b.type = 'button'; b.addEventListener('click', () => { box.remove(); fn(); }); row.append(b); }
+    box.append(row); where.append(box); reveal(box);
+  };
+  const pickAnother = () => { const sel = $('agreement'); sel.value = ''; sel.dispatchEvent(new Event('input', { bubbles: true })); reveal(sel.closest('li')); sel.focus(); try { sel.showPicker?.(); } catch { /* sólo foco */ } };
   const controls = () => {
     $('load').disabled = busy; $('load').hidden = !rows; $('agreement').disabled = busy; $('period').disabled = busy; $('type').disabled = busy; $('excluded').disabled = busy; $('only').disabled = busy;
     $('undo').hidden = mode === 'calc'; $('calc-step').hidden = mode !== 'calc'; $('excluded-label').hidden = mode !== 'calc';
@@ -347,7 +359,7 @@ export function mountBatchCalc(host) {
       const restored = !!restoreAgreement && options.some(o => o.agreement === restoreAgreement); if (restored) select.value = restoreAgreement;
       restoreAgreement = null;
       status(restored ? 'Se recuperó lo que estabas haciendo. Revisá y seguí.' : options.length ? 'Elegí el convenio.' : 'El padrón propio no tiene contratos activos.');
-      if (restored && autoFind) { autoFind = false; queueMicrotask(findUndo); }
+      if (restored) { autoFind = false; setTimeout(advance, 0); }
     } catch (e) { rows = null; status(e.message); } finally { busy = false; controls(); }
   }
   function arrange() {
@@ -397,6 +409,13 @@ export function mountBatchCalc(host) {
       }
       const left = state.filter(s => s.state !== 'done').length;
       status(left ? 'Quedan ' + left + (left === 1 ? ' tanda' : ' tandas') + ' por calcular.' : 'Convenio calculado. Revisá los totales y confirmalo acá abajo, o tanda por tanda en «Calcular».');
+      if (!left) {
+        // Lo calculado lo confirma otra persona: un enlace la deja en Confirmar, con mes, tipo y convenio ya elegidos y buscando solo.
+        const link = location.origin + location.pathname + '?' + new URLSearchParams({ tarea: 'confirmar', periodo: $('period').value, tipo: $('type').value, convenio: $('agreement').value }) + '#calculo';
+        nextStep($('calc-step'), 'Listo: ' + $('agreement').value + ' calculado. Ahora lo confirma otra persona: mandale el enlace y le abre la pantalla lista para confirmar.', [
+          ['Copiar el enlace para quien confirma', () => { navigator.clipboard?.writeText(link).then(() => status('Enlace copiado. Pegalo en el chat o el correo de quien confirma.'), () => status('Copiá este enlace: ' + link)); }, true],
+          ['Calcular otro convenio', pickAnother, false]]);
+      }
       if (!left) document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
     } catch (e) { status(e.message); } finally { clearInterval(timer); timer = null; busy = false; paint(); }
   }
@@ -537,6 +556,8 @@ export function mountBatchCalc(host) {
       undo = null; $('undo-reason').value = ''; $('undo-reviewed').checked = false;
       $('undo-status').textContent = 'Listo: ' + people + ' ' + (people === 1 ? 'persona ' + verb[2] : 'personas ' + verb[3]) + '.' + (kind === 'confirm' ? '' : ' Para corregirlas, volvé a «Calcular».');
       document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
+      if (kind === 'confirm') nextStep($('undo'), 'Listo: ' + $('agreement').value + ' confirmado. ¿Qué sigue?', [['Confirmar otro convenio', pickAnother, true], ['Cerrar este convenio', () => setMode('close'), false]]);
+      else nextStep($('undo'), 'Listo. Para corregirlo, volvé a calcular este convenio.', [['Ir a Calcular', () => setMode('calc'), true]]);
     } finally { busy = false; controls(); }
   }
   // Cerrar: corrida por corrida, sólo las que tienen personas confirmadas vigentes.
@@ -584,9 +605,18 @@ export function mountBatchCalc(host) {
     if (window.MuniControlGuide && typeof window.MuniControlGuide.start === 'function') window.MuniControlGuide.start(guideSteps());
     else host.scrollIntoView({ block: 'start' });
   });
-  $('agreement').addEventListener('change', () => { offerExcluded(); saveForm(); });
+  // Paso a paso sin tocar más botones: al elegir el convenio (o cambiar mes o tipo con un convenio elegido) la tarjeta
+  // avanza sola: en Calcular arma las tandas y deja a la vista «Calcular N tandas»; en Confirmar, Anular y Cerrar busca
+  // sola lo que hay para hacer y baja hasta ahí. Lo que cambia datos sigue pidiendo el toque de la persona.
+  const advance = () => {
+    if (busy || !rows || !$('agreement').value) return;
+    if (mode === 'calc') { arrange(); if (plan?.batches.length) reveal($('calc-step')); }
+    else { reveal($('undo')); findUndo(); }
+  };
+  let advanceTimer = null; const advanceSoon = () => { clearTimeout(advanceTimer); advanceTimer = setTimeout(advance, 250); };
+  $('agreement').addEventListener('change', () => { offerExcluded(); saveForm(); advanceSoon(); });
   // El mes y el tipo elegidos se conservan al pasar entre Calcular, Confirmar, Anular y Cerrar, y al volver a la pantalla.
-  $('period').addEventListener('change', () => { offerExcluded(); saveForm(); }); $('type').addEventListener('change', saveForm);
+  $('period').addEventListener('change', () => { offerExcluded(); saveForm(); advanceSoon(); }); $('type').addEventListener('change', () => { saveForm(); advanceSoon(); });
   // Una decisión en curso no se corta por cerrar la pestaña sin querer.
   addEventListener('beforeunload', event => { if (busy) { event.preventDefault(); event.returnValue = ''; } });
   // El padrón se trae al primer toque sobre la lista de convenios: nada se lee al abrir la pantalla.
@@ -604,11 +634,14 @@ export function mountBatchCalc(host) {
     $('undo-title').textContent = { confirm: 'Buscar lo calculado y confirmarlo', annul: 'Buscar lo calculado y anularlo', close: 'Buscar lo confirmado y cerrarlo' }[mode] ?? '';
     $('undo-help').textContent = { confirm: 'Busca lo calculado sin confirmar, lo haya calculado quien sea. Después lo confirmás todo junto con un motivo.', annul: 'Busca lo confirmado o calculado del mes para esas personas. Después lo anulás todo junto con un motivo. No se borra nada: queda registrado quién anuló y por qué.', close: 'Busca lo confirmado del mes y lo cierra corrida por corrida. Después del cierre se emiten recibos, banco y reportes; para cambiar algo cerrado primero hay que reabrirlo.' }[mode] ?? '';
     $('reopen').hidden = mode !== 'close';
-    status(''); controls(); saveForm();
+    host.querySelector('[data-bc-next]')?.remove();
+    status(''); controls(); saveForm(); advanceSoon();
   }
   // Reabrir vive en «Cerrar liquidación», con su revisión por grupo completo. Desde acá se llega con el mes y el tipo ya elegidos.
   $('reopen').addEventListener('click', () => host.dispatchEvent(new CustomEvent('mc:reopen', { bubbles: true, detail: { period: $('period').value, liquidationType: $('type').value } })));
   for (const tab of host.querySelectorAll('[data-bc-mode]')) tab.addEventListener('click', () => setMode(tab.dataset.bcMode));
+  // Hasta el día 20 se liquida el mes anterior: la tarjeta abre en ese mes (se puede cambiar).
+  { const d = new Date(); if (d.getDate() <= 20) setPeriod(d.getMonth() ? d.getFullYear() + '-' + String(d.getMonth()).padStart(2, '0') : (d.getFullYear() - 1) + '-12'); }
   status('Elegí el mes y el convenio.');
   // Después de una recarga, la tarjeta vuelve como estaba: mismo mes, tipo, convenio y legajos elegidos.
   const saved = recall(sessionStorage, 'form');

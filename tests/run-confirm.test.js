@@ -51,6 +51,6 @@ test('la bandeja lleva a aprobar familia y encuadre a su pantalla, y Liquidar ac
  const cls=by.classification.pick({data:{proposals:[{legajo:'77',agreementCode:'5',categoryCode:'12',period:'2026-11',canReview:false,authorLabel:'X',createdAt:'2026-11-01T00:00:00Z'}]}});
  assert.equal(cls.count,1);assert.equal(cls.reviewable,0);assert.equal(cls.items[0].what,'Legajo 77 · convenio 5 · categoría 12 · noviembre 2026');
  const calc=fs.readFileSync('assets/payroll-batch-calc.js','utf8');
- assert.match(calc,/q\.get\('tarea'\)/);assert.match(calc,/Esto lo calculaste vos: lo/);assert.match(calc,/\$\('period'\)\.addEventListener\('change', saveForm\)/);
+ assert.match(calc,/q\.get\('tarea'\)/);assert.match(calc,/Esto lo calculaste vos: lo/);assert.match(calc,/\$\('period'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\); saveForm\(\);/);
  assert.match(fs.readFileSync('assets/approvals-inbox.js','utf8'),/'Ir a aprobar \(' \+ mineCount \+ '\)'/);
 });

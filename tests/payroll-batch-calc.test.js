@@ -184,3 +184,15 @@ test('Anular: una corrida confirmada y otra más nueva sólo calculada aparecen 
   assert.deepEqual(mine.groups.map(g => [g.command, g.contractIds, g.who]), [['cancel', [id(1)], 'vos']]);
   assert.equal(mine.blocked, 1); assert.equal(mine.both, 0);
 });
+
+test('paso a paso: al elegir el convenio avanza sola y al terminar muestra «¿Qué sigue?»', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../assets/payroll-batch-calc.js', import.meta.url), 'utf8');
+  assert.match(src, /const advance = \(\) => \{/);
+  assert.match(src, /\$\('agreement'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\); saveForm\(\); advanceSoon\(\); \}\)/);
+  assert.match(src, /status\(''\); controls\(\); saveForm\(\); advanceSoon\(\);/);
+  assert.match(src, /Confirmar otro convenio/);
+  assert.match(src, /Copiar el enlace para quien confirma/);
+  // Lo que cambia datos (calcular, confirmar, anular, cerrar) sigue pidiendo el toque de la persona.
+  assert.doesNotMatch(src.slice(src.indexOf('const advance'), src.indexOf('let advanceTimer')), /run\(|undoAll|closeAll|confirmAll/);
+});

@@ -93,3 +93,7 @@
 .mc-batch-run-facts{margin:0 0 8px;font-size:1.05rem}
 .mc-batch-run label{display:block;margin:6px 0}.mc-batch-run textarea{width:100%;box-sizing:border-box}
 .mc-batch-run [data-bc-annul-one]{min-height:48px;font-size:1.05rem;font-weight:800}
+/* «¿Qué sigue?»: el paso siguiente, grande y a la vista, al terminar cada tarea. */
+.mc-batch-next{margin:18px 0 0;padding:18px 20px;border:2px solid #1f7a68;border-radius:14px;background:#eef8f5}
+.mc-batch-next>p{margin:0 0 12px;font-size:1.15rem;font-weight:700;color:#12392f;max-width:70ch}
+.mc-batch-next .mc-batch-actions{margin:0;flex-wrap:wrap}.mc-batch-next .button{font-size:1.05rem;padding:12px 18px}
