@@ -357,8 +357,9 @@ export function mountBatchCalc(host) {
       rows = rosterRows(await getJson(ROSTER));
       const options = batchCalcAgreements(rows), select = $('agreement'), keep = select.value;
       select.replaceChildren(node('option', options.length ? 'Elegí un convenio' : 'No hay contratos activos'), ...options.map(o => { const option = node('option', o.agreement + ' · ' + o.people + (o.people === 1 ? ' persona' : ' personas')); option.value = o.agreement; return option; }));
-      select.firstChild.value = ''; syncAll(); if (options.some(o => o.agreement === keep) || keep === ALL && mode !== 'calc' && mode !== 'annul') select.value = keep;
+      select.firstChild.value = ''; if (options.some(o => o.agreement === keep)) select.value = keep;
       const restored = !!restoreAgreement && (options.some(o => o.agreement === restoreAgreement) || restoreAgreement === ALL && mode !== 'calc' && mode !== 'annul'); if (restored) select.value = restoreAgreement;
+      syncAll(); if (keep === ALL && $('agreement').querySelector('option[value="' + ALL + '"]')) select.value = ALL;
       restoreAgreement = null;
       status(restored ? 'Se recuperó lo que estabas haciendo. Revisá y seguí.' : options.length ? 'Elegí el convenio.' : 'El padrón propio no tiene contratos activos.');
       if (restored) { autoFind = false; setTimeout(advance, 0); }
