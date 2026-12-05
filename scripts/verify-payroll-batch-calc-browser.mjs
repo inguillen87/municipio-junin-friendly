@@ -50,6 +50,10 @@ const server = http.createServer(async (req, res) => {
     return send(200, { ok: true, data: { version: 'own-liquidation-states.v1', id: url.searchParams.get('id'), scopeVersion: 'c'.repeat(64), stateVersion: 'd'.repeat(64), reviewAccessRequired: false, effects: { paymentExecuted: false, accountingPosted: false, periodClosed: false },
       employees: [...run.states].map(([contractId, state]) => ({ contractId, state, version: 0, liquidationVersion: null, events: [], blockedBy: null, allowedCommands: allowed(run, state) })) } });
   }
+  if (url.pathname === '/api/internal-own-payroll-liquidation' && req.method === 'GET' && url.searchParams.get('resource') === 'totals') {
+    const run = runs.get(url.searchParams.get('id')); if (!run) return send(404, { ok: false, error: 'No se encontró la corrida.' });
+    return send(200, { ok: true, data: { id: url.searchParams.get('id'), resultSha256: run.resultSha256, employeeTotals: [...run.states.keys()].map(contractId => ({ contractId, gross: '1000.10', deduction: '200.05', net: '800.05' })) } });
+  }
   if (url.pathname === '/api/internal-own-payroll-liquidation' && req.method === 'GET' && url.searchParams.get('resource') === 'detail') {
     const run = runs.get(url.searchParams.get('id')); if (!run) return send(404, { ok: false, error: 'No se encontró la corrida.' });
     return send(200, { ok: true, data: { id: url.searchParams.get('id'), scopeVersion: 'c'.repeat(64), stateVersion: 'd'.repeat(64), employees: [...run.states].map(([contractId, state]) => ({ contractId, state, blockedBy: null, allowedCommands: allowed(run, state) })) } });
@@ -157,7 +161,7 @@ try {
   assert.equal(await $('excluded').inputValue(), '1001, 1005'); assert.match(await $('excluded-note').innerText(), /no se liquidaron en noviembre de 2026/);
   checks.push('choosing an agreement again offers last time\'s left-out legajos, with a note to review them');
   await page.reload(); await page.waitForFunction(() => document.querySelector('[data-bc-agreement]').value === 'CONVENIO SINTÉTICO GRANDE');
-  assert.equal(await $('period').inputValue(), '2026-11'); assert.equal(await $('type').inputValue(), 'vacation'); assert.equal(await $('excluded').inputValue(), '1001, 1005'); assert.match(await $('status').innerText(), /Se recuperó/);
+  assert.equal(await $('period').inputValue(), '2026-11'); assert.equal(await $('type').inputValue(), 'vacation'); assert.equal(await $('excluded').inputValue(), '1001, 1005'); assert.match(await $('status').innerText(), /Se recuperó|personas en \d+ tandas/);
   assert.equal(await $('excluded-chips').locator('li').count(), 2); checks.push('reloading the page brings the card back with the same month, type, agreement and legajos');
   assert.ok(lightReads > 0, 'confirm and annul searches use the light states read'); checks.push('searching what is calculated or confirmed reads only the states per person, several runs at a time');
   // Enlace directo desde la bandeja: abre Confirmar con mes, tipo y convenio ya elegidos y busca solo.

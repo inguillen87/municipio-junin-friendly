@@ -53,6 +53,10 @@ const server = http.createServer(async (req, res) => {
     return send(200, { ok: true, data: { version: 'own-liquidation-states.v1', id: url.searchParams.get('id'), scopeVersion: 'c'.repeat(64), stateVersion: 'd'.repeat(64), reviewAccessRequired: false, effects: { paymentExecuted: false, accountingPosted: false, periodClosed: false },
       employees: [...run.states].map(([contractId, state]) => ({ contractId, state, version: 0, liquidationVersion: null, events: [], blockedBy: null, allowedCommands: allowed(run, state) })) } });
   }
+  if (url.pathname === '/api/internal-own-payroll-liquidation' && req.method === 'GET' && url.searchParams.get('resource') === 'totals') {
+    const run = runs.get(url.searchParams.get('id')); if (!run) return send(404, { ok: false, error: 'No se encontró la corrida.' });
+    return send(200, { ok: true, data: { id: url.searchParams.get('id'), resultSha256: run.resultSha256, employeeTotals: [...run.states.keys()].map(contractId => ({ contractId, gross: '1000.10', deduction: '200.05', net: '800.05' })) } });
+  }
   if (url.pathname === '/api/internal-own-payroll-liquidation' && req.method === 'GET' && url.searchParams.get('resource') === 'detail') {
     const run = runs.get(url.searchParams.get('id')); if (!run) return send(404, { ok: false, error: 'No se encontró la corrida.' });
     return send(200, { ok: true, data: { id: url.searchParams.get('id'), scopeVersion: 'c'.repeat(64), stateVersion: 'd'.repeat(64), employees: [...run.states].map(([contractId, state]) => ({ contractId, state, blockedBy: null, allowedCommands: allowed(run, state) })) } });

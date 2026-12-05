@@ -423,8 +423,10 @@ export function mountBatchCalc(host) {
     } catch (e) { status(e.message); } finally { clearInterval(timer); timer = null; busy = false; paint(); }
   }
   // Busca, de la corrida más nueva a la más vieja, el estado vigente de cada persona pedida.
+  const findKey = () => [mode, $('period').value, $('type').value, $('agreement').value, $('only').value].join('|');
+  let lastFind = null;
   async function findUndo() {
-    if (busy || !rows) return; busy = true; forgetUndo(); controls();
+    if (busy || !rows) return; busy = true; forgetUndo(); controls(); const key = findKey();
     try {
       const wantedPlan = $('agreement').value === ALL ? planAll() : batchCalcPlan(rows, { agreement: $('agreement').value, period: $('period').value, liquidationType: $('type').value, only: batchCalcLegajos($('only').value).valid });
       const wanted = new Set(wantedPlan.batches.flatMap(b => b.contractIds)), seen = new Set(), targets = []; let blocked = 0, confirmed = 0, calculated = 0, own = 0;
@@ -470,7 +472,7 @@ export function mountBatchCalc(host) {
       $('undo-status').textContent = (confirmed + calculated ? 'En ' + wantedPlan.period + ': ' + confirmed + ' confirmadas y ' + calculated + ' calculadas sin confirmar.' : 'No hay nada calculado vigente para esas personas en ' + wantedPlan.period + '.')
         + (own ? ' ' + own + ' las calculaste vos: las confirma otra persona, o las podés anular.' : '') + (blocked ? ' ' + blocked + ' no admiten cambios con tu cuenta o ya están cerradas.' : '');
       if (mode === 'confirm' && targets.some(t => t.command === 'confirm' || t.command === 'cancel')) { const found = $('undo-status').textContent; try { await showConfirmSummary(targets); } finally { $('undo-status').textContent = found; } }
-    } catch (e) { undo = null; $('undo-status').textContent = e.message; } finally { busy = false; controls(); }
+    } catch (e) { undo = null; $('undo-status').textContent = e.message; } finally { lastFind = { key, at: Date.now() }; busy = false; controls(); }
   }
   // Antes de confirmar: el mismo resumen que en «Calcular» (personas, bruto, descuentos y neto), cuándo se calculó, quién
   // (vos u otra persona) y el detalle por persona. Los totales salen de lo guardado en cada corrida (lectura del mismo
@@ -583,7 +585,9 @@ export function mountBatchCalc(host) {
     } finally { busy = false; controls(); }
   }
   $('undo-close').addEventListener('click', closeAll);
-  $('undo-find').addEventListener('click', findUndo); $('undo-go').addEventListener('click', () => undoAll('undo')); $('undo-confirm').addEventListener('click', () => undoAll('confirm')); $('undo-reviewed').addEventListener('change', controls); $('undo-reason').addEventListener('input', controls);
+  // La búsqueda arranca sola al elegir el convenio; si la persona toca «Buscar» antes, la automática ya no corre (y la
+  // automática no repite una búsqueda igual recién hecha), así nunca pisa lo que se está decidiendo sobre la anterior.
+  $('undo-find').addEventListener('click', () => { clearTimeout(advanceTimer); findUndo(); }); $('undo-go').addEventListener('click', () => undoAll('undo')); $('undo-confirm').addEventListener('click', () => undoAll('confirm')); $('undo-reviewed').addEventListener('change', controls); $('undo-reason').addEventListener('input', controls);
   $('confirm-go').addEventListener('click', confirmAll); $('reviewed').addEventListener('change', paint); $('reason').addEventListener('input', paint);
   $('load').addEventListener('click', load); $('plan').addEventListener('click', arrange); $('run').addEventListener('click', () => run());
   for (const name of ['agreement', 'period', 'type', 'excluded', 'only']) $(name).addEventListener('input', () => { saveForm(); if (busy) return; if (undo) forgetUndo(); if (plan) { forget(); status('Cambió el pedido. Tocá «Armar tandas» de nuevo.'); } else controls(); });
@@ -631,8 +635,9 @@ export function mountBatchCalc(host) {
     if (busy) return;
     if (!rows) { if (!loading && mode !== 'calc') { loading = true; load().then(() => { loading = false; if (rows) advance(); }); } return; }
     syncAll(); if (!$('agreement').value) return;
-    if (mode === 'calc') { arrange(); if (plan?.batches.length) reveal($('calc-step')); }
-    else { reveal($('undo')); findUndo(); }
+    // Si ya hay tandas armadas (o calculándose, o calculadas) para este pedido, no se rearman: se perdería lo hecho.
+    if (mode === 'calc') { if (!plan) arrange(); if (plan?.batches.length) reveal($('calc-step')); }
+    else { reveal($('undo')); if (!(lastFind && lastFind.key === findKey() && Date.now() - lastFind.at < 5000)) findUndo(); }
   };
   let advanceTimer = null; const advanceSoon = () => { clearTimeout(advanceTimer); advanceTimer = setTimeout(advance, 250); };
   $('agreement').addEventListener('change', () => { offerExcluded(); saveForm(); advanceSoon(); });
