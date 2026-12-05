@@ -317,7 +317,7 @@ export function decemberProgram(definition) {
   if (sacMissing.length) { const s = buildSac(def, sacMissing); result = s.d; report.sac.push(...s.report); }
   // La captura de una corrida con tarifa familiar exige al menos un consumidor de la tarifa en el tipo calculado: sin él,
   // la 2.ª liquidación se detiene (FAMILY_TARIFF_CAPTURE_INVALID). Se agrega un auxiliar de vínculo que lee la primera
-  // entrada de tarifa del convenio y vale cero (no entra en ningún total ni en el recibo); así la corrida del bono lleva
+  // entrada de tarifa del convenio y vale cero (el 888 del bono, que suma cero); así la corrida del bono lleva
   // su propia tabla familiar declarada, la misma mensual de diciembre.
   for (const a of agreements) {
     const famKeys = (result.bindings ?? []).filter(b => b.agreementCode === a && b.sourceKind === 'family_tariff').map(b => b.key).sort();
@@ -325,10 +325,11 @@ export function decemberProgram(definition) {
       const live_ = result.rules.filter(r => r.agreementCode === a && r.liquidationTypes.includes(type) && live(r, DEC_PERIOD));
       if (!famKeys.length || !live_.length || !result.familyTariffPolicies?.some(p => p.agreementCode === a && p.liquidationType === 'monthly' && live(p, DEC_PERIOD))) continue;
       if (live_.some(r => familyTariffInputKeys(r.expression).some(k => famKeys.includes(k)))) continue;
-      const link = {code: '800550080', unit: 'money', nature: 'auxiliary', rounding: {mode: 'half_up', precision: 2}, validFrom: DEC_PERIOD, validUntil: DEC_PERIOD, agreementCode: a, liquidationTypes: [type],
-        expression: {op: 'multiply', left: input(famKeys[0], 'money'), right: lit('coefficient', '0')},
-        ruleReference: ('Vínculo de la tarifa familiar en la 2.ª liquidación de dic-2026 C' + a + ': vale cero; sólo declara la tabla del tipo.').slice(0, 180)};
-      result.rules.push(link); treat(result, link, 'Vínculo de tarifa familiar: vale cero, sin prorrateo.');
+      // Se usa el auxiliar 888 del bono (que ya vale cero y tiene definición aprobada): pasa a leer la tarifa por cero.
+      const zero = live_.find(r => r.code === '800000888' && r.nature === 'auxiliary');
+      if (!zero) { report.notes.push('C' + a + ': sin auxiliar 888 en la 2.ª liquidación; la corrida del bono no podrá capturar la tarifa familiar'); continue; }
+      zero.expression = {op: 'multiply', left: input(famKeys[0], 'money'), right: lit('coefficient', '0')};
+      zero.ruleReference = ('Bono dic-2026 C' + a + ': 888 vale cero; lee la tarifa familiar sólo para declarar la tabla de la 2.ª liquidación.').slice(0, 180);
       report.notes.push('C' + a + ': vínculo de tarifa familiar en la 2.ª liquidación');
     }
   }
