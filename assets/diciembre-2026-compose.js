@@ -25,6 +25,7 @@ import {buildSac} from './sac-program-compose.js';
 import {officialTotalsPolicySha256} from './own-payroll-official-totals.js';
 import {sourceCoverageInventorySha256} from './own-payroll-source-coverage.js';
 import {policySha256} from './own-payroll-policy-validity.js';
+import {familyTariffInputKeys} from './own-payroll-family-tariffs.js';
 
 export const DEC_PERIOD = '2026-12';
 export const NOV_PERIOD = '2026-11';
@@ -190,6 +191,20 @@ export function typePolicies(def, agreementCode, type, validUntil, report) {
     for (const k of Object.keys(c.contributions)) c.contributions[k].sort();
     c.policyId = ('officialTotalsPolicies.' + agreementCode + '.' + DEC_PERIOD + '.' + type + '.' + officialTotalsPolicySha256({...c, policyId: 'x'}).slice(0, 32)).slice(0, 128);
     def.officialTotalsPolicies.push(c); added.push('totales oficiales');
+  }
+  // Tarifa de asignaciones familiares: si una regla del tipo usa una entrada de la tarifa (por ejemplo la obra social
+  // adicional por familiar), la corrida de ese tipo necesita su propia tabla declarada; no se arrastra la mensual.
+  // Se copia la mensual de diciembre del mismo convenio (mismas filas y huellas), sólo con el tipo y la vigencia del mes.
+  const familyKeys = new Set((def.bindings ?? []).filter(b => b.agreementCode === agreementCode && b.sourceKind === 'family_tariff').map(b => b.key));
+  if (def.familyTariffPolicies && familyKeys.size && rules.some(r => familyTariffInputKeys(r.expression).some(k => familyKeys.has(k)))
+    && !def.familyTariffPolicies.some(p => p.agreementCode === agreementCode && p.liquidationType === type && live(p, DEC_PERIOD))) {
+    const monthly = latest(def.familyTariffPolicies.filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && live(p, DEC_PERIOD)));
+    if (monthly.length !== 1) report?.notes.push('C' + agreementCode + ' ' + type + ': sin una única tarifa familiar mensual de diciembre; la corrida de ese tipo no podrá capturarse');
+    else {
+      def.familyTariffPolicies.push({...structuredClone(monthly[0]), policyId: ('familyTariffPolicies.' + agreementCode + '.' + DEC_PERIOD + '.' + type).slice(0, 128), supersedes: null, liquidationType: type, validFrom: DEC_PERIOD, validUntil,
+        sourceReference: ((type === 'sac' ? 'Aguinaldo' : 'Bono') + ' C' + agreementCode + ' dic-2026: la misma tarifa familiar mensual de diciembre, para la ' + (type === 'sac' ? 'liquidación del aguinaldo' : '2.ª liquidación') + ' (Acta 007/2026).').slice(0, 500)});
+      added.push('tarifa familiar');
+    }
   }
   // Cobertura de fuentes.
   const coverage = latest((def.sourceCoveragePolicies ?? []).filter(p => p.agreementCode === agreementCode && p.liquidationType === 'monthly' && live(p, DEC_PERIOD)));
