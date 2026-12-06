@@ -59,7 +59,7 @@ export function createOwnRunHandler(deps = {}) {
       if(res.headersSent){res.destroy();return;}
       const safe = String(e?.code ?? '').startsWith('SCHOOL_CERTIFICATE_') ? schoolCertificateSafeError(e) : runError(e);
       const missing = safe.code === 'OWN_RUN_INPUT_MISSING' ? ownRunMissing(safe.missing) : null;
-      return res.status(safe.status).json({ ok: false, code: safe.code, error: safe.message, ...(missing ? { missing } : {}) });
+      return res.status(safe.status).json({ ok: false, code: safe.code, error: safe.message, ...(missing ? { missing } : {}), ...(typeof safe.support === 'string' ? { support: safe.support } : {}) });
     }
   };
 }

@@ -36,7 +36,7 @@ async function calculate(batch, plan, boot, key) {
       const saved = value.data?.saved ?? null, runId = value.data?.id ?? saved?.id ?? null, resultSha256 = saved?.resultSha256 ?? null;
       return { ...batchCalcTotals(result.employeeTotals), runId, resultSha256, selection: body.selection };
     }
-    throw Object.assign(Error(response.status === 401 ? 'La sesión venció. Volvé a ingresar.' : response.status === 403 ? 'Tu cuenta no permite calcular.' : value?.error || 'No se confirmó la corrida.'), { status: response.status, code: value?.code ?? null });
+    throw Object.assign(Error(response.status === 401 ? 'La sesión venció. Volvé a ingresar.' : response.status === 403 ? 'Tu cuenta no permite calcular.' : (value?.error || 'No se confirmó la corrida.') + (typeof value?.support === 'string' && /^[A-Z0-9_]{3,80}$/.test(value.support) ? ' Para soporte: ' + value.support + '.' : '')), { status: response.status, code: value?.code ?? null });
   };
   let response;
   try { response = await fetch(RUN, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: OWN_RUN_FULL_JSON, 'Idempotency-Key': key }, body: JSON.stringify({ operation: 'calculate', payload: body }) }); }
