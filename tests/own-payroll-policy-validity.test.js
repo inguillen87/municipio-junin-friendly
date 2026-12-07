@@ -123,3 +123,13 @@ test('new policies do not silently broaden liquidation types or manufacture miss
 test('legacy October snapshot SHA and explicit single-month policy stay unchanged',()=>{
  assert.equal(hash(prepareOwnPayrollFamilyTariffSnapshot(familyTariffSources({quantity:'2'}))),'49205d7e696c971c88a147e121f93ff9ebd34fd0ed6771bd196dd4058d354bc3');const p=tariffPolicy();assert.deepEqual(policyValidity(p),{validFrom:'2026-10',validUntil:'2026-10'});assert.equal(policyAppliesTo(p,{period:'2027-10',liquidationType:'monthly',agreementCode:'1'}),false);
 });
+
+test('319: emisión v2 sin ninguna política del convenio y el tipo: cero decisiones y todos los renglones al recibo', () => {
+ const input=emissionInput();input.rowEmissionPolicies=[];
+ const result=calculateOwnPayrollWithRowEmission(input),base=calculateOwnPayrollWithOfficialTotals(rowEmissionBaseInput(input));
+ assert.equal(result.emissionDecisionCount,0);assert.deepEqual(result.rowEmissions,[]);
+ assert.deepEqual(result.receiptRowKeys,base.rows.filter(r=>r.nature!=='auxiliary').map(r=>r.contractId+':concept:'+r.conceptCode));
+ verifyOwnPayrollRowEmissionResult(input,result);
+ // Con políticas del alcance pero ninguna vigente en el mes, sigue rechazando.
+ const off=emissionInput(),next=(Number(off.period.slice(0,4))+1)+off.period.slice(4);for(const q of off.rowEmissionPolicies){q.validFrom=next;q.validUntil=null;}assert.throws(()=>calculateOwnPayrollWithRowEmission(off),fails('ROW_EMISSION_SCOPE_INVALID'));
+});
