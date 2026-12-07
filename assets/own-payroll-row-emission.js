@@ -47,7 +47,8 @@ function numeric(v){
 export function normalizeRowEmissionPolicies(raw,version=OWN_PAYROLL_ROW_EMISSION_VERSION){
  const temporal=version===OWN_PAYROLL_ROW_EMISSION_V2_VERSION;
  require(temporal||version===OWN_PAYROLL_ROW_EMISSION_VERSION,'ROW_EMISSION_VERSION_INVALID','La versión de la política debe declararse explícitamente.');
- list(raw,1,temporal?1000:2);
+ // V2 admite la lista vacía (319): un alcance sin renglones que omitir emite todos.
+ list(raw,temporal?0:1,temporal?1000:2);
  const policies=raw.map(p=>{
   if(temporal&&Object.getOwnPropertyDescriptor(p??{},'version')?.value===OWN_PAYROLL_ROW_EMISSION_V2_VERSION){
    shape(p,['version','policyId','supersedes','agreementCode','validFrom','validUntil','liquidationType','conceptCode','conditions','whenFalse','nonzeroAction','sourceReference','sourceSha256']);
@@ -79,6 +80,9 @@ export function normalizeRowEmissionPolicies(raw,version=OWN_PAYROLL_ROW_EMISSIO
 export function selectRowEmissionPolicies(program,period,liquidationType,agreementCode){
  const policies=normalizeRowEmissionPolicies(program.rowEmissionPolicies,program.rowEmissionVersion);
  const selected=resolveRowEmissionPolicies(policies).filter(entry=>resolvedPolicyAppliesTo(entry,{period,liquidationType,agreementCode})).map(entry=>entry.policy);
+ // V2 (319): fuera de la mensual, si el convenio y el tipo no tienen NINGUNA política no hay renglones que omitir
+ // (2.ª liquidación, aguinaldo). La mensual sigue exigiendo política. Con políticas del alcance pero ninguna vigente en el período, se sigue exigiendo.
+ if(program.rowEmissionVersion===OWN_PAYROLL_ROW_EMISSION_V2_VERSION&&liquidationType!=='monthly'&&!policies.some(p=>p.agreementCode===agreementCode&&p.liquidationType===liquidationType))return[];
  require(selected.length>0,'ROW_EMISSION_POLICY_REQUIRED','Falta una política de emisión declarada para el período; no se prolonga la anterior.');
  return selected;
 }

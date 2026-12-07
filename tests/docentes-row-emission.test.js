@@ -46,3 +46,9 @@ test('no agrega nada a programas sin convenios docentes ni sin emisión de rengl
   assert.equal(docentesRowEmissionMissing({...def, rules: def.rules.filter(r => !['5', '12', '13', '14'].includes(r.agreementCode))}).length, 0);
   assert.equal(docentesRowEmissionMissing({...def, rowEmissionVersion: undefined}).length, 0);
 });
+
+test('319: 2.ª liquidación y aguinaldo sin políticas propias emiten todo; la mensual sigue exigiendo', () => {
+  const def = definition();
+  for (const t of ['vacation', 'sac']) assert.deepEqual(selectRowEmissionPolicies(def, '2026-12', t, '12'), []);
+  assert.throws(() => selectRowEmissionPolicies(def, '2026-12', 'monthly', '12'), e => e.code === 'ROW_EMISSION_POLICY_REQUIRED');
+});
