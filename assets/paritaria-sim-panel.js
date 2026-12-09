@@ -1,4 +1,4 @@
-// «Simulador de paritaria» (Liquidaciones › Reportes, ancla #simulador-paritaria).
+// «Simulador de paritaria» (Liquidaciones › tarea propia «Simulador de paritaria», ancla #simulador-paritaria).
 // Lee UNA vez los cierres propios del último mes cerrado (los mismos caminos y verificaciones que «Entregas de la
 // oficina»), el padrón (para la clase de cada contrato) y, si la cuenta puede, el maestro salarial (escala vigente).
 // Con esa lectura arma sólo totales por convenio y clase: la ficha de cada persona se descarta enseguida.
