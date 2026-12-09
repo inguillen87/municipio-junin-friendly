@@ -32,10 +32,12 @@ const HTML = `<header class="ps-head"><div><p class="ps-kicker">Simulador de par
 <button type="button" class="ps-primary ps-big" data-ps-load>Leer ese mes</button><p class="ps-hint">Tarda uno o dos minutos y se lee una sola vez.</p></div>
 <div data-ps-work hidden>
 <p class="ps-summary" data-ps-summary></p>
+<div class="ps-split"><div class="ps-controls">
 <fieldset class="ps-step"><legend>1. ¿Cuánto aumento?</legend>
 <div class="ps-radio" role="radiogroup" aria-label="Tipo de aumento"><label><input type="radio" name="ps-mode" value="percent" checked data-ps-mode> Porcentaje</label><label><input type="radio" name="ps-mode" value="amount" data-ps-mode> Monto fijo por persona</label></div>
 <div class="ps-amount"><label class="ps-value"><span data-ps-value-label>Aumento al básico (%)</span><input type="text" inputmode="decimal" data-ps-value value="10" autocomplete="off"></label>
 <div class="ps-quick" data-ps-quick aria-label="Atajos"></div></div>
+<input type="range" class="ps-range" data-ps-range min="0" max="50" step="0.5" value="10" aria-label="Deslizá para cambiar el aumento">
 <details class="ps-more"><summary>Más opciones: bono, garantía y meses</summary><div class="ps-row">
 <label>Se aplica sobre<select data-ps-base><option value="basic">El básico (concepto 1)</option><option value="remunerative">Todo lo remunerativo (máximo posible)</option></select></label>
 <label>Meses de vigencia en el año<input type="number" min="1" max="12" step="1" value="12" data-ps-months></label></div>
@@ -46,17 +48,19 @@ const HTML = `<header class="ps-head"><div><p class="ps-kicker">Simulador de par
 <fieldset class="ps-step"><legend>2. ¿A quién alcanza?</legend><div class="ps-scope-actions"><button type="button" data-ps-all>Todos</button><button type="button" data-ps-none>Ninguno</button></div>
 <div class="ps-chips" data-ps-chips></div>
 <details class="ps-more"><summary>Elegir por clase</summary><div class="ps-scope" data-ps-scope></div></details></fieldset>
-<p class="ps-error" data-ps-error role="alert" hidden></p>
+<p class="ps-error" data-ps-error role="alert" hidden></p></div>
 <section class="ps-result" data-ps-result aria-labelledby="paritariaResultTitle" hidden>
 <h3 id="paritariaResultTitle">Cuánto cuesta</h3>
 <div class="ps-kpis" data-ps-kpis></div>
 <p class="ps-compare" data-ps-compare></p>
 <div class="ps-chart" data-ps-chart></div>
+</section></div>
+<div class="ps-after" data-ps-after hidden>
 <div class="ps-table-wrap" tabindex="0" role="region" aria-label="Costo por convenio"><table class="ps-table" data-ps-table></table></div>
 <details class="ps-more"><summary>Ver el detalle por clase</summary><div class="ps-table-wrap" tabindex="0" role="region" aria-label="Costo por convenio y clase"><table class="ps-table" data-ps-detail></table></div></details>
 <details class="ps-more ps-assumptions"><summary>Cómo se calcula</summary><ul data-ps-assumptions></ul></details>
 <div class="ps-downloads"><button type="button" data-ps-pdf>Descargar PDF</button><button type="button" data-ps-xlsx>Descargar Excel</button><span data-ps-files></span></div>
-</section></div>`;
+</div></div>`;
 
 export function mountParitariaSimulator(container, {fetchImpl = (...a) => globalThis.fetch(...a)} = {}) {
   if (!container || container.dataset.paritariaMounted) return null; container.dataset.paritariaMounted = 'true';
@@ -152,20 +156,29 @@ export function mountParitariaSimulator(container, {fetchImpl = (...a) => global
   const quick = () => { const pct = host.querySelector('[data-ps-mode]:checked').value === 'percent';
     $('quick').replaceChildren(...(pct ? ['5', '10', '15', '20'] : ['20.000', '50.000', '100.000']).map(v => { const b = node('button', pct ? v + ' %' : '$ ' + v); b.type = 'button'; b.addEventListener('click', () => { $('value').value = v; simulate(); }); return b; })); };
   quick();
-  for (const input of host.querySelectorAll('[data-ps-mode]')) input.addEventListener('change', () => { quick(); $('value-label').textContent = input.value === 'percent' ? 'Aumento al básico (%)' : 'Aumento fijo por persona ($)'; $('value').value = input.value === 'percent' ? '10' : '50.000'; simulate(); });
+  queueMicrotask(() => syncRange());
+  // Deslizador: arrastrar cambia el número y el costo al mismo tiempo.
+  const isPct = () => host.querySelector('[data-ps-mode]:checked').value === 'percent';
+  const rangeFor = () => { const g = $('range'); if (isPct()) { g.max = '50'; g.step = '0.5'; } else { g.max = '300000'; g.step = '5000'; } };
+  const parse = v => Number(String(v).replace(/\./g, '').replace(',', '.'));
+  const syncRange = () => { const n = parse($('value').value); if (Number.isFinite(n)) $('range').value = String(n); for (const b of $('quick').children) b.setAttribute('aria-pressed', String(parse(b.textContent.replace(/[$%\s]/g, '')) === n)); };
+  $('range').addEventListener('input', () => { const n = Number($('range').value); $('value').value = isPct() ? n.toLocaleString('es-AR', {maximumFractionDigits: 1}) : n.toLocaleString('es-AR'); simulate(); });
+  $('value').addEventListener('input', syncRange);
+  $('quick').addEventListener('click', syncRange);
+  for (const input of host.querySelectorAll('[data-ps-mode]')) input.addEventListener('change', () => { quick(); rangeFor(); $('value-label').textContent = input.value === 'percent' ? 'Aumento al básico (%)' : 'Aumento fijo por persona ($)'; $('value').value = input.value === 'percent' ? '10' : '50.000'; syncRange(); simulate(); });
   for (const k of ['value', 'base', 'months', 'bonus', 'guarantee', 'osep']) $(k).addEventListener(k === 'base' || k === 'osep' ? 'change' : 'input', () => simulate());
 
   function simulate() {
     if (!base) return;
     release();
     try { result = simulateParitaria(base, params(), {scale}); $('error').hidden = true; }
-    catch (e) { result = null; $('error').hidden = false; $('error').textContent = e.message; $('result').hidden = true; return; }
+    catch (e) { result = null; $('error').hidden = false; $('error').textContent = e.message; $('result').hidden = true; $('after').hidden = true; return; }
     render();
   }
   function kpi(label, value, foot) { const k = node('div', null, 'ps-kpi'); k.append(node('span', label, 'ps-kpi-label'), node('strong', value), node('small', foot)); return k; }
   const pct = v => (v >= 0 ? '+' : '') + v.toLocaleString('es-AR', {maximumFractionDigits: 2}) + ' %';
   function render() {
-    const r = result, t = r.total, period = monthName(r.period); $('result').hidden = false;
+    const r = result, t = r.total, period = monthName(r.period); $('result').hidden = false; $('after').hidden = false;
     $('kpis').replaceChildren(
       kpi('Cuesta por mes', centsText(t.monthly), 'incluye ' + centsText(t.employerIncrease + t.bonusOsep) + ' de contribuciones patronales'),
       kpi('Cuesta en el año', centsText(t.annual), r.params.months + (r.params.months === 1 ? ' mes' : ' meses') + ' más el aguinaldo'),
