@@ -14,17 +14,11 @@ import {supportsOwnPayrollStream,sendOwnPayrollStream} from '../lib/own-payroll-
 import {OWN_F931_HISTORY_ADMISSION,ownF931HistoryAdmission} from '../assets/own-f931-history-admission.js';
 import {actionRuntimeDestinationFromTarget} from '../lib/action-runtime-identity.js';
 import {ownPeriodReadScopeKey,recoverOwnPeriodRead} from '../lib/own-period-read-recovery.js';
-const PERIOD_AGREEMENTS_SQL=`WITH ctx AS (SELECT $1::jsonb AS c),
- approved AS (SELECT DISTINCT e.contract_id FROM public.own_period_classification_event e, ctx
-  WHERE e.tenant_id=(ctx.c->>'tenantId')::uuid AND e.source_binding_id=(ctx.c->>'sourceBindingId')::uuid AND e.period_month=($2||'-01')::date AND e.command='approve'),
- resolved AS (SELECT a.contract_id, public.own_period_classification_current_v1(ctx.c,a.contract_id,$2)#>>'{definition,agreementCode}' AS code FROM approved a, ctx),
- names AS (SELECT DISTINCT ON (c.agreement_code) c.agreement_code AS code, c.source_payload#>>'{employment,agreementName}' AS name FROM public.employment_contract c, ctx
-  WHERE c.tenant_id=(ctx.c->>'tenantId')::uuid AND c.source_system='MUNICONTROL' AND coalesce(c.source_payload#>>'{employment,agreementName}','')<>''
-  GROUP BY c.agreement_code, c.source_payload#>>'{employment,agreementName}' ORDER BY c.agreement_code, count(*) DESC)
-SELECT coalesce(jsonb_agg(jsonb_build_object('contractId',r.contract_id,'agreementCode',r.code,'agreement',n.name) ORDER BY r.contract_id),'[]'::jsonb) AS rows
-FROM resolved r LEFT JOIN names n ON n.code=r.code WHERE r.code IS NOT NULL`;
+// Convenio del mes (321): la base valida la sesión y devuelve sólo contrato y convenio de quien tiene clasificación
+// aprobada para el período.
+const PERIOD_AGREEMENTS_SQL='SELECT public.own_period_agreements_v1($1::jsonb,$2::text) AS result';
 export async function ownPeriodAgreements(sql,context,period){
- const out=await sql.query(PERIOD_AGREEMENTS_SQL,[JSON.stringify(context),period]),rows=(Array.isArray(out)?out:out?.rows)?.[0]?.rows;
+ const out=await sql.query(PERIOD_AGREEMENTS_SQL,[JSON.stringify(context),period]),result=(Array.isArray(out)?out:out?.rows)?.[0]?.result,rows=result?.version==='own-period-agreements.v1'&&result.period===period?result.rows:null;
  if(!Array.isArray(rows)||rows.length>5000)liquidationFail('CONTRACT_INVALID',502,'No se pudo leer la clasificación del mes.');
  return {period,rows:rows.filter(r=>typeof r?.contractId==='string'&&typeof r.agreementCode==='string').map(r=>({contractId:r.contractId,agreementCode:r.agreementCode,agreement:typeof r.agreement==='string'?r.agreement:null}))};
 }

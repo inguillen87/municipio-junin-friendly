@@ -234,12 +234,12 @@ test('convenio real del mes: la clasificación aprobada del período mueve a la 
 test('lectura de la clasificación del mes: solo filas válidas, contexto y período como parámetros', async () => {
   const { ownPeriodAgreements } = await import('../api/internal-own-payroll-liquidation.js');
   let seen = null;
-  const sql = { query: async (q, v) => { seen = { q, v }; return [{ rows: [{ contractId: 'x', agreementCode: '2', agreement: 'FUNCIONARIOS' }, { contractId: 5 }] }]; } };
+  const sql = { query: async (q, v) => { seen = { q, v }; return [{ result: { version: 'own-period-agreements.v1', period: '2026-12', rows: [{ contractId: 'x', agreementCode: '2', agreement: 'FUNCIONARIOS' }, { contractId: 5 }] } }]; } };
   const out = await ownPeriodAgreements(sql, { tenantId: 't', sourceBindingId: 's' }, '2026-12');
   assert.deepEqual(out, { period: '2026-12', rows: [{ contractId: 'x', agreementCode: '2', agreement: 'FUNCIONARIOS' }] });
   assert.deepEqual(seen.v, ['{"tenantId":"t","sourceBindingId":"s"}', '2026-12']);
-  assert.match(seen.q, /own_period_classification_current_v1/);
-  await assert.rejects(ownPeriodAgreements({ query: async () => [{ rows: null }] }, {}, '2026-12'));
+  assert.match(seen.q, /own_period_agreements_v1/);
+  await assert.rejects(ownPeriodAgreements({ query: async () => [{ result: { version: 'own-period-agreements.v1', period: '2026-11', rows: [] } }] }, {}, '2026-12'), 'otro período: se rechaza');
 });
 
 test('mes con el que abre: día 20, o el mes más nuevo con cálculos sin pasar del actual', async () => {
