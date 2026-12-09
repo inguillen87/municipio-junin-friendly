@@ -14,6 +14,20 @@ import {supportsOwnPayrollStream,sendOwnPayrollStream} from '../lib/own-payroll-
 import {OWN_F931_HISTORY_ADMISSION,ownF931HistoryAdmission} from '../assets/own-f931-history-admission.js';
 import {actionRuntimeDestinationFromTarget} from '../lib/action-runtime-identity.js';
 import {ownPeriodReadScopeKey,recoverOwnPeriodRead} from '../lib/own-period-read-recovery.js';
+const PERIOD_AGREEMENTS_SQL=`WITH ctx AS (SELECT $1::jsonb AS c),
+ approved AS (SELECT DISTINCT e.contract_id FROM public.own_period_classification_event e, ctx
+  WHERE e.tenant_id=(ctx.c->>'tenantId')::uuid AND e.source_binding_id=(ctx.c->>'sourceBindingId')::uuid AND e.period_month=($2||'-01')::date AND e.command='approve'),
+ resolved AS (SELECT a.contract_id, public.own_period_classification_current_v1(ctx.c,a.contract_id,$2)#>>'{definition,agreementCode}' AS code FROM approved a, ctx),
+ names AS (SELECT DISTINCT ON (c.agreement_code) c.agreement_code AS code, c.source_payload#>>'{employment,agreementName}' AS name FROM public.employment_contract c, ctx
+  WHERE c.tenant_id=(ctx.c->>'tenantId')::uuid AND c.source_system='MUNICONTROL' AND coalesce(c.source_payload#>>'{employment,agreementName}','')<>''
+  GROUP BY c.agreement_code, c.source_payload#>>'{employment,agreementName}' ORDER BY c.agreement_code, count(*) DESC)
+SELECT coalesce(jsonb_agg(jsonb_build_object('contractId',r.contract_id,'agreementCode',r.code,'agreement',n.name) ORDER BY r.contract_id),'[]'::jsonb) AS rows
+FROM resolved r LEFT JOIN names n ON n.code=r.code WHERE r.code IS NOT NULL`;
+export async function ownPeriodAgreements(sql,context,period){
+ const out=await sql.query(PERIOD_AGREEMENTS_SQL,[JSON.stringify(context),period]),rows=(Array.isArray(out)?out:out?.rows)?.[0]?.rows;
+ if(!Array.isArray(rows)||rows.length>5000)liquidationFail('CONTRACT_INVALID',502,'No se pudo leer la clasificación del mes.');
+ return {period,rows:rows.filter(r=>typeof r?.contractId==='string'&&typeof r.agreementCode==='string').map(r=>({contractId:r.contractId,agreementCode:r.agreementCode,agreement:typeof r.agreement==='string'?r.agreement:null}))};
+}
 export const config={api:{bodyParser:false}};
 export function createOwnLiquidationHandler(deps={}){
  const env=deps.env??process.env,authorize=deps.requireAccess??requireCompatibleInternalAccess,getSql=deps.getSql??getActionCenterSql,sessionFor=deps.sessionFor??actionMutationSession;
@@ -36,10 +50,13 @@ export function createOwnLiquidationHandler(deps={}){
    // Sólo los totales por persona de una corrida (bruto, descuentos, neto): para confirmar lo que calculó otra persona sin
    // bajar el resultado completo (decenas de MB por convenio). El servidor lee y verifica el detalle entero y responde poco.
    else if(q.resource==='totals'&&Object.keys(q).sort().join('|')==='id|resource'){operation='detail';input={id:q.id};totalsOnly=true;}
+   // Convenio del mes de cada contrato con clasificación aprobada para ese período (la que usa el cálculo), para que la
+   // tarjeta agrupe por el convenio real del mes y no por el del padrón.
+   else if(q.resource==='classifications'&&Object.keys(q).sort().join('|')==='period|resource'){if(!/^(19|20)[0-9]{2}-(0[1-9]|1[0-2])$/.test(q.period))liquidationFail('QUERY_INVALID',400,'Período inválido.');operation='classifications';input={period:q.period};}
    else if(q.resource==='states'&&Object.keys(q).sort().join('|')==='id|resource'){operation='states';input={id:q.id};}
    else if(q.resource==='attempt'&&Object.keys(q).sort().join('|')==='key|resource'){operation='attempt';input={key:q.key};}
    else liquidationFail('QUERY_INVALID',400,'Consulta inválida.');
-   const required=operation==='bootstrap'?OWN_LIQ_READ:OWN_LIQ_NOMINAL;
+   const required=operation==='bootstrap'||operation==='classifications'?OWN_LIQ_READ:OWN_LIQ_NOMINAL;
    const accessOptions={env,requiredCapabilities:required,capabilityMode:'all',requireDataPlaneReady:true,requireCertifiedDataBinding:true,allowLegacy:false};
    const assertAccess=a=>{if(a.mode!=='managed'||a.principal?.tenant?.source!=='membership'||!principalHasCapabilities(a.principal,required))liquidationFail('FORBIDDEN',403,'La membresía no permite consultar estas liquidaciones.');};
    access=await authorize(req,res,accessOptions);if(!access)return;assertAccess(access);
@@ -52,6 +69,7 @@ export function createOwnLiquidationHandler(deps={}){
     if(!salaryExact(body,['operation','payload'])||body.operation!=='command')liquidationFail('INPUT_INVALID',400,'Operación o formulario no admitidos.');
     let payload;try{payload=ownLiquidationCommand(body.payload);}catch{liquidationFail('INPUT_INVALID',422,'Revisá decisión, alcance y motivo.');}const caps=payload.command==='cancel'?OWN_LIQ_CANCEL:OWN_LIQ_REVIEW;if(!principalHasCapabilities(access.principal,caps))liquidationFail('FORBIDDEN',403,'Tu cuenta no permite esta decisión.');input={body:payload,key:schoolCertificateHttp.header(req,'idempotency-key')};
    }
+   if(operation==='classifications'){const db=await getSql(env,{expectedDestination:null});const result=await ownPeriodAgreements(db,employeeContext(access.principal,session),input.period);return res.status(200).json({ok:true,data:result});}
    const wide=fullJson||totalsOnly&&historyActive,expectedDestination=historyActive&&wide?historyDestination:null;let sql;
    try{sql=await getSql(env,{expectedDestination});}catch(e){if(method==='GET'&&expectedDestination!==null&&e?.code==='ACTION_DATABASE_DESTINATION_REQUIRED')liquidationFail('UNAVAILABLE',503,'No se pudo verificar el destino de lectura del histórico cerrado. Avisá a administración del sistema antes de volver a consultar.');throw e;}
    const read=()=>ownLiquidationOperation(sql,access.principal,session,operation,input,{fullJson:wide}),scope=method==='GET'?ownPeriodReadScopeKey(access.principal,session):null;

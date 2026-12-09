@@ -177,3 +177,30 @@ export function batchCalcAnnulGroups(reads, wanted) {
   const both = [...confirmedIn.keys()].filter(id => calculatedIn.has(id) && calculatedIn.get(id) !== confirmedIn.get(id)).length;
   return { groups, blocked, both, confirmed: groups.filter(g => g.state === 'confirmed').reduce((n, g) => n + g.contractIds.length, 0), calculated: groups.filter(g => g.state === 'calculated').reduce((n, g) => n + g.contractIds.length, 0) };
 }
+
+// Convenio real del mes: si un contrato tiene una clasificación aprobada para el período (la que usa el cálculo), cuenta
+// en ese convenio y no en el del padrón. `overrides`: [{contractId, agreement}] del período. Devuelve las filas con el
+// convenio del mes y quiénes cambiaron ({legajo, from, to}). Sin nombre de convenio conocido, la fila queda como está.
+export function batchCalcApplyPeriodAgreements(rows, overrides) {
+  const list = Array.isArray(rows) ? rows : [], by = new Map();
+  for (const o of Array.isArray(overrides) ? overrides : []) if (o && typeof o.contractId === 'string' && typeof o.agreement === 'string' && o.agreement) by.set(o.contractId.toLowerCase(), o.agreement);
+  const moved = [];
+  const out = list.map(row => {
+    const to = row && typeof row.contractId === 'string' ? by.get(row.contractId.toLowerCase()) : undefined;
+    if (!to || to === row.agreement) return row;
+    if (row.status === 'active') moved.push({ legajo: canon(row.legajo), from: row.agreement, to });
+    return { ...row, agreement: to, rosterAgreement: row.agreement };
+  });
+  return { rows: out, moved: moved.sort((a, b) => Number(a.legajo) - Number(b.legajo)) };
+}
+
+// Mes con el que abre la tarjeta: hasta el día 20 el mes anterior; pero si ya hay cálculos de un mes más nuevo (sin
+// pasar del mes en curso), ése, porque es el que se está trabajando (p. ej. el bono de diciembre calculado el día 7).
+export function batchCalcDefaultPeriod(now, runs = []) {
+  const d = now instanceof Date ? now : new Date(now), y = d.getFullYear(), m = d.getMonth() + 1;
+  const current = y + '-' + String(m).padStart(2, '0');
+  const byDay = d.getDate() <= 20 ? (m > 1 ? y + '-' + String(m - 1).padStart(2, '0') : (y - 1) + '-12') : current;
+  let latest = '';
+  for (const r of Array.isArray(runs) ? runs : []) if (r && batchCalcPeriod(r.period) && r.period <= current && r.period > latest) latest = r.period;
+  return latest > byDay ? latest : byDay;
+}

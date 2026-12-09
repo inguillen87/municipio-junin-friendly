@@ -215,3 +215,40 @@ test('Confirmar y Cerrar ofrecen «Todos los convenios»: el mes entero con un t
   assert.match(src, /const want = !!rows && \(mode === 'confirm' \|\| mode === 'close'\);/);
   assert.match(src, /\$\('agreement'\)\.value === ALL \? planAll\(\)/);
 });
+
+test('convenio real del mes: la clasificación aprobada del período mueve a la persona de convenio', async () => {
+  const { batchCalcApplyPeriodAgreements, batchCalcPlan } = await import('../assets/payroll-batch-calc-model.js');
+  const roster = [
+    { contractId: 'A1', legajo: '10', agreement: 'PLANTA PERMANENTE', status: 'active' },
+    { contractId: 'B2', legajo: '11', agreement: 'PLANTA PERMANENTE', status: 'active' },
+    { contractId: 'C3', legajo: '12', agreement: 'FUNCIONARIOS', status: 'active' },
+  ];
+  const { rows, moved } = batchCalcApplyPeriodAgreements(roster, [{ contractId: 'b2', agreementCode: '2', agreement: 'FUNCIONARIOS' }, { contractId: 'C3', agreement: 'FUNCIONARIOS' }]);
+  assert.deepEqual(moved, [{ legajo: '11', from: 'PLANTA PERMANENTE', to: 'FUNCIONARIOS' }]);
+  assert.equal(roster[1].agreement, 'PLANTA PERMANENTE', 'no modifica el padrón recibido');
+  assert.equal(batchCalcPlan(rows, { agreement: 'PLANTA PERMANENTE', period: '2026-12' }).people, 1);
+  assert.equal(batchCalcPlan(rows, { agreement: 'FUNCIONARIOS', period: '2026-12' }).people, 2);
+  assert.deepEqual(batchCalcApplyPeriodAgreements(roster, null).moved, []);
+});
+
+test('lectura de la clasificación del mes: solo filas válidas, contexto y período como parámetros', async () => {
+  const { ownPeriodAgreements } = await import('../api/internal-own-payroll-liquidation.js');
+  let seen = null;
+  const sql = { query: async (q, v) => { seen = { q, v }; return [{ rows: [{ contractId: 'x', agreementCode: '2', agreement: 'FUNCIONARIOS' }, { contractId: 5 }] }]; } };
+  const out = await ownPeriodAgreements(sql, { tenantId: 't', sourceBindingId: 's' }, '2026-12');
+  assert.deepEqual(out, { period: '2026-12', rows: [{ contractId: 'x', agreementCode: '2', agreement: 'FUNCIONARIOS' }] });
+  assert.deepEqual(seen.v, ['{"tenantId":"t","sourceBindingId":"s"}', '2026-12']);
+  assert.match(seen.q, /own_period_classification_current_v1/);
+  await assert.rejects(ownPeriodAgreements({ query: async () => [{ rows: null }] }, {}, '2026-12'));
+});
+
+test('mes con el que abre: día 20, o el mes más nuevo con cálculos sin pasar del actual', async () => {
+  const { batchCalcDefaultPeriod } = await import('../assets/payroll-batch-calc-model.js');
+  const at = s => new Date(s + 'T12:00:00');
+  assert.equal(batchCalcDefaultPeriod(at('2026-12-09')), '2026-11');
+  assert.equal(batchCalcDefaultPeriod(at('2026-12-09'), [{ period: '2026-11' }, { period: '2026-12' }]), '2026-12');
+  assert.equal(batchCalcDefaultPeriod(at('2026-12-09'), [{ period: '2027-03' }]), '2026-11', 'un mes futuro no cuenta');
+  assert.equal(batchCalcDefaultPeriod(at('2026-12-25')), '2026-12');
+  assert.equal(batchCalcDefaultPeriod(at('2027-01-05'), [{ period: '2026-12' }]), '2026-12');
+  assert.equal(batchCalcDefaultPeriod(at('2027-01-05')), '2026-12');
+});

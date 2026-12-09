@@ -7,7 +7,7 @@
 import {approveOne,loadQuickApprovals,quickApprovalsVisible} from './approvals-quick.js';
 import {approverSummary} from './novelty-approver-model.js';
 import {ackDone,showActionAck,plainFailure} from './action-ack.js';
-import {RUN_CONFIRM_CAPS,groupNet,runConfirmGroups,runConfirmMeta,runConfirmTitle,runsToInspect} from './run-confirm-model.js';
+import {RUN_CONFIRM_CAPS,groupNet,newerRunFor,runConfirmGroups,runConfirmMeta,runConfirmTitle,runsToInspect} from './run-confirm-model.js';
 import {ownLiquidationCommand,ownLiquidationStates} from './own-payroll-liquidation-model.js';
 import {ownRunWorkspaceAccess} from './own-payroll-run-workspace-model.js';
 import {OWN_RUN_FULL_JSON} from './own-payroll-response.js';
@@ -37,6 +37,10 @@ export async function loadRunGroups(read=json){
 /** Confirma, corrida por corrida, a las personas del grupo que esta cuenta puede confirmar. Devuelve cuántas. */
 export async function confirmGroup(g,{reason}){
  let people=0;
+ // Si mientras tanto alguien volvió a calcular a estas personas, se frena: confirmar lo viejo bloquearía lo nuevo.
+ const boot=await json(LIQ+'?resource=bootstrap');
+ const newer=await newerRunFor(g,boot?.runs,async id=>(await json(LIQ+'?'+new URLSearchParams({resource:'states',id})))?.employees);
+ if(newer)throw Object.assign(Error('No se confirmó: hay un cálculo más nuevo de '+newer.count+(newer.count===1?' persona':' personas')+' de este convenio ('+new Date(newer.at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})+'). Cerrá y volvé a abrir «Para aprobar»: aparece el cálculo nuevo para confirmar.'),{code:'NEWER_RUN'});
  for(const run of g.runMeta){
   const ids=g.runs.get(run.id)??[];
   const states=ownLiquidationStates(await json(LIQ+'?'+new URLSearchParams({resource:'states',id:run.id})));

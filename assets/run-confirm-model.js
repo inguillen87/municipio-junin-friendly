@@ -57,3 +57,24 @@ export function runConfirmMeta(group){
 export function runConfirmHref(group){
  return '/nomina?'+new URLSearchParams({periodo:group.period,tipo:group.liquidationType,convenio:group.agreement,tarea:'confirmar'})+'#calculo';
 }
+
+/**
+ * Antes de confirmar: ¿hay un cálculo más nuevo de alguien del grupo? `runs`: lista actual del servidor;
+ * `statesOf(id)`: personas de una corrida. Devuelve {count, at} (at: fecha del más nuevo) o null si no hay.
+ * Una corrida más nueva con la misma persona (calculada, confirmada, anulada o cancelada) deja vieja a la del grupo:
+ * confirmar la vieja después bloquea la nueva.
+ */
+export async function newerRunFor(group,runs,statesOf){
+ const inGroup=new Map();
+ for(const meta of group.runMeta??[])for(const id of group.runs.get(meta.id)??[])inGroup.set(id,Date.parse(meta.createdAt));
+ if(!inGroup.size)return null;
+ const oldest=Math.min(...inGroup.values()),own=new Set(group.runs.keys());
+ const candidates=(Array.isArray(runs)?runs:[]).filter(r=>r&&!own.has(r.id)&&r.canConsult!==false&&r.period===group.period&&r.liquidationType===group.liquidationType&&Date.parse(r.createdAt)>oldest);
+ let count=0,at=null;const hit=new Set();
+ for(const r of candidates){
+  const when=Date.parse(r.createdAt);let employees=[];
+  try{employees=(await statesOf(r.id))??[];}catch{continue;}
+  for(const e of employees){const mine=inGroup.get(e?.contractId);if(mine===undefined||when<=mine||hit.has(e.contractId))continue;hit.add(e.contractId);count++;if(!at||when>Date.parse(at))at=r.createdAt;}
+ }
+ return count?{count,at}:null;
+}

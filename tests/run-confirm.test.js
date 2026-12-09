@@ -54,3 +54,19 @@ test('la bandeja lleva a aprobar familia y encuadre a su pantalla, y Liquidar ac
  assert.match(calc,/q\.get\('tarea'\)/);assert.match(calc,/Esto lo calculaste vos: lo/);assert.match(calc,/\$\('period'\)\.addEventListener\('change', \(\) => \{ offerExcluded\(\); saveForm\(\);/);
  assert.match(fs.readFileSync('assets/approvals-inbox.js','utf8'),/'Ir a aprobar \(' \+ mineCount \+ '\)'/);
 });
+
+test('antes de confirmar: detecta un cálculo más nuevo de alguien del grupo', async () => {
+  const { newerRunFor } = await import('../assets/run-confirm-model.js');
+  const group = { period: '2026-12', liquidationType: 'vacation', runs: new Map([['r1', ['a', 'b']]]), runMeta: [{ id: 'r1', createdAt: '2026-12-07T10:00:00Z' }] };
+  const states = { r2: [{ contractId: 'b', state: 'calculated' }], r3: [{ contractId: 'z', state: 'calculated' }], r0: [{ contractId: 'a', state: 'calculated' }] };
+  const runs = [
+    { id: 'r1', period: '2026-12', liquidationType: 'vacation', createdAt: '2026-12-07T10:00:00Z' },
+    { id: 'r0', period: '2026-12', liquidationType: 'vacation', createdAt: '2026-12-07T09:00:00Z' },
+    { id: 'r3', period: '2026-12', liquidationType: 'vacation', createdAt: '2026-12-07T12:00:00Z' },
+    { id: 'rx', period: '2026-12', liquidationType: 'monthly', createdAt: '2026-12-07T12:00:00Z' },
+  ];
+  const statesOf = async id => states[id] ?? [{ contractId: 'a' }];
+  assert.equal(await newerRunFor(group, runs, statesOf), null, 'lo viejo o de otro tipo no frena');
+  runs.push({ id: 'r2', period: '2026-12', liquidationType: 'vacation', createdAt: '2026-12-07T11:00:00Z' });
+  assert.deepEqual(await newerRunFor(group, runs, statesOf), { count: 1, at: '2026-12-07T11:00:00Z' });
+});
