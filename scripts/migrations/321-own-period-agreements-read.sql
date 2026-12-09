@@ -9,7 +9,7 @@
 DO $m321$
 BEGIN
  IF to_regprocedure('public.own_period_agreements_v1(jsonb,text)') IS NOT NULL THEN RAISE EXCEPTION 'M321_ALREADY_INSTALLED';END IF;
- IF to_regprocedure('public.own_liquidation_context_v1(jsonb)') IS NULL OR to_regprocedure('public.own_period_classification_current_v1(jsonb,uuid,text)') IS NULL
+ IF to_regprocedure('public.own_liquidation_context_v1(jsonb,boolean,text)') IS NULL OR to_regprocedure('public.own_period_classification_current_v1(jsonb,uuid,text)') IS NULL
   OR to_regclass('public.own_period_classification_event') IS NULL THEN RAISE EXCEPTION 'M321_PREREQUISITE';END IF;
 END $m321$;
 CREATE FUNCTION public.own_period_agreements_v1(p jsonb, period_value text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp SET "TimeZone" TO 'UTC' AS $$
