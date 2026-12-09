@@ -47,16 +47,17 @@
           <section class="mt-card mt-budget" id="mtBudget" data-mt-block aria-label="Presupuesto"><p class="mt-missing">Consultando…</p></section>
           <section class="mt-card" id="mtMovements" data-mt-block aria-label="Altas y bajas"><p class="mt-missing">Consultando…</p></section>
         </div>
-        <section class="mt-card mt-alerts-top" aria-labelledby="mtTopTitle">
+        <section class="mt-card mt-alerts-top" aria-labelledby="mtTopTitle" hidden>
           <div class="mt-card-head"><h2 id="mtTopTitle">Alertas principales</h2><a href="#alertas">Ver todas · <span id="mtAlertCount">…</span></a></div>
           <ul class="mt-alert-list" id="mtAlertsTop"><li class="mt-alert-none">Revisando…</li></ul>
         </section>
 
         <section class="mt-card mt-alerts" id="alertas" tabindex="-1" aria-labelledby="mtAlertsTitle">
-          <div class="mt-card-head"><h2 id="mtAlertsTitle">Alertas que avisan solas</h2></div>
-          <p>Cada alerta dice cuántos casos hay y lleva a la pantalla donde se resuelven. Las mismas aparecen en la campanita. Lo que tu cuenta no puede consultar no se cuenta.</p>
+          <div class="mt-card-head"><h2 id="mtAlertsTitle">Alertas</h2></div>
+          <p>Lo que hay que resolver, con un botón que lleva a la pantalla donde se resuelve.</p>
           <p class="mt-hint" id="mtAlertsStatus" role="status" aria-live="polite"></p>
           <ul class="mt-alert-list" id="mtAlertsAll"></ul>
+          <details class="mt-tools"><summary>Herramientas de Liquidación: revisar el mes, horas extra y umbrales</summary>
           <div class="mt-checks">
             <div class="mt-check">
               <h3>¿Falta algo para calcular el mes?</h3>
@@ -80,6 +81,7 @@
             </fieldset>
             <button type="submit">Guardar umbrales y revisar</button> <span class="mt-hint" id="mtThresholdsSaved" role="status"></span>
           </form>
+          </details>
         </section>
       </main>
       <footer class="mt-foot">MuniControl · Tablero de sólo lectura. Cada número sale de una lectura autorizada por el servidor; los meses en curso no se cuentan.</footer>

@@ -87,3 +87,10 @@ body{margin:0;background:var(--mt-paper);color:var(--mt-ink);font:15px/1.55 Inte
 @media(max-width:820px){.mt-app{display:block}.mt-sidebar{position:static;height:auto;padding:12px 14px}.mt-nav{display:flex;overflow-x:auto;gap:4px}.mt-nav a{white-space:nowrap}.mt-side-note{display:none}.mt-brand{margin-bottom:8px}
  .mt-pair,.mt-checks,.mt-thresholds fieldset{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.mt-main{padding:16px 12px}.mt-topbar{padding:10px 12px}.mt-figures{grid-template-columns:1fr}.mt-spend,.mt-card{padding:16px}.mt-alert{grid-template-columns:1fr}.mt-alert-go{justify-self:start}.mt-figure-value{font-size:22px}}
+/* Presentación: el número grande y la evolución lado a lado; el gasto por convenio abajo a lo ancho (sin hueco blanco). */
+.mt-spend .mt-lead-charts{display:contents}
+.mt-spend .mt-lead-charts>:nth-child(2){grid-column:1/-1}
+@media(max-width:1100px){.mt-spend .mt-lead-charts>:nth-child(2){grid-column:auto}}
+.mt-tools{margin-top:16px;border:1px solid var(--mt-line);border-radius:10px;padding:0 16px}
+.mt-tools>summary{cursor:pointer;font-weight:800;padding:14px 0;min-height:44px;color:var(--mt-teal)}
+.mt-tools[open]>summary{border-bottom:1px solid var(--mt-line);margin-bottom:12px}
