@@ -58,3 +58,27 @@
 .ps-downloads a{font-weight:700;color:#00635d;overflow-wrap:anywhere}
 @media(max-width:900px){.ps-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ps{padding:16px}.ps-head{display:block}.ps-badge{display:inline-block;margin-top:8px}.ps-kpis{grid-template-columns:1fr}.ps-row{display:block}.ps-head h2{font-size:22px}}
+/* Versión para mostrar: carga en una línea, botones grandes por convenio, atajos de porcentaje y lo técnico plegado. */
+.ps-load{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}
+.ps-load label{flex:0 1 260px}
+.ps-load .ps-hint{flex-basis:100%}
+.ps button.ps-big{min-height:52px;font-size:17px;padding:12px 24px}
+.ps-amount{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:6px}
+.ps-value{flex:0 1 260px!important}
+.ps-value input{font-size:24px!important;font-weight:800;text-align:right}
+.ps-quick{display:flex;flex-wrap:wrap;gap:8px}
+.ps-quick button{min-width:72px;font-size:16px}
+.ps-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.ps label.ps-chip{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;margin:0;padding:12px 14px;border:2px solid #cbdedc;border-radius:10px;cursor:pointer;background:#fff}
+.ps-chip input{grid-row:1/3}
+.ps-chip-name{font-weight:800}
+.ps-chip small{color:#49646f;font-weight:600}
+.ps label.ps-chip[data-on=true]{border-color:#007d75;background:#eff8f5}
+.ps-more{border:1px solid #dce8e6;border-radius:9px;padding:0 14px;margin:12px 0}
+.ps-more>summary{font-weight:800;padding:12px 0;cursor:pointer;min-height:44px;color:#00635d}
+.ps-more[open]>summary{border-bottom:1px solid #e3ecea;margin-bottom:8px}
+.ps-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ps-kpi strong{font-size:30px}
+.ps-compare{font-size:17px}
+.ps-table{font-size:15px}
+@media(max-width:900px){.ps-kpis{grid-template-columns:1fr}}

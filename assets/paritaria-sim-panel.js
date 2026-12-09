@@ -25,32 +25,36 @@ const nextMonth = p => { const [y, m] = p.split('-').map(Number); return m === 1
 const plural = (n, one, many) => n.toLocaleString('es-AR') + ' ' + (n === 1 ? one : many);
 const toPesos = cents => Number(cents) / 100;
 
-const HTML = `<header class="ps-head"><div><p class="ps-kicker">Liquidaciones · simulación sobre el último mes cerrado</p><h2 id="paritariaTitle">Simulador de paritaria</h2>
-<p>¿Cuánto cuesta un aumento? Elegí convenios y clases, el porcentaje o el monto, y si querés un bono no remunerativo o una garantía nueva. Se calcula sobre lo liquidado y cerrado en MuniControl y la escala vigente del maestro. No cambia nada.</p></div><span class="ps-badge">Simulación</span></header>
+const HTML = `<header class="ps-head"><div><p class="ps-kicker">Simulador de paritaria · no cambia nada</p><h2 id="paritariaTitle">¿Cuánto cuesta un aumento?</h2>
+<p>Elegí el aumento y a quién alcanza: el costo se calcula al instante sobre lo que se pagó el último mes cerrado.</p></div><span class="ps-badge">Simulación</span></header>
 <p class="ps-status" data-ps-status role="status" aria-live="polite"></p>
-<fieldset class="ps-step" data-ps-load-step><legend>1. Mes de base</legend><div class="ps-row"><label>Último mes cerrado<input type="month" data-ps-period></label>
-<button type="button" class="ps-primary" data-ps-load>Leer el mes cerrado</button></div>
-<p class="ps-hint">Se leen los cierres propios del mes (de a uno, como los informes) y el padrón para saber la clase de cada contrato. Con muchos cierres tarda un par de minutos. Sólo quedan totales por convenio y clase.</p></fieldset>
+<div class="ps-load" data-ps-load-step><label>Sobre lo liquidado en<input type="month" data-ps-period></label>
+<button type="button" class="ps-primary ps-big" data-ps-load>Leer ese mes</button><p class="ps-hint">Tarda uno o dos minutos y se lee una sola vez.</p></div>
 <div data-ps-work hidden>
 <p class="ps-summary" data-ps-summary></p>
-<fieldset class="ps-step"><legend>2. A quién alcanza</legend><div class="ps-scope-actions"><button type="button" data-ps-all>Todos</button><button type="button" data-ps-none>Ninguno</button></div><div class="ps-scope" data-ps-scope></div></fieldset>
-<fieldset class="ps-step"><legend>3. El aumento</legend>
-<div class="ps-row"><div class="ps-radio" role="radiogroup" aria-label="Tipo de aumento"><label><input type="radio" name="ps-mode" value="percent" checked data-ps-mode> Porcentaje</label><label><input type="radio" name="ps-mode" value="amount" data-ps-mode> Monto fijo por persona</label></div></div>
-<div class="ps-row"><label><span data-ps-value-label>Aumento al básico (%)</span><input type="text" inputmode="decimal" data-ps-value value="10" autocomplete="off"></label>
+<fieldset class="ps-step"><legend>1. ¿Cuánto aumento?</legend>
+<div class="ps-radio" role="radiogroup" aria-label="Tipo de aumento"><label><input type="radio" name="ps-mode" value="percent" checked data-ps-mode> Porcentaje</label><label><input type="radio" name="ps-mode" value="amount" data-ps-mode> Monto fijo por persona</label></div>
+<div class="ps-amount"><label class="ps-value"><span data-ps-value-label>Aumento al básico (%)</span><input type="text" inputmode="decimal" data-ps-value value="10" autocomplete="off"></label>
+<div class="ps-quick" data-ps-quick aria-label="Atajos"></div></div>
+<details class="ps-more"><summary>Más opciones: bono, garantía y meses</summary><div class="ps-row">
 <label>Se aplica sobre<select data-ps-base><option value="basic">El básico (concepto 1)</option><option value="remunerative">Todo lo remunerativo (máximo posible)</option></select></label>
 <label>Meses de vigencia en el año<input type="number" min="1" max="12" step="1" value="12" data-ps-months></label></div>
-<div class="ps-row"><label>Bono fijo no remunerativo por persona ($, opcional)<input type="text" inputmode="decimal" data-ps-bonus placeholder="0" autocomplete="off"></label>
-<label>Nueva garantía remunerativa ($, opcional)<input type="text" inputmode="decimal" data-ps-guarantee placeholder="Sin garantía" autocomplete="off"></label></div>
-<label class="ps-check"><input type="checkbox" data-ps-osep checked> El bono paga contribución OSEP (7 %)</label>
+<div class="ps-row"><label>Bono fijo no remunerativo por persona ($)<input type="text" inputmode="decimal" data-ps-bonus placeholder="Sin bono" autocomplete="off"></label>
+<label>Nueva garantía remunerativa ($)<input type="text" inputmode="decimal" data-ps-guarantee placeholder="Sin garantía" autocomplete="off"></label></div>
+<label class="ps-check"><input type="checkbox" data-ps-osep checked> El bono paga contribución OSEP (7 %)</label></details>
 </fieldset>
+<fieldset class="ps-step"><legend>2. ¿A quién alcanza?</legend><div class="ps-scope-actions"><button type="button" data-ps-all>Todos</button><button type="button" data-ps-none>Ninguno</button></div>
+<div class="ps-chips" data-ps-chips></div>
+<details class="ps-more"><summary>Elegir por clase</summary><div class="ps-scope" data-ps-scope></div></details></fieldset>
 <p class="ps-error" data-ps-error role="alert" hidden></p>
 <section class="ps-result" data-ps-result aria-labelledby="paritariaResultTitle" hidden>
-<h3 id="paritariaResultTitle">Resultado de la simulación</h3>
+<h3 id="paritariaResultTitle">Cuánto cuesta</h3>
 <div class="ps-kpis" data-ps-kpis></div>
 <p class="ps-compare" data-ps-compare></p>
 <div class="ps-chart" data-ps-chart></div>
-<div class="ps-table-wrap" tabindex="0" role="region" aria-label="Costo por convenio y clase"><table class="ps-table" data-ps-table></table></div>
-<details class="ps-assumptions"><summary>Cómo se calcula (supuestos)</summary><ul data-ps-assumptions></ul></details>
+<div class="ps-table-wrap" tabindex="0" role="region" aria-label="Costo por convenio"><table class="ps-table" data-ps-table></table></div>
+<details class="ps-more"><summary>Ver el detalle por clase</summary><div class="ps-table-wrap" tabindex="0" role="region" aria-label="Costo por convenio y clase"><table class="ps-table" data-ps-detail></table></div></details>
+<details class="ps-more ps-assumptions"><summary>Cómo se calcula</summary><ul data-ps-assumptions></ul></details>
 <div class="ps-downloads"><button type="button" data-ps-pdf>Descargar PDF</button><button type="button" data-ps-xlsx>Descargar Excel</button><span data-ps-files></span></div>
 </section></div>`;
 
@@ -65,7 +69,7 @@ export function mountParitariaSimulator(container, {fetchImpl = (...a) => global
   const large = new Set();
   $('period').value = lastClosedMonth();
   const say = (text, warning = false) => { $('status').textContent = text; $('status').dataset.warning = String(warning); };
-  say('Elegí el mes cerrado y leelo una vez. Después podés probar todos los aumentos que quieras sin volver a leer.');
+  say('Tocá «Leer ese mes». Después probás todos los aumentos que quieras sin esperar.');
   const release = () => { for (const u of urls.splice(0)) URL.revokeObjectURL(u); $('files').replaceChildren(); };
 
   async function json(url, signal) {
@@ -112,7 +116,7 @@ export function mountParitariaSimulator(container, {fetchImpl = (...a) => global
       if (mine !== epoch) return;
       $('summary').textContent = 'Base: liquidación mensual de ' + monthName(period) + ', ' + plural(base.people.length, 'persona', 'personas') + (base.withoutMonthly ? ' (' + plural(base.withoutMonthly, 'legajo cerrado sólo en otras liquidaciones no cuenta', 'legajos cerrados sólo en otras liquidaciones no cuentan') + ')' : '') + '.' + scaleNote + (base.issues ? ' Los cierres tienen ' + plural(base.issues, 'observación', 'observaciones') + ' (ver Entregas de la oficina); no cambian los totales.' : '');
       renderScope(); $('work').hidden = false; simulate();
-      say('Listo. Cambiá el aumento y el resultado se actualiza solo.');
+      say('Listo. Cambiá el aumento o a quién alcanza: el costo se actualiza solo.');
     } catch (error) {
       if (mine !== epoch) return;
       base = null; $('work').hidden = true;
@@ -121,25 +125,34 @@ export function mountParitariaSimulator(container, {fetchImpl = (...a) => global
   });
   $('period').addEventListener('change', () => { if (base && base.period !== $('period').value) { base = null; result = null; release(); $('work').hidden = true; say('Cambiaste el mes: leelo de nuevo.'); } });
 
+  const agreementName = a => AGREEMENTS[a] ?? 'Convenio ' + a;
   function renderScope() {
-    const box = $('scope'); box.replaceChildren();
+    const box = $('scope'), chips = $('chips'); box.replaceChildren(); chips.replaceChildren();
     for (const a of paritariaChoices(base)) {
-      const group = node('fieldset', null, 'ps-agreement'), legend = node('legend'), all = node('input');
+      // Un botón grande por convenio (lo que se usa) y, plegado, el detalle por clase.
+      const chip = node('label', null, 'ps-chip'), all = node('input');
       all.type = 'checkbox'; all.checked = true; all.dataset.psAgreement = a.agreement;
-      const label = node('label'); label.append(all, document.createTextNode(' Convenio ' + a.agreement + (AGREEMENTS[a.agreement] ? ' · ' + AGREEMENTS[a.agreement] : '') + ' (' + plural(a.people, 'persona', 'personas') + ')'));
-      legend.append(label); group.append(legend);
+      chip.append(all, node('span', agreementName(a.agreement), 'ps-chip-name'), node('small', plural(a.people, 'persona', 'personas')));
+      chips.append(chip);
+      const group = node('fieldset', null, 'ps-agreement'), legend = node('legend', agreementName(a.agreement)); group.append(legend);
       const list = node('div', null, 'ps-classes');
       for (const c of a.classes) { const l = node('label'), box2 = node('input'); box2.type = 'checkbox'; box2.checked = true; box2.value = c.key; box2.dataset.psClass = a.agreement; l.append(box2, document.createTextNode(' ' + classLabel(c.category) + ' · ' + c.people)); list.append(l); }
       group.append(list); box.append(group);
-      all.addEventListener('change', () => { for (const x of list.querySelectorAll('input')) x.checked = all.checked; simulate(); });
-      list.addEventListener('change', () => { const xs = [...list.querySelectorAll('input')]; all.checked = xs.every(x => x.checked); all.indeterminate = !all.checked && xs.some(x => x.checked); simulate(); });
+      const sync = () => { const xs = [...list.querySelectorAll('input')]; all.checked = xs.every(x => x.checked); all.indeterminate = !all.checked && xs.some(x => x.checked); chip.dataset.on = String(all.checked || all.indeterminate); };
+      all.addEventListener('change', () => { for (const x of list.querySelectorAll('input')) x.checked = all.checked; sync(); simulate(); });
+      list.addEventListener('change', () => { sync(); simulate(); });
+      sync();
     }
   }
   const scopeKeys = () => { const boxes = [...$('scope').querySelectorAll('input[data-ps-class]')]; return boxes.every(b => b.checked) ? null : boxes.filter(b => b.checked).map(b => b.value); };
-  for (const [key, value] of [['all', true], ['none', false]]) $(key).addEventListener('click', () => { for (const b of $('scope').querySelectorAll('input')) { b.checked = value; b.indeterminate = false; } simulate(); });
+  for (const [key, value] of [['all', true], ['none', false]]) $(key).addEventListener('click', () => { for (const b of host.querySelectorAll('[data-ps-scope] input, [data-ps-chips] input')) { b.checked = value; b.indeterminate = false; } for (const c of $('chips').children) c.dataset.on = String(value); simulate(); });
   const params = () => ({mode: host.querySelector('[data-ps-mode]:checked').value, value: $('value').value, base: $('base').value, months: Number($('months').value),
     bonus: $('bonus').value, guarantee: $('guarantee').value, osepOnBonus: $('osep').checked, scope: scopeKeys()});
-  for (const input of host.querySelectorAll('[data-ps-mode]')) input.addEventListener('change', () => { $('value-label').textContent = input.value === 'percent' ? 'Aumento al básico (%)' : 'Aumento fijo por persona ($)'; $('value').value = input.value === 'percent' ? '10' : '50.000'; simulate(); });
+  // Atajos: un toque y se ve el costo.
+  const quick = () => { const pct = host.querySelector('[data-ps-mode]:checked').value === 'percent';
+    $('quick').replaceChildren(...(pct ? ['5', '10', '15', '20'] : ['20.000', '50.000', '100.000']).map(v => { const b = node('button', pct ? v + ' %' : '$ ' + v); b.type = 'button'; b.addEventListener('click', () => { $('value').value = v; simulate(); }); return b; })); };
+  quick();
+  for (const input of host.querySelectorAll('[data-ps-mode]')) input.addEventListener('change', () => { quick(); $('value-label').textContent = input.value === 'percent' ? 'Aumento al básico (%)' : 'Aumento fijo por persona ($)'; $('value').value = input.value === 'percent' ? '10' : '50.000'; simulate(); });
   for (const k of ['value', 'base', 'months', 'bonus', 'guarantee', 'osep']) $(k).addEventListener(k === 'base' || k === 'osep' ? 'change' : 'input', () => simulate());
 
   function simulate() {
@@ -150,46 +163,56 @@ export function mountParitariaSimulator(container, {fetchImpl = (...a) => global
     render();
   }
   function kpi(label, value, foot) { const k = node('div', null, 'ps-kpi'); k.append(node('span', label, 'ps-kpi-label'), node('strong', value), node('small', foot)); return k; }
+  const pct = v => (v >= 0 ? '+' : '') + v.toLocaleString('es-AR', {maximumFractionDigits: 2}) + ' %';
   function render() {
     const r = result, t = r.total, period = monthName(r.period); $('result').hidden = false;
     $('kpis').replaceChildren(
-      kpi('Costo mensual adicional', centsText(t.monthly), 'remunerativo, contribuciones y bono'),
-      kpi('Costo anual con aguinaldo', centsText(t.annual), r.params.months + (r.params.months === 1 ? ' mes' : ' meses') + ' más aguinaldo proporcional'),
-      kpi('Contribuciones patronales', centsText(t.employerIncrease + t.bonusOsep), 'adicionales por mes (10,753 % y 7 %)'),
-      kpi('Personas alcanzadas', plural(t.reached, 'persona', 'personas'), t.guaranteed ? plural(t.guaranteed, 'llega', 'llegan') + ' a la garantía' : 'de ' + plural(t.people, 'persona', 'personas') + ' del alcance'));
-    $('compare').textContent = 'El costo del personal en ' + period + ' fue ' + centsText(r.month.current) + ' (remunerativo, no remunerativo y contribuciones de ' + plural(r.month.people, 'persona', 'personas') + '). '
-      + 'Con esta simulación sería ' + centsText(r.month.current + t.monthly) + ' por mes: ' + (r.change === null ? 'sin comparación posible' : '+' + r.change.toLocaleString('es-AR', {maximumFractionDigits: 2}) + ' %') + '.'
-      + (r.params.scope ? ' Sobre el alcance elegido (' + centsText(t.current) + '), el aumento es de ' + (r.scopeChange === null ? '—' : '+' + r.scopeChange.toLocaleString('es-AR', {maximumFractionDigits: 2}) + ' %') + '.' : '');
-    // Tabla: un renglón por clase y un subtotal por convenio.
+      kpi('Cuesta por mes', centsText(t.monthly), 'incluye ' + centsText(t.employerIncrease + t.bonusOsep) + ' de contribuciones patronales'),
+      kpi('Cuesta en el año', centsText(t.annual), r.params.months + (r.params.months === 1 ? ' mes' : ' meses') + ' más el aguinaldo'),
+      kpi('Personas que lo cobran', plural(t.reached, 'persona', 'personas'), t.guaranteed ? plural(t.guaranteed, 'llega', 'llegan') + ' a la garantía' : 'de ' + plural(t.people, 'persona', 'personas') + ' elegidas'));
+    $('compare').textContent = 'En ' + period + ' el personal costó ' + centsText(r.month.current) + '. Con este aumento costaría ' + centsText(r.month.current + t.monthly) + ' por mes'
+      + (r.change === null ? '.' : ': ' + pct(r.change) + '.');
+    // Tabla principal: un renglón por convenio, lo que se lee de un vistazo.
     const table = $('table'); table.replaceChildren();
-    const head = ['Convenio y clase', 'Personas', 'Básico de escala actual → simulado', 'Costo del mes cerrado', 'Aumento remunerativo', 'Contribuciones', 'Bono y OSEP', 'Costo mensual adicional', 'Costo anual con aguinaldo'];
-    const thead = node('thead'), hr = node('tr'); for (const h of head) { const th = node('th', h); th.scope = 'col'; hr.append(th); } thead.append(hr);
+    const thead = node('thead'), hr = node('tr'); for (const h of ['Convenio', 'Personas', 'Cuesta por mes', 'Cuesta en el año']) { const th = node('th', h); th.scope = 'col'; hr.append(th); } thead.append(hr);
     const tbody = node('tbody');
+    const line = (body, label, x, cls) => { const tr = node('tr', null, cls); const th = node('th', label); th.scope = 'row'; tr.append(th); for (const v of [plural(x.people, 'persona', 'personas'), centsText(x.monthly), centsText(x.annual)]) tr.append(node('td', v)); body.append(tr); };
+    for (const a of [...r.agreements].sort((x, y) => Number(y.monthly - x.monthly))) line(tbody, agreementName(a.agreement), a);
+    line(tbody, 'Total del alcance', t, 'ps-total');
+    table.append(thead, tbody);
+    // Detalle por clase, plegado. La columna de escala sólo si alguna clase la tiene.
+    const showScale = r.rows.some(x => Array.isArray(x.scale) && x.scale.length);
+    const detail = $('detail'); detail.replaceChildren();
+    const head = ['Convenio y clase', 'Personas', ...(showScale ? ['Básico de escala actual → simulado'] : []), 'Costo del mes cerrado', 'Aumento remunerativo', 'Contribuciones', 'Bono y OSEP', 'Cuesta por mes', 'Cuesta en el año'];
+    const dthead = node('thead'), dhr = node('tr'); for (const h of head) { const th = node('th', h); th.scope = 'col'; dhr.append(th); } dthead.append(dhr);
+    const dbody = node('tbody');
     const row = (label, x, cls) => { const tr = node('tr', null, cls); const th = node('th', label); th.scope = 'row'; tr.append(th);
-      for (const v of [plural(x.people, 'persona', 'personas') + (x.guaranteed ? ' · ' + x.guaranteed + ' con garantía' : ''), x.scale === 'skip' ? '' : x.scale === undefined ? '—' : x.scale ? x.scale.map(s => centsText(s.current) + ' → ' + centsText(s.simulated)).join(' / ') : 'Sin escala en el maestro',
+      const scaleText = Array.isArray(x.scale) && x.scale.length ? x.scale.map(s => centsText(s.current) + ' → ' + centsText(s.simulated)).join(' / ') : '—';
+      for (const v of [plural(x.people, 'persona', 'personas') + (x.guaranteed ? ' · ' + x.guaranteed + ' con garantía' : ''), ...(showScale ? [x.scale === 'skip' ? '' : scaleText] : []),
         centsText(x.current), centsText(x.remIncrease), centsText(x.employerIncrease), centsText(x.bonus + x.bonusOsep), centsText(x.monthly), centsText(x.annual)]) tr.append(node('td', v));
-      tbody.append(tr); };
+      dbody.append(tr); };
     for (const a of r.agreements) {
-      row('Convenio ' + a.agreement + (AGREEMENTS[a.agreement] ? ' · ' + AGREEMENTS[a.agreement] : ''), {...a, scale: 'skip'}, 'ps-subtotal');
+      row(agreementName(a.agreement), {...a, scale: 'skip'}, 'ps-subtotal');
       for (const x of r.rows.filter(x => x.agreement === a.agreement)) row(classLabel(x.category), x);
     }
     row('Total del alcance', {...t, scale: 'skip'}, 'ps-total');
-    table.append(node('caption', 'Costo por convenio y clase sobre ' + period), thead, tbody);
+    detail.append(node('caption', 'Costo por convenio y clase sobre ' + period), dthead, dbody);
     $('assumptions').replaceChildren(...paritariaAssumptions(r).map(text => node('li', text)));
     drawResultChart(r);
   }
   function drawResultChart(r) {
-    if (!chart) { chart = chartSlot('Costo mensual adicional por convenio', {subtitle: 'Remunerativo, contribuciones patronales y bono', key: 'paritaria-sim'}); $('chart').append(chart.figure); }
-    const cats = r.agreements.map(a => 'Conv. ' + a.agreement), series = [['Remunerativo', 'remIncrease'], ['Contribuciones', 'employerIncrease'], ['Bono y OSEP', null]];
-    chart.figure.__mcRows = () => ({head: ['Convenio', ...series.map(s => s[0])], body: r.agreements.map(a => ['Convenio ' + a.agreement, centsText(a.remIncrease), centsText(a.employerIncrease), centsText(a.bonus + a.bonusOsep)])});
+    if (!chart) { chart = chartSlot('Cuánto cuesta por mes, por convenio', {subtitle: 'Aumento, contribuciones patronales y bono', key: 'paritaria-sim'}); $('chart').append(chart.figure); }
+    const list = [...r.agreements].sort((x, y) => Number(x.monthly - y.monthly)); // de menor a mayor: el más caro queda arriba
+    const cats = list.map(a => agreementName(a.agreement)), series = [['Aumento', 'remIncrease'], ['Contribuciones', 'employerIncrease'], ['Bono y OSEP', null]];
+    chart.figure.__mcRows = () => ({head: ['Convenio', ...series.map(s => s[0])], body: list.map(a => [agreementName(a.agreement), centsText(a.remIncrease), centsText(a.employerIncrease), centsText(a.bonus + a.bonusOsep)])});
     drawChart(chart.host, m => ({
       tooltip: {trigger: 'axis', axisPointer: {type: 'shadow'}, confine: true, valueFormatter: v => m.formatMoney(v)},
-      legend: {bottom: 0}, grid: {left: 8, right: 12, top: 16, bottom: 36, containLabel: true},
-      xAxis: {type: 'category', data: cats}, yAxis: {type: 'value', splitNumber: 4, axisLabel: {formatter: v => m.formatCompactMoney(v), hideOverlap: true}},
-      series: series.map(([name, key], i) => ({type: 'bar', name, stack: 'costo', barMaxWidth: 46, emphasis: {focus: 'series'},
-        itemStyle: {borderRadius: i === series.length - 1 ? [6, 6, 0, 0] : 0},
-        data: r.agreements.map(a => toPesos(key ? a[key] : a.bonus + a.bonusOsep))})),
-    }), {ariaLabel: 'Costo mensual adicional por convenio: ' + r.agreements.map(a => 'convenio ' + a.agreement + ' ' + centsText(a.monthly)).join(', ')});
+      legend: {bottom: 0}, grid: {left: 8, right: 16, top: 8, bottom: 36, containLabel: true},
+      yAxis: {type: 'category', data: cats, axisLabel: {width: 190, overflow: 'truncate'}}, xAxis: {type: 'value', splitNumber: 4, axisLabel: {formatter: v => m.formatCompactMoney(v), hideOverlap: true}},
+      series: series.map(([name, key], i) => ({type: 'bar', name, stack: 'costo', barMaxWidth: 26, emphasis: {focus: 'series'},
+        itemStyle: {borderRadius: i === series.length - 1 ? [0, 6, 6, 0] : 0},
+        data: list.map(a => toPesos(key ? a[key] : a.bonus + a.bonusOsep))})),
+    }), {ariaLabel: 'Costo mensual por convenio: ' + list.map(a => agreementName(a.agreement) + ' ' + centsText(a.monthly)).join(', ')});
   }
   const publish = (bytes, name, mime) => { release(); const url = URL.createObjectURL(new Blob([bytes], {type: mime})); urls.push(url); const a = node('a', 'Descargar «' + name + '»'); a.href = url; a.download = name; $('files').append(a); a.click(); };
   $('pdf').addEventListener('click', () => { if (result) publish(paritariaPdf(result), paritariaFileName(result, 'pdf'), 'application/pdf'); });

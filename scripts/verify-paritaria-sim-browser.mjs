@@ -81,14 +81,15 @@ try {
   const employer = 2 * (10753 + 7000) + 8602.40 + 2 * 6451.80;
   let k = await kpis();
   const pesos = v => '$ ' + Math.floor(v).toLocaleString('es-AR') + ',' + String(Math.round((v % 1) * 100)).padStart(2, '0');
-  assert.equal(k[0], pesos(430000 + employer)); assert.equal(k[2], pesos(employer)); assert.equal(k[3], '6 personas');
+  assert.equal(k[0], pesos(430000 + employer)); assert.match(await host.locator('[data-ps-kpis]').textContent(), new RegExp('incluye ' + pesos(employer).replace(/[$.]/g, m => '\\' + m) + ' de contribuciones')); assert.equal(k[2], '6 personas');
   assert.equal(k[1], pesos((430000 + employer) * 13)); checks++;
   // La escala del maestro se ve actual → simulada.
-  const table = await host.locator('[data-ps-table]').textContent();
-  assert.match(table, /\$ 1\.000\.000,00 → \$ 1\.100\.000,00/); assert.match(table, /\$ 800\.000,00 → \$ 880\.000,00/); assert.match(table, /Sin escala en el maestro/); checks++;
+  const table = await host.locator('[data-ps-detail]').textContent();
+  assert.match(table, /\$ 1\.000\.000,00 → \$ 1\.100\.000,00/); assert.match(table, /\$ 800\.000,00 → \$ 880\.000,00/); assert.match(table, /—/); assert.doesNotMatch(await host.locator('[data-ps-table]').textContent(), /→/, 'la tabla principal es por convenio, sin escala'); checks++;
   // Comparación con el mes cerrado: rem 4.300.000 + no rem 40.000 + contribuciones 570.120.
-  assert.match(await host.locator('[data-ps-compare]').textContent(), /fue \$ 4\.910\.120,00/); checks++;
+  assert.match(await host.locator('[data-ps-compare]').textContent(), /costó \$ 4\.910\.120,00/); checks++;
   // Bono 20.000 con OSEP sólo para quienes tenían 701 (2 × 1.400) y garantía 900.000 (803 queda en 880.000 → +20.000; 804 en 330.000 → +570.000; 805 y 806 en 660.000 → +240.000 cada uno).
+  await host.locator('details.ps-more summary', {hasText: 'Más opciones'}).click();
   await host.locator('[data-ps-bonus]').fill('20.000'); await host.locator('[data-ps-guarantee]').fill('900.000');
   await page.waitForFunction(() => /llegan a la garantía/.test(document.querySelector('[data-ps-kpis]').textContent));
   k = await kpis();
