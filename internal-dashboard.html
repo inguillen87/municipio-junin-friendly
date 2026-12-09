@@ -1387,8 +1387,9 @@
 
           <section class="panel" aria-labelledby="employeeTableTitle">
             <h2 class="sr-only" id="employeeTableTitle">Directorio de personas y legajos</h2>
-            <section class="own-source-host" data-own-source="roster" data-requires-all-capability="workforce.employee.read" aria-label="Estados del padrón con cierres propios"></section>
             <details class="native-roster" data-native-roster data-requires-all-capability="workforce.employee.read" open></details>
+            <details class="own-source-fold" data-requires-all-capability="workforce.employee.read"><summary>Estado del padrón para Liquidación: activos, liquidables y brecha</summary>
+            <section class="own-source-host" data-own-source="roster" data-requires-all-capability="workforce.employee.read" aria-label="Estados del padrón con cierres propios"></section></details>
             <details class="adoption-review" data-adoption-review data-requires-all-capability="workforce.employee.read"></details>
             <details class="area-effectivity" data-area-effectivity data-requires-any-capability="employee.record.propose employee.record.approve"></details>
             <details class="grh-sync" id="bajas-grh" data-grh-sync data-requires-any-capability="employee.record.propose employee.record.approve"></details>

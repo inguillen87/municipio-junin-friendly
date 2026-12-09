@@ -43,3 +43,8 @@
 .native-roster tbody td:last-child .button{white-space:nowrap;min-height:44px;padding:8px 14px;border-radius:8px}
 @media(max-width:650px){.native-roster tbody td:last-child{width:auto;text-align:left}}
 .native-roster tr.nr-row{cursor:pointer;transition:background-color .15s ease,box-shadow .15s ease}.native-roster tr.nr-row:hover{background:#f1f8f6;box-shadow:inset 3px 0 0 #0f766e}.native-roster tr.nr-row.is-opening{animation:nr-open .6s ease-out}@keyframes nr-open{from{background:#d9f0ea}to{background:transparent}}@media (prefers-reduced-motion:reduce){.native-roster tr.nr-row{transition:none}.native-roster tr.nr-row.is-opening{animation:none}}
+/* Estado del padrón para Liquidación (fuente propia): plegado debajo del padrón, para no tapar la búsqueda. */
+.own-source-fold{border:1px solid #d6e4e2;background:#fff;border-radius:14px;margin:16px 0;color:#173d4c}
+.own-source-fold>summary{cursor:pointer;padding:16px 24px;min-height:52px;font-weight:700;color:#00635d}
+.own-source-fold[open]>summary{border-bottom:1px solid #e3ecea}
+.own-source-fold>.own-source-host{padding:0 24px 16px}
