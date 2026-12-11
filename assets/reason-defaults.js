@@ -173,7 +173,8 @@ function compose(field, st) {
 function write(field, st, value, {user = false} = {}) {
   st.written = value; if (field.value === value) return;
   field.value = value;
-  if (!user) return;
+  // Aviso aparte (no input/change): la pantalla puede volver a habilitar sus botones sin tomarlo como un cambio de la persona.
+  if (!user) { field.dispatchEvent(new CustomEvent('reason-default', {bubbles: false})); return; }
   field.dispatchEvent(new Event('input', {bubbles: true})); field.dispatchEvent(new Event('change', {bubbles: true}));
 }
 function paintWidget(field, st) {

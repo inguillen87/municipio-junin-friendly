@@ -147,7 +147,7 @@ export function mountOwnReceiptMonth(section,hooks){
    say(kind==='approve'?`${howMany(done.decided.length,'parte aprobada','partes aprobadas')}. ${status.approved?'El mes está completo y aprobado: ya se puede armar el archivo del banco con «Mes entero».':'Todavía quedan recibos sin conservar o partes sin aprobar.'}`:`${howMany(done.decided.length,'emisión retirada','emisiones retiradas')}. Sus recibos vuelven a figurar como faltantes.`);
   });
  });
- $('reason').addEventListener('input',controls);$('confirm').addEventListener('change',controls);
+ $('reason').addEventListener('reason-default',()=>controls());$('reason').addEventListener('input',controls);$('confirm').addEventListener('change',controls);
  render();
  return {clear,controls,note:(text,state='warning')=>{$('status').textContent=text;$('status').dataset.state=state;},get running(){return running;}};
 }
