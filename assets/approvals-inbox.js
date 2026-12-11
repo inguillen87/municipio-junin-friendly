@@ -20,7 +20,7 @@ export function mountApprovalsInbox(host) {
     + '<section data-approvals-runs hidden></section><div class="mc-approvals-grid" data-approvals-grid></div>'
     + '<details class="mc-approvals-others" data-approvals-others hidden><summary data-approvals-others-title></summary><div class="mc-approvals-grid" data-approvals-others-grid></div></details>'
     + '<details class="mc-approvals-empty" data-approvals-empty hidden><summary data-approvals-empty-title></summary><ul data-approvals-empty-list></ul></details>'
-    + '<details class="mc-approvals-elsewhere"><summary>Otras aprobaciones que se revisan en su pantalla</summary><ul data-approvals-elsewhere></ul></details>';
+    + '<details class="mc-approvals-elsewhere"><summary>Aprobaciones que se hacen en otra pantalla (por ejemplo, cuentas bancarias)</summary><ul data-approvals-elsewhere></ul></details>';
   const $ = s => host.querySelector('[data-approvals-' + s + ']');
   $('elsewhere').replaceChildren(...APPROVAL_ELSEWHERE.map(x => { const li = el('li'); const a = el('a', null, x.title); a.href = x.href; li.append(a, document.createTextNode(' · ' + x.where)); return li; }));
   let run = 0, controller = null, loadedAt = 0, runCards = null;
@@ -87,7 +87,7 @@ export function mountApprovalsInbox(host) {
     $('others-grid').replaceChildren(...others.map(s => cards.get(s.key)));
     $('others').hidden = !others.length; $('others').open = false;
     $('others-title').textContent = 'Ver ' + (t.waiting === 1 ? 'el pendiente que decide otra persona' : 'los ' + t.waiting + ' pendientes que decide otra persona');
-    $('empty').hidden = !zero.length; $('empty-title').textContent = 'Sin pendientes en ' + zero.length + (zero.length === 1 ? ' circuito' : ' circuitos');
+    $('empty').hidden = !zero.length; $('empty-title').textContent = 'Ver qué temas están al día (' + zero.length + ')';
     $('empty-list').replaceChildren(...zero.map(s => { const li = el('li'); const a = el('a', null, s.title); a.href = s.href; li.append(a); return li; }));
     $('total').hidden = false; $('total').textContent = t.waiting ? t.waiting + (t.waiting === 1 ? ' pendiente' : ' pendientes') : 'Al día';
     $('total').classList.toggle('is-clear', !t.waiting);
