@@ -133,7 +133,7 @@ test('montaje: la campanita arranca el pulso sólo en la página real y con circ
  assert.match(mount,/doc === globalThis\.document \? startApprovalsPulse\(\{doc\}\) : null/);
  assert.match(mount,/if \(sources\.length \|\| readers\.length\) \{ try \{ pulse\(doc\); \}/);
  const drawer=fs.readFileSync(new URL('../assets/approvals-drawer.js',import.meta.url),'utf8');
- assert.match(drawer,/e\?\.detail\?\.source!=='pulse'\)return;/);assert.match(drawer,/if\(busy\|\|confirmAll/);
+ assert.match(drawer,/e\?\.detail\?\.source!=='pulse'\)return;/);assert.match(drawer,/if\(busy\|\|loading\|\|confirmAll/);
  const build=fs.readFileSync(new URL('../scripts/build-friendly.mjs',import.meta.url),'utf8');assert.match(build,/'assets\/approvals-pulse\.js'/);
  const vercel=JSON.parse(fs.readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));assert.ok(vercel.functions['api/internal-approvals-pulse.js']);
 });

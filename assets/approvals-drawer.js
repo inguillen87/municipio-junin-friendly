@@ -25,10 +25,14 @@ const rosterRows=d=>(Array.isArray(d?.rows)?d.rows:Object.values(d??{}).find(Arr
 
 /** Convenios calculados (lecturas livianas) con lo necesario para confirmarlos desde acá. */
 export async function loadRunGroups(read=json){
- const boot=await read(LIQ+'?resource=bootstrap'),runs=runsToInspect(boot?.runs),inspected=[];
- for(const r of runs){try{const s=await read(LIQ+'?'+new URLSearchParams({resource:'states',id:r.id}));inspected.push({run:r,employees:s?.employees??[]});}catch{/* sin esa corrida */}}
+ const boot=await read(LIQ+'?resource=bootstrap'),runs=runsToInspect(boot?.runs),slots=new Array(runs.length).fill(null);
+ // De a tres a la vez (antes una por una): la lista aparece mucho antes. El padrón se pide al mismo tiempo.
+ const rosterRead=runs.length?read(ROSTER).catch(()=>null):null;
+ let next=0;const worker=async()=>{for(;;){const i=next++;if(i>=runs.length)return;try{const s=await read(LIQ+'?'+new URLSearchParams({resource:'states',id:runs[i].id}));slots[i]={run:runs[i],employees:s?.employees??[]};}catch{/* sin esa corrida */}}};
+ await Promise.all([worker(),worker(),worker()]);
+ const inspected=slots.filter(Boolean);
  if(!inspected.length)return [];
- const roster=rosterRows(await read(ROSTER).catch(()=>null));
+ const roster=rosterRows(await rosterRead);
  const groups=runConfirmGroups(inspected,roster),byId=new Map(runs.map(r=>[r.id,r]));
  for(const g of groups)g.runMeta=[...g.runs.keys()].map(id=>byId.get(id)).filter(Boolean);
  return groups;
@@ -70,10 +74,11 @@ export function mountApprovalsDock({doc=document}={}){
  dialog.innerHTML='<header><h2 id="mcApproveDrawerTitle">Para aprobar</h2><button type="button" class="mc-approve-close" aria-label="Cerrar">×</button></header>'
   +'<p class="mc-approve-status" role="status" aria-live="polite"></p><section data-mine><h3>Te espera a vos</h3><ul class="mc-approve-list"></ul>'
   +'<div class="mc-approve-foot"><label class="mc-approve-all"><input type="checkbox" data-approve-all> Marcar todo</label><button type="button" class="button primary" data-approve-reviewed disabled>Aprobar todo lo que revisé</button></div></section>'
+  +'<p class="mc-approve-hint" data-approve-elsewhere>Los cambios de <strong>cuentas bancarias</strong> se aprueban en su pantalla: <a href="/nomina#cuentas">abrir Cuentas bancarias</a>.</p>'
   +'<section data-others><h3>Esperando a otra persona</h3><p class="mc-approve-hint">Lo preparaste vos o lo decide alguien con permiso de aprobar. La pelota la tiene otro: no hace falta que hagas nada.</p><ul class="mc-approve-list"></ul></section>';
  doc.body.append(dialog);
  const $=s=>dialog.querySelector(s),status=$('.mc-approve-status'),mineList=$('[data-mine] .mc-approve-list'),othersList=$('[data-others] .mc-approve-list'),bulk=$('[data-approve-reviewed]'),all=$('[data-approve-all]');let confirmAll=false;
- let caps=null,items=[],groups=[],busy=false,loadedAt=0,bellMine=null,runExtra=0;
+ let caps=null,items=[],groups=[],busy=false,loading=false,loadedAt=0,bellMine=null,runExtra=0;
  const CACHE='mc-approve-dock:counts';
  const paintCounts=()=>{
   const mine=loadedAt?items.filter(x=>x.canApprove&&x.state!=='ok').length+groups.filter(g=>g.confirmable&&g.state!=='ok').length:bellMine===null?null:bellMine+runExtra;
@@ -135,32 +140,36 @@ export function mountApprovalsDock({doc=document}={}){
   busy=false;paintCounts();paintBulk();
  }
  bulk.addEventListener('click',()=>{const left=open_(),marked=left.filter(x=>x.reviewed);if(marked.length){confirmAll=false;return decide(marked);}if(!confirmAll){confirmAll=true;paintBulk();return;}confirmAll=false;decide(left);});
+ // Lo pendiente se muestra apenas llega: primero datos y parámetros (rápido), después las liquidaciones para confirmar.
+ // Mientras sigue buscando ya se puede aprobar o rechazar lo que está a la vista.
  async function load(){
-  if(busy)return;busy=true;status.textContent='Buscando todo lo pendiente…';mineList.replaceChildren();othersList.replaceChildren();
+  if(busy||loading)return;loading=true;status.textContent='Buscando lo pendiente…';mineList.replaceChildren();othersList.replaceChildren();items=[];groups=[];
+  const shown=new Set(),place=(list,x,run)=>{if(shown.has(x))return;shown.add(x);list.querySelector('.mc-approve-empty')?.remove();list.append(row(x,{run}));};
+  const paint=()=>{for(const x of items)place(x.canApprove?mineList:othersList,x,false);for(const g of groups){if(g.confirmable)place(mineList,g,true);else if(g.mine)place(othersList,g,true);}paintBulk();};
   try{
-   const p=periodNow(),tasks=[];
-   tasks.push(quickApprovalsVisible(caps)?loadQuickApprovals([shift(p,-1),p,shift(p,1)]).then(r=>{items=r.items;}).catch(()=>{items=[];}):Promise.resolve());
-   tasks.push(RUN_CONFIRM_CAPS.every(c=>caps.has(c))?loadRunGroups().then(g=>{groups=g;}).catch(()=>{groups=[];}):Promise.resolve());
-   await Promise.all(tasks);loadedAt=Date.now();
-   const mine=[...groups.filter(g=>g.confirmable).map(g=>row(g,{run:true})),...items.filter(x=>x.canApprove).map(x=>row(x))];
-   const others=[...groups.filter(g=>g.mine&&!g.confirmable).map(g=>row(g,{run:true})),...items.filter(x=>!x.canApprove).map(x=>row(x))];
-   mineList.replaceChildren(...(mine.length?mine:[el('li','mc-approve-empty','Nada te espera. Estás al día.')]));
-   othersList.replaceChildren(...(others.length?others:[el('li','mc-approve-empty','No hay nada tuyo esperando a otra persona.')]));
-   status.textContent=mine.length?(mine.length===1?'1 cosa te espera.':mine.length+' cosas te esperan.')+' Tocá «Ver y aprobar» en cada una para aprobarla o rechazarla, o marcá «Lo revisé» y aprobá todo junto.':'';
+   const p=periodNow(),hint='Ya podés aprobar o rechazar lo que aparece. Sigo buscando el resto…';
+   const quick=quickApprovalsVisible(caps)?loadQuickApprovals([shift(p,-1),p,shift(p,1)],{onPartial:part=>{items=part;paint();if(part.length)status.textContent=hint;}}).then(r=>{for(const x of shown)if(!x.runs&&!r.items.includes(x)){x.li?.remove();shown.delete(x);}items=r.items;paint();}).catch(()=>{}):Promise.resolve();
+   const runs=RUN_CONFIRM_CAPS.every(c=>caps.has(c))?loadRunGroups().then(g=>{groups=g;paint();}).catch(()=>{groups=[];}):Promise.resolve();
+   await quick;let runsDone=false;runs.then(()=>{runsDone=true;});await Promise.resolve();if(!runsDone)status.textContent=(shown.size?'Ya podés aprobar o rechazar lo que aparece. ':'')+'Buscando liquidaciones calculadas para confirmar…';
+   await runs;loadedAt=Date.now();
+   if(!mineList.children.length)mineList.append(el('li','mc-approve-empty','Nada te espera. Estás al día.'));
+   if(!othersList.children.length)othersList.append(el('li','mc-approve-empty','No hay nada tuyo esperando a otra persona.'));
+   const mine=mineList.querySelectorAll('.mc-approve-row').length;
+   status.textContent=mine?(mine===1?'1 cosa te espera.':mine+' cosas te esperan.')+' Tocá «Ver y aprobar» en cada una para aprobarla o rechazarla, o marcá «Lo revisé» y aprobá todo junto.':'';
   }catch(e){status.textContent=e.message||'No se pudo consultar.';}
-  finally{busy=false;paintCounts();paintBulk();}
+  finally{loading=false;paintCounts();paintBulk();}
  }
  const show=focusOthers=>{if(!dialog.open)dialog.showModal();if(!loadedAt||Date.now()-loadedAt>120000)load();(focusOthers?$('[data-others] h3'):$('h2')).scrollIntoView({block:'start'});};
  open.addEventListener('click',()=>show(false));waiting.addEventListener('click',()=>show(true));
  $('.mc-approve-close').addEventListener('click',()=>dialog.close());
  // Lista vencida por un cambio avisado mientras se revisaba: al cerrar, el número vuelve a ser el de la campanita.
- dialog.addEventListener('close',()=>{if(loadedAt===1&&!busy){loadedAt=0;paintCounts();}});
+ dialog.addEventListener('close',()=>{if(loadedAt===1&&!busy&&!loading){loadedAt=0;paintCounts();}});
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
  // Cerrado: el número vuelve a salir de la campanita. Abierto y con un cambio avisado por el pulso (otra persona preparó
  // o decidió algo): la lista se vuelve a leer sola, salvo mientras aprueba o si la persona está revisando un renglón
  // (algo marcado «Lo revisé» o un detalle abierto); en ese caso se relee al volver a abrirla.
  doc.addEventListener('mc:pending-refresh',e=>{if(!dialog.open){loadedAt=0;return;}if(e?.detail?.source!=='pulse')return;
-  if(busy||confirmAll||[...groups,...items].some(x=>x.reviewed&&x.state!=='ok')||dialog.querySelector('details.mc-approve-detail[open]')){loadedAt=1;return;}load();});
+  if(busy||loading||confirmAll||[...groups,...items].some(x=>x.reviewed&&x.state!=='ok')||dialog.querySelector('details.mc-approve-detail[open]')){loadedAt=1;return;}load();});
  // Sólo para cuentas que aprueban algo: sin circuitos ni confirmación de liquidaciones no aparece.
  (async()=>{
   // Los permisos salen del control de acceso que ya cargó la página (sin otra consulta); si no está, de la sesión.
