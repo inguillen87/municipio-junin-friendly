@@ -44,3 +44,12 @@ test('Credicoop: número SSS-NNNNNN-V que coincide con el CBU y tipo según TCTA
     ['CA', null, 'credicoop_transfers', 'Banco de Galicia (transferencias varias por Credicoop)']]);
   assert.doesNotThrow(() => bankAccountsDefinition({ accounts }));
 });
+
+test('CBU de GRH con 21 dígitos: repone el cero inicial sólo si los dos dígitos de control dan bien', async () => {
+  const { grhCbu } = await import('../assets/grh-bank-accounts-import.js');
+  assert.equal(grhCbu(NAC.slice(1)), NAC);
+  const bad = NAC.slice(1, 21) + String((Number(NAC[21]) + 1) % 10);
+  assert.equal(grhCbu(bad), bad);
+  assert.equal(grhCbu(SAN), SAN);
+  assert.equal(grhCbu(SAN.slice(2)), SAN.slice(2));
+});

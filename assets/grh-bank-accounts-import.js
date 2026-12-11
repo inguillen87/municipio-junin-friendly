@@ -73,6 +73,9 @@ export async function readGrhBankFile(file, { onProgress } = {}) {
 }
 
 const digits = v => String(v ?? '').replace(/[^0-9]/g, '');
+// GRH guarda algunos CBU de Banco Nación con 21 dígitos: perdió el cero inicial (011… quedó 11…). Se repone sólo si, con
+// el cero adelante, los dos dígitos de control del BCRA dan bien; si no, el dato queda como está y no entra.
+export const grhCbu = v => { const d = digits(v); return d.length === 21 && bankAccountCbu('0' + d) ? '0' + d : d; };
 /**
  * Arma las cuentas para los contratos propios que todavía no tienen una cuenta habilitada en el borrador.
  * sources: bootstrap.sources ({contracts:[{contractId, employeeNumber,…}]}); existing: cuentas del borrador.
@@ -101,7 +104,7 @@ export function grhBankDraft(sources, grh, existing, { validFrom, documentRefere
     if (covered.has(c.contractId.toLowerCase())) { summary.alreadyHad++; continue; }
     const rows = byLegajo.get(legajoKey(c.employeeNumber)) ?? [];
     if (!rows.length) { summary.noLegajo++; continue; }
-    const valid = [...new Map(rows.map(r => [digits(r.cbu12) || digits(r.cbu), r])).entries()].filter(([cbu]) => bankAccountCbu(cbu));
+    const valid = [...new Map(rows.map(r => [grhCbu(r.cbu12) || grhCbu(r.cbu), r])).entries()].filter(([cbu]) => bankAccountCbu(cbu));
     if (!valid.length) { summary.noCbu++; continue; }
     if (valid.length > 1) { summary.conflict++; continue; }
     const [cbu, r] = valid[0];
