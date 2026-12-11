@@ -661,6 +661,7 @@ const shellFiles = [
   'assets/novedades-tabs.js',
   'assets/page-tabs.js',
   'assets/role-label.js',
+  'assets/qr-encode.js',
   'assets/list-pager.js',
   'assets/text-tidy.js',
   'assets/approvals-inbox-model.js',

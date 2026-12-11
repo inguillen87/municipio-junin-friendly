@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="assets/municontrol-enterprise.css">
   <link rel="icon" href="assets/pwa/icon.svg" type="image/svg+xml">
   <script src="assets/role-label.js"></script>
+  <script src="assets/qr-encode.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#securityWorkspace">Saltar a seguridad</a>
@@ -75,6 +76,11 @@
               </form>
 
               <form id="mfaCodeForm" autocomplete="off" novalidate hidden>
+                <div class="mfa-qr" id="accountMfaQr" hidden>
+                  <strong>Escaneá con tu app autenticadora</strong>
+                  <div id="accountMfaQrImage" class="mfa-qr-image" aria-label="Código QR para configurar el segundo factor"></div>
+                  <p>Google Authenticator, Microsoft Authenticator u otra. Si no podés escanear, usá la clave de abajo.</p>
+                </div>
                 <div class="manual-key">
                   <strong>Clave de configuración manual</strong>
                   <code id="accountManualMfaKey" aria-label="Clave manual de autenticación"></code>
@@ -286,7 +292,7 @@
 
     function wipeMfaFlow() {
       mfaFlow = null; mfaBeginIdempotencyKey = ''; mfaCompleteIdempotencyKey = ''; recoveryValues = [];
-      currentPassword.value = ''; accountTotp.value = ''; accountManualMfaKey.textContent = '';
+      currentPassword.value = ''; accountTotp.value = ''; accountManualMfaKey.textContent = ''; hideMfaQr();
       document.getElementById('accountRecoveryCodes').replaceChildren();
       document.getElementById('accountRecoveryConfirmed').checked = false;
       document.getElementById('finishMfaButton').disabled = true;
@@ -299,6 +305,40 @@
       wipeMfaFlow(); clearMfaError(); document.getElementById('mfaOverview').hidden = true; mfaPasswordForm.hidden = false; currentPassword.focus();
     });
     function clearMfaError() { document.getElementById('mfaStatus').textContent = ''; }
+    function hideMfaQr() {
+      var box = document.getElementById('accountMfaQr');
+      var image = document.getElementById('accountMfaQrImage');
+      if (image) image.replaceChildren();
+      if (box) box.hidden = true;
+    }
+    function renderMfaQr(otpauthUri) {
+      hideMfaQr();
+      var box = document.getElementById('accountMfaQr');
+      var image = document.getElementById('accountMfaQrImage');
+      if (!box || !image) return;
+      if (typeof otpauthUri !== 'string' || otpauthUri.indexOf('otpauth://') !== 0 || typeof window.qrcode !== 'function') return;
+      try {
+        var qr = window.qrcode(0, 'M');
+        qr.addData(otpauthUri);
+        qr.make();
+        var count = qr.getModuleCount(), cell = 6, margin = 24, size = count * cell + margin * 2;
+        var canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'Código QR para configurar el segundo factor');
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { hideMfaQr(); return; }
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#000000';
+        for (var r = 0; r < count; r += 1) {
+          for (var c = 0; c < count; c += 1) {
+            if (qr.isDark(r, c)) ctx.fillRect(c * cell + margin, r * cell + margin, cell, cell);
+          }
+        }
+        image.appendChild(canvas);
+        box.hidden = false;
+      } catch (error) { hideMfaQr(); }
+    }
     document.querySelectorAll('[data-cancel-mfa]').forEach(function (button) { button.addEventListener('click', wipeMfaFlow); });
 
     mfaPasswordForm.addEventListener('submit', async function (event) {
@@ -313,6 +353,7 @@
         mfaFlow = { token: result.flowToken, version: Number(result.expectedVersion), expiresAt: result.expiresAt };
         mfaCompleteIdempotencyKey = commandKey();
         accountManualMfaKey.textContent = result.mfaEnrollment.manualKey;
+        renderMfaQr(result.mfaEnrollment.otpauthUri);
         mfaPasswordForm.hidden = true; mfaCodeForm.hidden = false; accountTotp.focus();
       } catch (error) {
         currentPassword.value = '';
@@ -330,7 +371,7 @@
       try {
         var result = await postCommand('complete_mfa_enrollment', { flowToken: mfaFlow.token, totpCode: code }, { expectedVersion: mfaFlow.version, idempotencyKey: mfaCompleteIdempotencyKey });
         var codes = Array.isArray(result.recoveryCodes) ? result.recoveryCodes.filter(function (value) { return typeof value === 'string' && value; }) : [];
-        accountTotp.value = ''; accountManualMfaKey.textContent = ''; mfaFlow = null; mfaCompleteIdempotencyKey = ''; mfaBeginIdempotencyKey = '';
+        accountTotp.value = ''; accountManualMfaKey.textContent = ''; hideMfaQr(); mfaFlow = null; mfaCompleteIdempotencyKey = ''; mfaBeginIdempotencyKey = '';
         mfaCodeForm.hidden = true;
         if (!codes.length) { wipeMfaFlow(); await loadSecurity(); return; }
         recoveryValues = codes.slice();
