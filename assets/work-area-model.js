@@ -49,6 +49,7 @@ export const MENU_SHORTCUTS = Object.freeze([
   ['Archivos para entidades: mutuales, sindicatos y seguros', '/nomina#archivos-entidades', 'entidad entidades mutual mutuales sindicato sindicatos gremio gremios seguro seguros descuento descuentos cuota txt 76 posiciones ipv club osep exportar exportacion cierre propio'],
   ['Recibos de sueldo (MuniControl)', '/nomina#recibos', 'recibo recibos boleta comprobante sueldo haberes emitir'],
   ['Reporte del mes (MuniControl)', '/nomina#reportes', 'reporte reportes informe planilla excel pdf totales liquidacion mes'],
+  ['Mi cuenta y seguridad', '/seguridad', 'cuenta perfil seguridad contraseña clave password segundo factor doble factor authenticator autenticador authy codigo verificacion qr mfa sesiones'],
   ['Cerrar el mes', '/nomina#cierre', 'cerrar cierre mes periodo firme reabrir'],
   ['Calcular sueldos', '/nomina#calculo', 'calcular liquidar liquidacion sueldo sueldos haberes convenio'],
   ['Confirmar o anular', '/nomina#decisiones', 'confirmar anular corregir error persona'],
