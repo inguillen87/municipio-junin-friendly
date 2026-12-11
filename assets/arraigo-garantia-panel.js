@@ -7,6 +7,7 @@ import {readSalaryBootstrap} from './native-salary-stream-model.js';
 import {salaryCommand} from './native-salary-catalog-model.js';
 import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-model.js';
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
+import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
 import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE, cardOutcome} from './card-plain.js';
 import {garantiaSalaryItems, garantiaProgram, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
   GARANTIA_TRAMOS, GARANTIA_AGOSTO_2026, GARANTIA_AUX} from './arraigo-garantia-compose.js';
@@ -23,7 +24,7 @@ async function post(url, payload) {
     const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': key}, body: JSON.stringify({operation: 'command', payload})});
     const j = await r.json().catch(() => null);
     if (/BUSY/.test(j?.code || '')) { await new Promise(z => setTimeout(z, 2000)); continue; }
-    if (!r.ok || !j?.ok) throw Object.assign(new Error(j?.error || 'No se pudo registrar la propuesta.'), {code: j?.code});
+    if (!r.ok || !j?.ok) throw Object.assign(new Error(typeof j?.error === 'string' ? j.error : r.status === 413 ? 'El envío es demasiado grande para registrarlo de una vez.' : 'No se pudo registrar la propuesta.'), {code: j?.code});
     return j.data;
   }
   throw new Error('Hay otra operación en curso. Probá de nuevo en un momento.');
@@ -45,8 +46,9 @@ export async function garantiaStep(period, values) {
   if (def.rules.some(r => r.code === GARANTIA_AUX.difference && r.validUntil == null)) return {step: 'done', text: 'al día: el maestro tiene los mínimos de ' + period + ' y las reglas ya calculan la garantía. Cuando la DGE cambie el mínimo, cargá el mes nuevo acá.'};
   if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'la regla de la garantía ya está preparada y espera aprobación.'};
   const prog = garantiaProgram(def, {period});
-  await post('/api/internal-own-payroll-program', ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
-    program: prog.definition, reviewConfirmed: false, reason: 'Garantía provincial docente calculada desde ' + period + ' en ' + prog.report.agreements.join('; ') + '. La novedad 195/199 del mes, si se carga, sigue mandando.'}, programme.salaryCatalog.items));
+  // El programa completo supera lo que admite un solo envío: va por partes cuando hace falta (igual que «Preparar diciembre»).
+  await postOwnProgramCommand(ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
+    program: prog.definition, reviewConfirmed: false, reason: 'Garantía provincial docente calculada desde ' + period + ' en ' + prog.report.agreements.join('; ') + '. La novedad 195/199 del mes, si se carga, sigue mandando.'}, programme.salaryCatalog.items), {send: ownProgramSender()});
   return {step: 'program', text: 'paso 2 de 2: se preparó la regla que calcula la garantía en ' + prog.report.agreements.join('; ') + '.' + (prog.report.excludedFromBase.length ? ' Fuera de la base (dependen de la garantía): ' + prog.report.excludedFromBase.join('; ') + '.' : '')};
 }
 
