@@ -76,8 +76,22 @@ const digits = v => String(v ?? '').replace(/[^0-9]/g, '');
 /**
  * Arma las cuentas para los contratos propios que todavía no tienen una cuenta habilitada en el borrador.
  * sources: bootstrap.sources ({contracts:[{contractId, employeeNumber,…}]}); existing: cuentas del borrador.
- * Banco Nación (CBU 011…): caja de ahorro (las cuentas sueldo de GRH son todas TCTA 4). El resto queda sin tipo declarado.
+ * Banco Nación (CBU 011…): caja de ahorro (las cuentas sueldo de GRH son todas TCTA 4).
+ * Credicoop (CBU 191…): tipo según TCTA de GRH (1 cuenta corriente, 2 caja de ahorro: así lo escribe GRH en su archivo de
+ * acreditación de 30 posiciones) y número SSS-NNNNNN-V. El número sale del legajo (NCTA = número y dígito) y se acepta sólo
+ * si coincide con el CBU (posiciones 15 a 21; sucursal en 5 a 7). Con NCTA vacío se toma del CBU: esa correspondencia se
+ * comprobó contra el archivo real de acreditación Credicoop de GRH (agosto 2026), sin excepciones.
+ * Banco Credicoop en GRH con CBU de otra entidad: GRH le paga por «Transferencias varias» de Credicoop, y así se declara
+ * el canal; el banco de la cuenta es el del CBU y el tipo sale del TCTA (4 y 2 caja de ahorro, 1 cuenta corriente). Transferencias varias exige caja de ahorro: sin
+ * ella el canal queda pendiente de declarar.
  */
+const CBU_ENTITIES = { '007': 'Banco de Galicia', '011': 'Banco de la Nación Argentina', '014': 'Banco de la Provincia de Buenos Aires', '015': 'ICBC', '017': 'BBVA', '027': 'Banco Supervielle', '034': 'Banco Patagonia', '044': 'Banco Hipotecario', '072': 'Banco Santander', '143': 'Brubank', '150': 'HSBC', '191': 'Banco Credicoop', '285': 'Banco Macro', '322': 'Banco Industrial', '384': 'Wilobank', '389': 'Banco de Comercio' };
+export function grhCredicoopAccount(cbu, ncta) {
+  if (!cbu.startsWith('191')) return null;
+  const fromCbu = cbu.slice(4, 7) + '-' + cbu.slice(14, 20) + '-' + cbu[20], n = digits(ncta);
+  if (!n) return /^0+$/.test(cbu.slice(14, 20)) ? null : fromCbu;
+  return n.padStart(7, '0').slice(-7) === cbu.slice(14, 21) && n.length <= 7 ? fromCbu : null;
+}
 export function grhBankDraft(sources, grh, existing, { validFrom, documentReference, newId = () => crypto.randomUUID() }) {
   const byLegajo = new Map();
   for (const r of grh.rows) { if (!r.legajo) continue; const list = byLegajo.get(r.legajo) ?? []; list.push(r); byLegajo.set(r.legajo, list); }
@@ -91,10 +105,14 @@ export function grhBankDraft(sources, grh, existing, { validFrom, documentRefere
     if (!valid.length) { summary.noCbu++; continue; }
     if (valid.length > 1) { summary.conflict++; continue; }
     const [cbu, r] = valid[0];
-    const bankLabel = (grh.banks.get(String(r.bankCode)) || (cbu.startsWith('011') ? 'Banco de la Nación Argentina' : 'Banco ' + cbu.slice(0, 3))).slice(0, 160);
-    const number = clean(r.accountNumber).slice(0, 40);
-    accounts.push({ id: newId(), contractId: c.contractId, bankLabel, cbu, accountType: cbu.startsWith('011') ? 'CA' : null, accountNumber: number || null,
-      currency: 'ARS', validFrom, validUntil: null, status: 'enabled', documentReference, paymentChannelVersion: BANK_PAYMENT_CHANNEL_VERSION, paymentChannel: 'bank_payroll' });
+    const grhBank = grh.banks.get(String(r.bankCode)) || '', entity = CBU_ENTITIES[cbu.slice(0, 3)] || 'Entidad ' + cbu.slice(0, 3);
+    const viaCredicoop = /CREDICOOP/i.test(grhBank) && !cbu.startsWith('191');
+    const bankLabel = (viaCredicoop ? entity + ' (transferencias varias por Credicoop)' : grhBank || entity).slice(0, 160);
+    const credicoop = cbu.startsWith('191'), tcta = digits(r.typeCode);
+    const accountType = cbu.startsWith('011') ? 'CA' : credicoop || viaCredicoop ? (tcta === '1' ? 'CC' : tcta === '2' || tcta === '4' ? 'CA' : null) : null;
+    const number = credicoop ? grhCredicoopAccount(cbu, r.accountNumber) : clean(r.accountNumber).slice(0, 40) || null;
+    accounts.push({ id: newId(), contractId: c.contractId, bankLabel, cbu, accountType, accountNumber: number,
+      currency: 'ARS', validFrom, validUntil: null, status: 'enabled', documentReference, paymentChannelVersion: BANK_PAYMENT_CHANNEL_VERSION, paymentChannel: viaCredicoop ? (accountType === 'CA' ? 'credicoop_transfers' : null) : 'bank_payroll' });
     summary.loaded++; summary.byBank[bankLabel] = (summary.byBank[bankLabel] ?? 0) + 1;
   }
   return { accounts, summary };

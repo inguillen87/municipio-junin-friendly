@@ -24,3 +24,23 @@ test('cuentas desde el respaldo de GRH: sólo CBU válidos, Nación como caja de
   assert.deepEqual(accounts.map(a => [a.contractId, a.cbu, a.accountType, a.accountNumber, a.paymentChannel]), [[id(10), NAC, 'CA', '123', 'bank_payroll'], [id(11), SAN, null, '9', 'bank_payroll']]);
   assert.doesNotThrow(() => bankAccountsDefinition({ accounts }));
 });
+
+test('Credicoop: número SSS-NNNNNN-V que coincide con el CBU y tipo según TCTA; Credicoop con CBU de otro banco va por transferencias varias', async () => {
+  const { grhCredicoopAccount } = await import('../assets/grh-bank-accounts-import.js');
+  const CRED = cbu('1910319', '5513190168884'), GAL = cbu('0070000', '0000000000003');
+  assert.equal(grhCredicoopAccount(CRED, '1688849'.slice(0, 7)), null); // NCTA que no coincide con el CBU: no se inventa
+  assert.equal(grhCredicoopAccount(CRED, CRED.slice(14, 21)), '319-' + CRED.slice(14, 20) + '-' + CRED[20]);
+  assert.equal(grhCredicoopAccount(CRED, ''), '319-' + CRED.slice(14, 20) + '-' + CRED[20]);
+  assert.equal(grhCredicoopAccount(NAC, '1'), null);
+  const d = ['CREATE TABLE `banco` (', '  `CODI_61` int,', '  `DETA_61` varchar(40),', ') ENGINE=InnoDB;',
+    "INSERT INTO `banco` VALUES (101,'BANCO CREDICOOP SUC.JUNIN');",
+    'CREATE TABLE `legajo` (', '  `CODI_01` int,', '  `LEGA_12` int,', '  `CODI_61` int,', '  `TCTA_12` varchar(1),', '  `NCTA_12` varchar(16),', '  `cbu_12` varchar(23),', '  `CBU` varchar(255),', ') ENGINE=InnoDB;',
+    `INSERT INTO \`legajo\` VALUES (1,20,101,'2','${CRED.slice(14, 21)}',NULL,'${CRED}'),(1,21,101,'4',NULL,NULL,'${GAL}'),(1,22,101,'1',NULL,NULL,'${GAL.slice(0, 21)}${GAL[21]}');`, ''].join('\n');
+  const r = new GrhBankReader(); r.push(d); const grh = r.finish();
+  const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+  const { accounts } = grhBankDraft({ contracts: [20, 21].map(n => ({ contractId: id(n), employeeNumber: String(n) })) }, grh, [], { validFrom: '2026-11-01', documentReference: 'Respaldo de GRH', newId: () => crypto.randomUUID() });
+  assert.deepEqual(accounts.map(a => [a.accountType, a.accountNumber, a.paymentChannel, a.bankLabel]), [
+    ['CA', '319-' + CRED.slice(14, 20) + '-' + CRED[20], 'bank_payroll', 'BANCO CREDICOOP SUC.JUNIN'],
+    ['CA', null, 'credicoop_transfers', 'Banco de Galicia (transferencias varias por Credicoop)']]);
+  assert.doesNotThrow(() => bankAccountsDefinition({ accounts }));
+});
