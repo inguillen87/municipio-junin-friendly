@@ -19,3 +19,6 @@
 /* Lo poco usado plegado: fecha de pago declarada, leyenda y datos del municipio. */
 .own-receipt-more{border:1px solid #d6e4e2;border-radius:10px;padding:0 14px;margin:12px 0}
 .own-receipt-more>summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px;color:#00635d}
+
+.own-receipt-month-done{margin:14px 0;padding:14px 16px;border-radius:10px;font-weight:700;line-height:1.45;border:1px solid #9fd3b4;background:#eaf8ef;color:#0d4a2a}
+.own-receipt-month-done[data-state="reviewed"]{border-color:#e0b64a;background:#fff8e6;color:#3d2c00}

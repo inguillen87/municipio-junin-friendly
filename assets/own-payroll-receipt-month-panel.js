@@ -18,6 +18,7 @@ import {formatOwnRunDecimal,OWN_RUN_TYPES} from './own-payroll-run-workspace-mod
 import {ownReceiptReasonProblem} from './own-payroll-receipt-model.js';
 import {ownReceiptMonthStatus,ownReceiptMonthPlan,prepareOwnReceiptMonth,reviewOwnReceiptMonth,decideOwnReceiptMonth,OWN_RECEIPT_MONTH_FIRST_PART} from './own-payroll-receipt-month.js';
 import {countWords as howMany} from './count-words.js';
+import {ackDone} from './action-ack.js';
 
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const stateText=emission=>emission.state==='approved'?'aprobada':emission.state==='withdrawn'?'retirada':'pendiente de revisión';
@@ -40,7 +41,7 @@ export function mountOwnReceiptMonth(section,hooks){
  <div class="own-receipt-actions"><button class="button" type="button" data-month-consult>Consultar el mes entero</button></div>
  <p data-month-status role="status" aria-live="polite"></p><progress data-month-progress hidden max="1" value="0"></progress>
  <div data-month-view hidden><p data-month-summary></p><ul data-month-parts></ul><p data-month-notes></p>
- <fieldset data-month-decision><legend>Conservar, revisar y aprobar el mes</legend><label for="ownReceiptMonthReason">Motivo (vale para todas las partes)<textarea id="ownReceiptMonthReason" data-month-reason minlength="10" maxlength="1000" rows="2"></textarea></label>
+ <p data-month-done class="own-receipt-month-done" role="status" hidden></p><fieldset data-month-decision><legend>Conservar, revisar y aprobar el mes</legend><label for="ownReceiptMonthReason">Motivo (vale para todas las partes)<textarea id="ownReceiptMonthReason" data-month-reason minlength="10" maxlength="1000" rows="2"></textarea></label>
  <div class="own-receipt-actions"><button class="button primary" type="button" data-month-prepare>Conservar lo que falta del mes</button></div>
  <label><input data-month-pdf type="checkbox">Al revisar, descargar también el PDF de cada parte.</label>
  <div class="own-receipt-actions"><button class="button" type="button" data-month-review>Revisar todas las partes</button></div>
@@ -84,6 +85,9 @@ export function mountOwnReceiptMonth(section,hooks){
   $('prepare').textContent=status.missing.length?`Conservar lo que falta del mes (${howMany(status.missing.length,'recibo','recibos')})`:'Conservar lo que falta del mes';
   const pending=emissions.filter(emission=>emission.state==='prepared').length;
   $('approve').textContent=pending?`Aprobar las ${pending===1?'parte revisada':pending+' partes revisadas'}`:'Aprobar las partes revisadas';
+  // Cartel fijo: qué ya quedó hecho y cuál es el paso que falta, para no dudar si se terminó.
+  {const done=$('done'),reviewedOk=!!reviewed&&reviewed.length>0;done.hidden=!(status?.approved||reviewedOk&&pending);done.dataset.state=status?.approved?'approved':'reviewed';
+   done.textContent=status?.approved?'✔ Listo: los recibos de este mes están aprobados. No hace falta hacer nada más acá. Ya se puede armar el archivo del banco.':reviewedOk&&pending?`✔ Paso 1 hecho: revisaste ${howMany(reviewed.length,'parte','partes')}. Falta 1 paso: marcá «Revisé todas las partes…» y tocá «${$('approve').textContent}».`:'';}
   controls();
  }
  function forget(){status=null;reviewed=null;reviewedRows=null;$('confirm').checked=false;progress(null);render();}
@@ -137,6 +141,8 @@ export function mountOwnReceiptMonth(section,hooks){
   }:null});if(!valid())return;
   status=done.status;reviewed=done.reviewed;reviewedRows=done.rows;progress(null);render();
   say(`Se leyeron y verificaron ${howMany(done.reviewed.length,'parte','partes')} (${howMany(done.rows.length,'recibo','recibos')}). Si está todo bien, marcá la casilla de revisión${status.missing.length?' (ojo: todavía faltan conservar '+status.missing.length+')':''}.`);
+  $('confirm').scrollIntoView?.({block:'center'});
+  ackDone(`Revisión terminada: ${howMany(done.reviewed.length,'parte','partes')}, ${howMany(done.rows.length,'recibo','recibos')}.`,'Falta un paso para terminar: marcá «Revisé todas las partes del mes y los datos declarados» y tocá «Aprobar».');
  }));
  for(const kind of ['approve','withdraw'])$(kind).addEventListener('click',()=>{
   const problem=!$('confirm').checked?'Marcá la casilla «Revisé todas las partes del mes y los datos declarados».':ownReceiptReasonProblem($('reason').value);if(problem){say(problem,'warning');return;}
@@ -145,6 +151,7 @@ export function mountOwnReceiptMonth(section,hooks){
    const done=await decideOwnReceiptMonth({io:{...hooks.io,month:()=>hooks.io.month(base.period)},base,kind,reason,reviewed,valid,onProgress});if(!valid())return;
    status=done.status;$('confirm').checked=false;progress(null);if(kind==='withdraw'){reviewed=null;reviewedRows=null;}render();
    say(kind==='approve'?`${howMany(done.decided.length,'parte aprobada','partes aprobadas')}. ${status.approved?'El mes está completo y aprobado: ya se puede armar el archivo del banco con «Mes entero».':'Todavía quedan recibos sin conservar o partes sin aprobar.'}`:`${howMany(done.decided.length,'emisión retirada','emisiones retiradas')}. Sus recibos vuelven a figurar como faltantes.`);
+   if(kind==='approve')ackDone(status.approved?'Listo: los recibos del mes quedaron aprobados.':`Listo: ${howMany(done.decided.length,'parte aprobada','partes aprobadas')}.`,status.approved?'Terminaste. No hace falta hacer nada más en esta pantalla.':'Todavía quedan partes sin aprobar o recibos sin conservar.');
   });
  });
  $('reason').addEventListener('reason-default',()=>controls());$('reason').addEventListener('input',controls);$('confirm').addEventListener('change',controls);
