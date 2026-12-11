@@ -1,6 +1,6 @@
 // «Para aprobar (N)»: un único lugar fijo arriba en la barra lateral, en todas las pantallas. Al abrirlo, TODO lo pendiente
 // con nombres llanos (declaraciones familiares, convenios calculados para confirmar, reglas, novedades, encuadre, bajas…),
-// cada renglón con «Ver y aprobar» que muestra lo mínimo y aprueba ahí mismo, y «Aprobar todo lo que revisé».
+// cada renglón con «Ver y aprobar» que muestra lo mínimo y aprueba o rechaza ahí mismo, y «Aprobar todo lo que revisé».
 // Debajo, «Esperando a otra persona (N)»: lo que preparaste vos (o que decide alguien con otro permiso), para saber que la
 // pelota la tiene otro. Reutiliza los mismos circuitos de «Aprobar todo lo del mes» (approvals-quick.js) y las tarjetas de
 // convenios calculados (run-confirm-*). El servidor vuelve a validar cada decisión y la separación de funciones.
@@ -101,7 +101,10 @@ export function mountApprovalsDock({doc=document}={}){
   const go=el('button','button primary',run?'Confirmar '+x.confirmable+(x.confirmable===1?' persona':' personas'):'Aprobar');go.type='button';
   const note=el('p','mc-approve-note');note.setAttribute('role','status');
   go.addEventListener('click',()=>decide([x],note));
-  box.append(facts,go,note);if(!run)head.prepend(check);else box.prepend(el('p','mc-approve-who','Una liquidación se confirma de a una, con este botón: no entra en «Marcar todo».'));li.append(box);
+  // Rechazar: sólo datos y parámetros (una liquidación calculada se corrige con «Anular», no acá). Pide un segundo toque.
+  const no=el('button','button quiet danger','Rechazar');no.type='button';no.dataset.approveReject='';let sure=false;
+  no.addEventListener('click',()=>{if(busy)return;if(!sure){sure=true;no.textContent='¿Rechazar? Tocá de nuevo para confirmar';return;}sure=false;no.textContent='Rechazar';reject(x,note);});
+  box.append(facts,go,...(run?[]:[no]),note);if(!run)head.prepend(check);else box.prepend(el('p','mc-approve-who','Una liquidación se confirma de a una, con este botón: no entra en «Marcar todo».'));li.append(box);
   if(run)box.addEventListener('toggle',async()=>{if(!box.open||x.net!==undefined)return;x.net=null;try{const keys=new Map(((await json(RUN+'?resource=bootstrap&contractVersion=2'))?.runs??[]).map(r=>[r.id,r.key])),totals=new Map();for(const id of x.runs.keys()){const k=keys.get(id);if(!k)continue;const v=await json(RUN+'?'+new URLSearchParams({resource:'attempt',key:k}),{accept:OWN_RUN_FULL_JSON});const res=(v?.saved??v)?.result;if(Array.isArray(res?.employeeTotals))totals.set(id,res.employeeTotals);}x.net=groupNet(x,totals);}catch{x.net=null;}
    if(x.net!=null){head.querySelector('.mc-approve-what').textContent=runTitle(x,x.net);facts.querySelector('div:last-child dd').textContent=batchCalcMoney(x.net);go.textContent='Confirmar '+x.confirmable+(x.confirmable===1?' persona':' personas')+' · neto '+batchCalcMoney(x.net);}});
   x.li=li;return li;
@@ -124,6 +127,13 @@ export function mountApprovalsDock({doc=document}={}){
   else if(ok)ackDone(ok===1?'Listo: se aprobó '+(list[0].runs?runConfirmTitle(list[0]):list[0].label)+'.':'Listo: se aprobaron '+ok+' pendientes.','Ya no esperan tu decisión.',{doc});
   paintCounts();paintBulk();
  }
+ async function reject(x,note){
+  if(busy)return;busy=true;paintBulk();note.textContent='Rechazando…';
+  try{x.decision='reject';await approveOne(x);x.state='ok';x.reviewed=false;x.li?.classList.add('is-ok');if(x.cb){x.cb.checked=false;x.cb.disabled=true;}const s=x.li?.querySelector('summary');if(s)s.textContent='Rechazado';x.li?.querySelector('details')?.removeAttribute('open');
+   note.textContent='Listo: rechazado.';doc.dispatchEvent(new CustomEvent('mc:pending-refresh'));ackDone('Listo: se rechazó '+x.label+'.','Vuelve a quien lo preparó para que lo corrija.',{doc});}
+  catch(e){x.decision=undefined;x.li?.classList.add('is-error');const why=/INDEPENDENT_REQUIRED/.test(e.code||'')?'lo preparaste vos: lo decide otra persona.':e.message||'No se rechazó.';note.textContent=x.label+': '+why;const f=plainFailure(e);showActionAck({doc,tone:'error',title:'No se pudo rechazar: '+x.label+'.',detail:/\s/.test(why)?why:f.what,todo:f.todo});}
+  busy=false;paintCounts();paintBulk();
+ }
  bulk.addEventListener('click',()=>{const left=open_(),marked=left.filter(x=>x.reviewed);if(marked.length){confirmAll=false;return decide(marked);}if(!confirmAll){confirmAll=true;paintBulk();return;}confirmAll=false;decide(left);});
  async function load(){
   if(busy)return;busy=true;status.textContent='Buscando todo lo pendiente…';mineList.replaceChildren();othersList.replaceChildren();
@@ -136,7 +146,7 @@ export function mountApprovalsDock({doc=document}={}){
    const others=[...groups.filter(g=>g.mine&&!g.confirmable).map(g=>row(g,{run:true})),...items.filter(x=>!x.canApprove).map(x=>row(x))];
    mineList.replaceChildren(...(mine.length?mine:[el('li','mc-approve-empty','Nada te espera. Estás al día.')]));
    othersList.replaceChildren(...(others.length?others:[el('li','mc-approve-empty','No hay nada tuyo esperando a otra persona.')]));
-   status.textContent=mine.length?(mine.length===1?'1 cosa te espera.':mine.length+' cosas te esperan.')+' Tocá «Ver y aprobar» en cada una, o marcá «Lo revisé» y aprobá todo junto.':'';
+   status.textContent=mine.length?(mine.length===1?'1 cosa te espera.':mine.length+' cosas te esperan.')+' Tocá «Ver y aprobar» en cada una para aprobarla o rechazarla, o marcá «Lo revisé» y aprobá todo junto.':'';
   }catch(e){status.textContent=e.message||'No se pudo consultar.';}
   finally{busy=false;paintCounts();paintBulk();}
  }

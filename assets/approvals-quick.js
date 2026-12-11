@@ -116,32 +116,33 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
  return {items,errors};
 }
 
-export async function approveOne(item){const period=item.period;
+// Aprueba o, con item.decision==='reject', rechaza un pendiente. El servidor valida el permiso y que decida otra persona.
+export async function approveOne(item){const period=item.period,rejecting=item.decision==='reject',decision=rejecting?'reject':'approve';
  if(item.kind==='novelty'){
-  return post('/api/internal-own-payroll-novelties',{operation:'command',payload:{command:'approve',batchId:item.id,expectedRevision:item.revision,reasonReference:null,reviewConfirmed:true}});
+  return post('/api/internal-own-payroll-novelties',{operation:'command',payload:{command:decision,batchId:item.id,expectedRevision:item.revision,reasonReference:rejecting?'ref:'+key():null,reviewConfirmed:true}});
  }
- const reason='Aprobado desde «Aprobar todo» después de revisar la lista del período.';
- if(item.kind==='fixed')return post('/api/internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision:'approve',reason}});
+ const reason=rejecting?'Rechazado desde «Para aprobar» después de revisar la lista del período.':'Aprobado desde «Aprobar todo» después de revisar la lista del período.';
+ if(item.kind==='fixed')return post('/api/internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision,reason}});
  if(item.kind==='conditions'){const detail=await getJson('/api/internal-own-contract-salary-conditions-native?'+new URLSearchParams({resource:'detail',id:item.id}));
-  return post('/api/internal-own-contract-salary-conditions-native',{operation:'command',payload:await decideSalaryNative(detail,'approve',reason)});}
+  return post('/api/internal-own-contract-salary-conditions-native',{operation:'command',payload:await decideSalaryNative(detail,decision,reason)});}
  if(item.kind==='workingTime'){
   for(const x of item.proposals){const boot=await patientRead(()=>getJson('/api/internal-own-contract-working-time?'+new URLSearchParams({resource:'bootstrap',contractId:x.contractId,period})));
    if(!boot.proposals.some(r=>r.id===x.proposalId&&r.status==='pending'))continue;
    const detail=await patientRead(()=>getJson('/api/internal-own-contract-working-time?'+new URLSearchParams({resource:'detail',id:x.proposalId})));
-   await post('/api/internal-own-contract-working-time',{operation:'command',payload:decideWorkingTime(boot,detail,'approve',reason)});item.progress=(item.proposals.indexOf(x)+1)+' de '+item.proposals.length;item.onProgress?.();}
+   await post('/api/internal-own-contract-working-time',{operation:'command',payload:decideWorkingTime(boot,detail,decision,reason)});item.progress=(item.proposals.indexOf(x)+1)+' de '+item.proposals.length;item.onProgress?.();}
   return {};}
  if(item.kind==='agreementTime'){const boot=await getJson('/api/internal-own-agreement-working-time?'+new URLSearchParams({resource:'bootstrap',period}));const detail=await getJson('/api/internal-own-agreement-working-time?'+new URLSearchParams({resource:'detail',id:item.id}));
-  return post('/api/internal-own-agreement-working-time',{operation:'command',payload:await decideAgreementWorkingTime(boot,detail,'approve',reason)});}
+  return post('/api/internal-own-agreement-working-time',{operation:'command',payload:await decideAgreementWorkingTime(boot,detail,decision,reason)});}
  if(item.kind==='seniorityYears'){let done=0;
   for(const x of item.proposals){const boot=await patientRead(()=>getJson('/api/internal-own-salary-seniority?'+new URLSearchParams({resource:'bootstrap',contractId:x.contractId,period})));
    if(!boot.proposals.some(r=>r.id===x.proposalId&&r.status==='pending')){done++;continue;}
    const detail=await patientRead(()=>getJson('/api/internal-own-salary-seniority?'+new URLSearchParams({resource:'detail',id:x.proposalId})));
-   await post('/api/internal-own-salary-seniority',{operation:'command',payload:decideSeniority(boot,detail,'approve',reason)});done++;item.progress=done+' de '+item.proposals.length;item.onProgress?.();}
+   await post('/api/internal-own-salary-seniority',{operation:'command',payload:decideSeniority(boot,detail,decision,reason)});done++;item.progress=done+' de '+item.proposals.length;item.onProgress?.();}
   return {done};}
  if(item.kind==='seniority'){const boot=await getJson('/api/internal-own-contract-salary-conditions?'+new URLSearchParams({resource:'bootstrap',period}));const detail=await getJson('/api/internal-own-contract-salary-conditions?'+new URLSearchParams({resource:'detail',id:item.id}));
-  return post('/api/internal-own-contract-salary-conditions',{operation:'command',payload:await decideSalaryConditions(boot,detail,'approve',reason)});}
+  return post('/api/internal-own-contract-salary-conditions',{operation:'command',payload:await decideSalaryConditions(boot,detail,decision,reason)});}
  if(item.kind==='family'){const detail=await getJson('/api/internal-own-contract-family-payroll-facts-selection?'+new URLSearchParams({resource:'detail',id:item.id}));
-  return post('/api/internal-own-contract-family-payroll-facts-selection',{operation:'command',payload:await decideFamilySelected(detail,'approve',reason)});}
+  return post('/api/internal-own-contract-family-payroll-facts-selection',{operation:'command',payload:await decideFamilySelected(detail,decision,reason)});}
  if(item.kind==='classification'){const endpoint='/api/internal-own-period-classification';
   // La misma consulta completa que la pantalla de encuadre: contrato, período, propuesta y catálogo vigentes.
   const boot=await patientRead(()=>getJson(endpoint+'?'+new URLSearchParams({resource:'bootstrap',contractId:item.contractId,period:item.period})));
@@ -166,12 +167,12 @@ export async function approveOne(item){const period=item.period;
   const attempt=reviewedLifecycleAttempt({operation:'review',payload:lifecycleReviewInput({contractId:item.contractId,proposalId:item.proposalId,scopeVersion:boot.scopeVersion,decision,reason:why})},boot,detail,key());
   return post('/api/internal-employment-lifecycle',attempt.body);}
  if(item.kind==='salary'){const x=item.proposal;
-  return post('/api/internal-native-salary',{operation:'command',payload:salaryCommand({command:'approve',scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,classificationVersion:x.classificationVersion,proposalId:x.id,proposalSha256:x.requestSha256,items:null,reason,reviewConfirmed:true})});}
+  return post('/api/internal-native-salary',{operation:'command',payload:salaryCommand({command:decision,scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,classificationVersion:x.classificationVersion,proposalId:x.id,proposalSha256:x.requestSha256,items:null,reason,reviewConfirmed:true})});}
  if(item.kind==='program'){const x=item.proposal;
-  return post('/api/internal-own-payroll-program',{operation:'command',payload:ownProgramCommand({command:'approve',scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,salaryVersion:x.salaryVersion,proposalId:x.id,proposalSha256:x.requestSha256,program:null,reason,reviewConfirmed:true})});}
+  return post('/api/internal-own-payroll-program',{operation:'command',payload:ownProgramCommand({command:decision,scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,salaryVersion:x.salaryVersion,proposalId:x.id,proposalSha256:x.requestSha256,program:null,reason,reviewConfirmed:true})});}
  const boot=await getJson('/api/internal-own-period-participation?resource=bootstrap&contractId='+item.contractId+'&period='+period);
  const detail=await getJson('/api/internal-own-period-participation?resource=detail&id='+item.id);
- const payload=decideParticipation(boot,detail,'approve',reason);
+ const payload=decideParticipation(boot,detail,decision,reason);
  return post('/api/internal-own-period-participation',{operation:'command',payload});
 }
 

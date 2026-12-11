@@ -19,18 +19,20 @@ test('la lista de pendientes de participación se verifica completa', () => {
 test('el panel aprueba sólo lo que esta cuenta puede decidir y usa los mismos comandos de cada circuito', () => {
   const ui = readFileSync('assets/approvals-quick.js', 'utf8');
   assert.match(ui, /x\.canApprove&&x\.state!=='ok'/);
-  assert.match(ui, /command:'approve',batchId:item\.id,expectedRevision:item\.revision,reasonReference:null,reviewConfirmed:true/);
-  assert.match(ui, /decideParticipation\(boot,detail,'approve'/);
+  // Aprobar o rechazar: la decisión sale de item.decision; sin ella, siempre «approve». Cancelar nunca.
+  assert.match(ui, /rejecting=item\.decision==='reject',decision=rejecting\?'reject':'approve'/);
+  assert.match(ui, /command:decision,batchId:item\.id,expectedRevision:item\.revision,reasonReference:rejecting\?'ref:'\+key\(\):null,reviewConfirmed:true/);
+  assert.match(ui, /decideParticipation\(boot,detail,decision,reason\)/);
   assert.match(ui, /resource=pending&period=/);
   assert.doesNotMatch(ui, /command:'reject'|command:'cancel'/);
-  assert.match(ui, /salaryCommand\(\{command:'approve'/);
-  assert.match(ui, /decideFamilySelected\(detail,'approve',reason\)/);
-  assert.match(ui, /decideSalaryNative\(detail,'approve',reason\)/);
-  assert.match(ui, /ownProgramCommand\(\{command:'approve'/);
+  assert.match(ui, /salaryCommand\(\{command:decision/);
+  assert.match(ui, /decideFamilySelected\(detail,decision,reason\)/);
+  assert.match(ui, /decideSalaryNative\(detail,decision,reason\)/);
+  assert.match(ui, /ownProgramCommand\(\{command:decision/);
   assert.match(ui, /const order=\{fixed:0,novelty:0,classification:1,participation:1,family:2,conditions:3,seniority:3,seniorityYears:3,workingTime:3,agreementTime:3,lifecycle:3,salary:4,program:5\}/);
   assert.match(ui, /internal-own-period-classification\?resource=pending/);
   assert.ok(ui.includes("decidePeriodClassification(boot,detail,'approve',reason)"));
-  assert.match(ui, /internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision:'approve',reason}}/);
+  assert.match(ui, /internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision,reason}}/);
 });
 
 test('la API admite la consulta de pendientes por período y la base la expone sólo al rol de la aplicación', () => {
