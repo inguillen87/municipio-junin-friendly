@@ -6,7 +6,7 @@ import {periodLabelEs} from './batch-confirm-model.js';
 export const RUN_CONFIRM_CAPS=Object.freeze(['workforce.employee.read','payroll.parameter.read','payroll.calculation.read','payroll.calculation.nominal.read']);
 
 /** Corridas a mirar: las de los dos meses más nuevos que tienen corridas, de la más nueva a la más vieja (máx. `limit`). */
-export function runsToInspect(runs,{limit=24}={}){
+export function runsToInspect(runs,{limit=60}={}){
  const list=(Array.isArray(runs)?runs:[]).filter(r=>r&&r.canConsult!==false&&typeof r.period==='string');
  const periods=[...new Set(list.map(r=>r.period))].sort().reverse().slice(0,2);
  return list.filter(r=>periods.includes(r.period)).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,limit);
