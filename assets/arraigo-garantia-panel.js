@@ -9,8 +9,8 @@ import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-mode
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
 import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
 import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE, cardOutcome} from './card-plain.js';
-import {garantiaSalaryItems, garantiaProgram, garantiaGuard, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
-  GARANTIA_TRAMOS, GARANTIA_AGOSTO_2026, GARANTIA_AUX} from './arraigo-garantia-compose.js';
+import {garantiaSalaryItems, garantiaProgram, garantiaUpgrade, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
+  GARANTIA_TRAMOS, GARANTIA_NOVIEMBRE_2026, GARANTIA_AUX} from './arraigo-garantia-compose.js';
 
 async function getJson(url) {
   const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}});
@@ -43,12 +43,12 @@ export async function garantiaStep(period, values) {
       items: next.items, reviewConfirmed: false, reason: 'Garantía provincial docente desde ' + period + ': mínimos garantizados por tramo y coeficiente neto ' + values.coefficient + ' como parámetros (antes en la planilla 195 de la oficina).'}));
     return {step: 'salary', text: 'paso 1 de 2: se prepararon ' + next.report.parametersAdded + ' mínimos y coeficientes y ' + next.report.definitionsAdded + ' conceptos en el maestro salarial.'};
   }
-  const guard = garantiaGuard(def);
+  const guard = garantiaUpgrade(def);
   if (guard.changed.length) {
     if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'la corrección de la garantía ya está preparada y espera aprobación.'};
     await postOwnProgramCommand(ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
-      program: guard.definition, reviewConfirmed: false, reason: 'Garantía provincial docente: sin bruto sujeto a garantía no se paga (el segundo legajo que sólo cobra arraigo recibía el mínimo entero). Reglas: ' + guard.changed.join(', ') + '.'}, programme.salaryCatalog.items), {send: ownProgramSender()});
-    return {step: 'program', text: 'se preparó una corrección de la garantía: quien no tiene cargo en ese legajo (sólo cobra arraigo) no recibe garantía. Falta que otra persona la apruebe.'};
+      program: guard.definition, reviewConfirmed: false, reason: ('Garantía provincial docente al día: la novedad fija 195/199 de la persona manda (cero = no le corresponde) y la J42 deja de sumar el ítem aula, como paga la oficina desde noviembre de 2026. Cambios: ' + guard.changed.join('; ')).slice(0, 900) + '.'}, programme.salaryCatalog.items), {send: ownProgramSender()});
+    return {step: 'program', text: 'se preparó la puesta al día de la garantía (novedad fija por persona y bruto sin ítem aula). Falta que otra persona la apruebe.'};
   }
   if (def.rules.some(r => r.code === GARANTIA_AUX.difference && r.validUntil == null)) return {step: 'done', text: 'al día: el maestro tiene los mínimos de ' + period + ' y las reglas ya calculan la garantía. Cuando la DGE cambie el mínimo, cargá el mes nuevo acá.'};
   if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'la regla de la garantía ya está preparada y espera aprobación.'};
@@ -100,7 +100,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 export function mountArraigoGarantia(host) {
   if (!host || host.dataset.agMounted) return null; host.dataset.agMounted = '';
   host.className = 'mc-quick-approvals'; host.dataset.cardRole = 'preparar';
-  const g = GARANTIA_AGOSTO_2026;
+  const g = GARANTIA_NOVIEMBRE_2026;
   host.innerHTML = '<header><span class="mc-card-role">Para quien prepara · lo aprueba otra persona</span><h3>Arraigo y garantía docentes</h3>' + cardWhat({
       sirve: 'Para pagar a los docentes la garantía provincial (195, y 199 con 20 años o más en Jardines) y el arraigo municipal (97) sin la planilla de Excel ni el archivo TXT de antes.',
       hace: 'En orden, lo que falte: 1) guarda los mínimos garantizados del mes (DGE) en el maestro salarial; 2) prepara la regla que calcula la garantía; 3) con el cierre de la J55 del mes, calcula el arraigo y carga las novedades del segundo legajo (J42). Si el porcentaje de arraigo de alguien no coincide con su antigüedad, te pide elegir antes de cargar. No liquida ni paga nada.',

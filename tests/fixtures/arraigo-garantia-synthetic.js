@@ -29,10 +29,11 @@ export function evaluateRule(definition, agreementCode, code, {inputs = {}, conc
 }
 
 /** Entradas de una persona sintética: años de antigüedad, inasistencias (días) u horas del mes, y novedades 195/199. */
-export function teacherInputs(agreementCode, {years = 5, absences = 0, hours = 0, novelty195 = null, novelty199 = null, minimums = GARANTIA_AGOSTO_2026.minimums, coefficient = GARANTIA_AGOSTO_2026.coefficient} = {}) {
+export function teacherInputs(agreementCode, {years = 5, absences = 0, hours = 0, novelty195 = null, novelty199 = null, fixed = null, minimums = GARANTIA_AGOSTO_2026.minimums, coefficient = GARANTIA_AGOSTO_2026.coefficient} = {}) {
   const i = {c1r7AntiguedadTotal: ['units', years], c1r7Inasistencias: ['days', absences], c1r7HorasContrato: ['hours', hours], garantia195Coeficiente: ['coefficient', coefficient]};
   for (const t of ['1', '2', '3', '4', '5']) i['garantia195Minimo' + t] = ['money', minimums[t]];
   i[`doc${agreementCode}P195`] = ['coefficient', novelty195 == null ? '0' : '1']; i[`doc${agreementCode}I195`] = ['money', novelty195 ?? '0'];
   i[`doc${agreementCode}P199`] = ['coefficient', novelty199 == null ? '0' : '1']; i[`doc${agreementCode}I199`] = ['money', novelty199 ?? '0'];
+  for (const code of ['195', '199']) { const v = fixed?.[code]; i[`garantia${code}FijaP`] = ['coefficient', v == null ? '0' : '1']; i[`garantia${code}FijaI`] = ['money', v ?? '0']; }
   return i;
 }

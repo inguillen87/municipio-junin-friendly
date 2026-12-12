@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import docentes from '../assets/docentes-2026-11-data.js';
-import {garantiaSalaryItems, garantiaProgram, garantiaGuard, garantiaParameters, arraigoPercent, arraigoNoveltyRows, arraigoPeople, impliedArraigoPercent, completedYears, previousMonth,
+import {garantiaSalaryItems, garantiaProgram, garantiaGuard, garantiaUpgrade, GARANTIA_POLICY_AGOSTO_2026, GARANTIA_NOVIEMBRE_2026, garantiaParameters, arraigoPercent, arraigoNoveltyRows, arraigoPeople, impliedArraigoPercent, completedYears, previousMonth,
   GARANTIA_AGOSTO_2026, GARANTIA_PARAMETER, GARANTIA_AUX, GARANTIA_POLICY} from '../assets/arraigo-garantia-compose.js';
 import {salaryItems} from '../assets/native-salary-catalog-model.js';
 import {validateOwnPayrollRulePeriods} from '../assets/own-payroll-engine.js';
@@ -15,7 +15,7 @@ const inputsOf = n => { const s = new Set(); const w = x => { if (x && typeof x 
 
 test('garantía: el programa compuesto es válido en todas sus vigencias, sin ciclos, y noviembre no cambia', () => {
   const {definition, report} = composed();
-  assert.deepEqual(report.agreements, ['C5 (195 y 199)', 'C12 (195), ítem aula sumado como la planilla J42', 'C13 (195), ítem aula sumado como la planilla J42', 'C14 (195)']);
+  assert.deepEqual(report.agreements, ['C5 (195 y 199)', 'C12 (195)', 'C13 (195)', 'C14 (195)']);
   const withFixes = applyRuleFixes(structuredClone(definition), docentes.fixes).def;
   assert.doesNotThrow(() => validateOwnPayrollRulePeriods(withFixes.rules, {namespaced: true, typedConditions: true}));
   for (const a of ['5', '12', '13', '14']) {
@@ -92,10 +92,15 @@ test('garantía C5: el tramo de antigüedad elige el mínimo (11→1, 12→2, 17
 test('garantía horas cátedra: mínimo único × horas semanales / 18; la J42 suma el ítem aula como su planilla, la repartición 35 lo resta', () => {
   const {definition} = composed();
   const c = {1: '60000.00', 47: '6000.00', 70: '6600.00', 199: '-500.00', 209: '9000.00'};
+  // Desde noviembre de 2026 ningún convenio suma el ítem aula (así pagó GRH): J42 y repartición 35 dan lo mismo.
   for (const a of ['12', '13']) {
-    assert.equal(evaluateRule(definition, a, GARANTIA_AUX.base, {auxiliary: true, inputs: teacherInputs(a, {hours: 8}), concepts: c}), '79200.00', 'C' + a + ': 1 + 47 + 70 + 70');
-    assert.equal(evaluateRule(definition, a, '195', {inputs: teacherInputs(a, {hours: 8, years: 25}), concepts: c}), '28634.89', 'C' + a + ': sin tramos; (1.030.965,43 × 8/72 − 79.200) × 0,81');
+    assert.equal(evaluateRule(definition, a, GARANTIA_AUX.base, {auxiliary: true, inputs: teacherInputs(a, {hours: 8}), concepts: c}), '66000.00', 'C' + a + ': 1 + 47');
+    assert.equal(evaluateRule(definition, a, '195', {inputs: teacherInputs(a, {hours: 8, years: 25}), concepts: c}), '39326.89', 'C' + a + ': sin tramos; (1.030.965,43 × 8/72 − 66.000) × 0,81');
   }
+  // Las planillas de agosto a octubre sumaban el ítem aula en la J42: se puede reproducir con la política de agosto.
+  const august = composed({policy: GARANTIA_POLICY_AGOSTO_2026}).definition;
+  assert.equal(evaluateRule(august, '12', GARANTIA_AUX.base, {auxiliary: true, inputs: teacherInputs('12', {hours: 8}), concepts: c}), '79200.00', '1 + 47 + 70 + 70');
+  assert.equal(evaluateRule(august, '12', '195', {inputs: teacherInputs('12', {hours: 8, years: 25}), concepts: c}), '28634.89');
   assert.equal(evaluateRule(definition, '14', '195', {inputs: teacherInputs('14', {hours: 8}), concepts: c}), '39326.89', 'C14: (1.030.965,43 × 8/72 − 66.000) × 0,81');
   // Con la regla escrita (restar el ítem aula) la J42 da lo mismo que la repartición 35.
   const policy = Object.fromEntries(Object.entries(GARANTIA_POLICY).map(([k, v]) => [k, {...v, itemAula: 'resta'}]));
@@ -158,15 +163,25 @@ test('garantía: sin bruto sujeto a garantía no se paga (segundo legajo que só
   for (const years of [0, 22]) for (const code of ['195', '199']) assert.equal(evaluateRule(definition, '5', code, {inputs: teacherInputs('5', {years})}), '0.00');
   assert.equal(evaluateRule(definition, '5', '195', {inputs: teacherInputs('5', {novelty195: '500.00'})}), '500.00', 'la novedad del mes sigue mandando');
   assert.deepEqual(garantiaGuard(definition).changed, [], 'un programa nuevo ya trae la condición');
-  // Programa aprobado antes de la corrección: 195/199 sin la condición.
-  const old = structuredClone(definition);
-  for (const r of old.rules) if (['195', '199'].includes(r.code) && r.validUntil == null && r.expression.else?.op === 'choose' && r.expression.else.condition.left?.code === GARANTIA_AUX.base) r.expression.else = r.expression.else.then;
+  // Programa aprobado antes de las correcciones: 195/199 sin la condición ni la novedad fija, y la J42 sumando el ítem aula.
+  const old = composed({policy: GARANTIA_POLICY_AGOSTO_2026}).definition;
+  for (const r of old.rules) if (['195', '199'].includes(r.code) && r.validUntil == null && r.expression.else?.else?.then) r.expression.else = r.expression.else.else.then;
+  old.bindings = old.bindings.filter(b => !/^garantia19[59]Fija/.test(b.key));
   assert.equal(evaluateRule(old, '5', '195', {inputs: teacherInputs('5')}), '835082.00', 'antes pagaba el mínimo entero');
-  const fixed = garantiaGuard(old);
-  assert.deepEqual(fixed.changed, ['C5 195', 'C5 199', 'C12 195', 'C13 195', 'C14 195']);
-  assert.deepEqual(fixed.definition, definition);
-  assert.equal(old.rules.length, fixed.definition.rules.length);
-  // La base devuelve el JSON con las claves en otro orden: la corrección ya aplicada se reconoce igual (no se repite).
+  const fixed = garantiaUpgrade(old);
+  assert.equal(fixed.changed.length, 12, fixed.changed.join(' | '));
+  const sort = d => ({...d, bindings: [...d.bindings].sort((x, y) => (x.agreementCode + x.key < y.agreementCode + y.key ? -1 : 1))});
+  assert.deepEqual(sort(fixed.definition), sort(definition), 'queda igual que un programa compuesto hoy');
+  assert.deepEqual(garantiaUpgrade(fixed.definition).changed, [], 'no se repite');
+  // La base devuelve el JSON con las claves en otro orden: lo ya aplicado se reconoce igual.
   const reorder = v => Array.isArray(v) ? v.map(reorder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((x, y) => x.length - y.length || (x < y ? -1 : 1)).map(k => [k, reorder(v[k])])) : v;
-  assert.deepEqual(garantiaGuard(reorder(definition)).changed, []);
+  assert.deepEqual(garantiaUpgrade(reorder(definition)).changed, []);
+  // Novedad fija de la persona: cero = no le corresponde; importe = valor fijo; la novedad del mes manda sobre las dos.
+  const c = {1: '1000.00'};
+  assert.equal(evaluateRule(definition, '12', '195', {inputs: teacherInputs('12', {hours: 8, fixed: {195: '0.00'}}), concepts: c}), '0.00');
+  assert.equal(evaluateRule(definition, '12', '195', {inputs: teacherInputs('12', {hours: 8, fixed: {195: '1234.50'}}), concepts: c}), '1234.50');
+  assert.equal(evaluateRule(definition, '12', '195', {inputs: teacherInputs('12', {hours: 8, fixed: {195: '0.00'}, novelty195: '77.00'}), concepts: c}), '77.00');
+  assert.equal(evaluateRule(definition, '5', '199', {inputs: teacherInputs('5', {years: 22, fixed: {199: '0.00'}}), concepts: c}), '0.00');
+  // Mínimos de noviembre de 2026: netos de la DGE ÷ 0,81.
+  for (const t of ['1', '2', '3', '4', '5']) assert.equal((Number(GARANTIA_NOVIEMBRE_2026.net[t]) / 0.81).toFixed(2), GARANTIA_NOVIEMBRE_2026.minimums[t]);
 });

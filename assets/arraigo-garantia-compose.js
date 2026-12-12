@@ -41,12 +41,23 @@ const KEY = Object.freeze({tramo: t => 'garantia195Minimo' + t, coefficient: 'ga
 // Cómo trata cada convenio el mínimo y el ítem aula, tal como lo hizo la oficina en agosto de 2026.
 export const GARANTIA_POLICY = Object.freeze({
   5: Object.freeze({proportion: 'days', tramos: true, itemAula: 'resta', remunerativeClause: true, sheet: 'J55: jornadas simples, especiales, completas y flotantes'}),
-  12: Object.freeze({proportion: 'hours', tramos: false, itemAula: 'suma', remunerativeClause: false, sheet: 'J42: horas cátedra'}),
-  13: Object.freeze({proportion: 'hours', tramos: false, itemAula: 'suma', remunerativeClause: false, sheet: 'J42: horas cátedra'}),
+  12: Object.freeze({proportion: 'hours', tramos: false, itemAula: 'resta', remunerativeClause: false, sheet: 'J42: horas cátedra'}),
+  13: Object.freeze({proportion: 'hours', tramos: false, itemAula: 'resta', remunerativeClause: false, sheet: 'J42: horas cátedra'}),
   14: Object.freeze({proportion: 'hours', tramos: false, itemAula: 'resta', remunerativeClause: false, sheet: 'J55: repartición 35 (horas cátedra)'})});
+// Agosto–octubre de 2026: la planilla de la J42 SUMABA el ítem aula al bruto sujeto («=E−−F»). Sólo para reproducir esos meses.
+export const GARANTIA_POLICY_AGOSTO_2026 = Object.freeze({...GARANTIA_POLICY, 12: Object.freeze({...GARANTIA_POLICY[12], itemAula: 'suma'}), 13: Object.freeze({...GARANTIA_POLICY[13], itemAula: 'suma'})});
 // Valores de agosto de 2026 (planillas de la oficina; mínimos de la DGE). El 17–19 usa el valor del 20–23, como la planilla.
 export const GARANTIA_AGOSTO_2026 = Object.freeze({period: '2026-08', coefficient: '0.81',
   minimums: Object.freeze({1: '1030965.43', 2: '1038866.67', 3: '1046644.44', 4: '1046644.44', 5: '1054298.77'})});
+// Noviembre de 2026, deducido de lo que GRH pagó (calculo 11/2026): 60 de 70 docentes de horas cátedra y 77 de 85 de
+// Jardines dan al centavo con estos mínimos NETOS ÷ 0,81, sin ítem aula en ningún convenio (la J42 dejó de sumarlo).
+// El resto son errores de tipeo de la planilla (importes cruzados entre dos legajos, antigüedad sin actualizar).
+export const GARANTIA_NOVIEMBRE_2026 = Object.freeze({period: '2026-11', coefficient: '0.81', net: Object.freeze({1: '866300.00', 2: '872500.00', 3: '878600.00', 4: '878600.00', 5: '884600.00'}),
+  minimums: Object.freeze({1: '1069506.17', 2: '1077160.49', 3: '1084691.36', 4: '1084691.36', 5: '1092098.77'})});
+// Novedad FIJA 195/199 de una persona: manda sobre el cálculo todos los meses hasta que se la quite. Con importe cero es
+// «a esta persona no le corresponde garantía» (la oficina excluye a quien la cobra por otro cargo); con importe, un
+// valor fijo. Antes eso vivía en la planilla; ahora es un dato de la persona que se ve y se cambia en «Novedades fijas».
+export const GARANTIA_FIXED_KEY = Object.freeze({presence: c => 'garantia' + c + 'FijaP', amount: c => 'garantia' + c + 'FijaI'});
 const EXCLUDED = new Set(['70', '49', '168', '90', '97', '98', '199', '195']);
 const excludedCode = c => EXCLUDED.has(c) || (Number(c) >= 200 && Number(c) <= 299);
 
@@ -125,6 +136,34 @@ function dependsOn(rules, start, targets) {
   return false;
 }
 
+const garantiaFixedBindings = (a, code) => [
+  {key: GARANTIA_FIXED_KEY.presence(code), unit: 'coefficient', combine: 'any', onMissing: 'zero', sourceCode: code, sourceKind: 'fixed_presence', agreementCode: a, ruleReference: 'Garantía provincial: la persona tiene una novedad fija ' + code + ' (cero = no le corresponde; importe = valor fijo).'},
+  {key: GARANTIA_FIXED_KEY.amount(code), unit: 'money', combine: 'sum', onMissing: 'zero', sourceCode: code, sourceKind: 'fixed_amount', agreementCode: a, ruleReference: 'Garantía provincial: importe de la novedad fija ' + code + ' de la persona.'}];
+const isInput = (n, key) => n?.op === 'input' && n.key === key;
+const isFixedLayer = (x, code) => x?.op === 'choose' && x.condition?.op === 'compare' && isInput(x.condition.left, GARANTIA_FIXED_KEY.presence(code));
+const addLeaves = n => n?.op === 'add' ? [...addLeaves(n.left), ...addLeaves(n.right)] : [n];
+/**
+ * Pone al día un programa con la garantía ya aprobada, sin cambiar vigencias:
+ *   · novedad fija 195/199 de la persona (manda sobre el cálculo; cero = no le corresponde);
+ *   · convenios 12 y 13: el ítem aula deja de sumarse al bruto sujeto a garantía (como paga la oficina desde 11/2026).
+ * Devuelve el programa nuevo y la lista de cambios; sin nada que cambiar, `changed` vacío.
+ */
+export function garantiaUpgrade(definition) {
+  const guard = garantiaGuard(definition), def = guard.definition, changed = [...guard.changed.map(x => x + ' (sin bruto no hay garantía)')];
+  for (const r of def.rules) {
+    if (!GARANTIA_AGREEMENTS.includes(r.agreementCode) || r.validUntil != null) continue;
+    if (['195', '199'].includes(r.code) && r.expression?.op === 'choose' && isGarantiaGuard(r.expression.else)) {
+      r.expression.else = choose(cmp(input(GARANTIA_FIXED_KEY.presence(r.code), 'coefficient'), 'ne', lit('coefficient', '0')), input(GARANTIA_FIXED_KEY.amount(r.code), 'money'), r.expression.else);
+      for (const b of garantiaFixedBindings(r.agreementCode, r.code)) if (!def.bindings.some(x => x.agreementCode === r.agreementCode && x.key === b.key)) def.bindings.push(b);
+      changed.push('C' + r.agreementCode + ' ' + r.code + ' (novedad fija de la persona)');
+    }
+    if (r.code === GARANTIA_AUX.base && r.nature === 'auxiliary' && GARANTIA_POLICY[r.agreementCode].itemAula === 'resta') {
+      const leaves = addLeaves(r.expression), kept = leaves.filter(n => !(n?.op === 'concept' && n.code === '70'));
+      if (kept.length !== leaves.length && kept.length) { r.expression = sumOf(kept); r.ruleReference = r.ruleReference.replace(' (la planilla J42 lo suma)', ''); changed.push('C' + r.agreementCode + ' bruto sujeto a garantía (sin ítem aula)'); }
+    }
+  }
+  return {definition: def, changed};
+}
 const hasGarantiaBase = () => cmp(aux(GARANTIA_AUX.base), 'gt', lit('money', '0'));
 // La base guarda el JSON con otro orden de claves: se compara por campos, no por texto.
 const isGarantiaGuard = x => { const c = x?.condition; return x?.op === 'choose' && c?.op === 'compare' && c.operator === 'gt' && c.left?.op === 'auxiliary' && c.left.code === GARANTIA_AUX.base && c.right?.op === 'literal' && Number(c.right.value) === 0; };
@@ -137,7 +176,7 @@ export function garantiaGuard(definition) {
   for (const r of def.rules) {
     if (!GARANTIA_AGREEMENTS.includes(r.agreementCode) || !['195', '199'].includes(r.code) || r.validUntil != null) continue;
     const e = r.expression;
-    if (e?.op !== 'choose' || !JSON.stringify(e.else).includes('"' + GARANTIA_AUX.difference + '"') || isGarantiaGuard(e.else)) continue;
+    if (e?.op !== 'choose' || !JSON.stringify(e.else).includes('"' + GARANTIA_AUX.difference + '"') || isGarantiaGuard(e.else) || isFixedLayer(e.else, r.code)) continue;
     e.else = choose(hasGarantiaBase(), e.else, lit('money', '0')); changed.push('C' + r.agreementCode + ' ' + r.code);
   }
   return {definition: def, changed};
@@ -186,12 +225,13 @@ export function garantiaProgram(definition, {period, agreements = GARANTIA_AGREE
     const remunerative = cmp(years, 'ge', lit('units', String(GARANTIA_REMUNERATIVE_FROM_YEARS)));
     const fromNovelty = (n, otherwise) => choose(cmp(input(n.presence, 'coefficient'), 'ne', lit('coefficient', '0')), input(n.amount, 'money'), otherwise);
     const net = bin('multiply', aux(GARANTIA_AUX.difference), input(KEY.coefficient, 'coefficient'));
+    const fixed = (code, x) => fromNovelty({presence: GARANTIA_FIXED_KEY.presence(code), amount: GARANTIA_FIXED_KEY.amount(code)}, x);
     const added = [
       mk(GARANTIA_AUX.base, 'auxiliary', sumOf(baseNodes), 'bruto sujeto a garantía = 993 sin ítem aula' + (pol.itemAula === 'suma' ? ' (la planilla J42 lo suma)' : '') + ', 49, 168, 90, 97, 199 ni retroactivos'),
       mk(GARANTIA_AUX.minimum, 'auxiliary', bin('multiply', tramoValue, proportion), pol.proportion === 'days' ? 'mínimo del tramo de antigüedad × (30 − inasistencias) / 30' : 'mínimo × horas semanales / 18'),
       mk(GARANTIA_AUX.difference, 'auxiliary', bin('subtract', aux(GARANTIA_AUX.minimum), aux(GARANTIA_AUX.base)), 'mínimo proporcional − bruto sujeto a garantía'),
-      mk('195', r195.nature, fromNovelty(n195, guarded(choose(positive, pol.remunerativeClause ? choose(remunerative, lit('money', '0'), net) : net, lit('money', '0')))), 'diferencia × coeficiente neto; la novedad del mes, si la hay, manda')];
-    if (pol.remunerativeClause) added.push(mk('199', r199.nature, fromNovelty(n199, guarded(choose(positive, choose(remunerative, aux(GARANTIA_AUX.difference), lit('money', '0')), lit('money', '0')))), 'cláusula 199: 20 años o más, diferencia remunerativa sin coeficiente; la novedad manda'));
+      mk('195', r195.nature, fromNovelty(n195, fixed('195', guarded(choose(positive, pol.remunerativeClause ? choose(remunerative, lit('money', '0'), net) : net, lit('money', '0'))))), 'diferencia × coeficiente neto; la novedad del mes o la fija de la persona, si la hay, manda')];
+    if (pol.remunerativeClause) added.push(mk('199', r199.nature, fromNovelty(n199, fixed('199', guarded(choose(positive, choose(remunerative, aux(GARANTIA_AUX.difference), lit('money', '0')), lit('money', '0'))))), 'cláusula 199: 20 años o más, diferencia remunerativa sin coeficiente; la novedad manda'));
     for (const old of [r195, r199].filter(Boolean)) {
       if (old.validFrom === period) fail('GARANTIA_RULE', 'La regla ' + old.code + ' del convenio ' + a + ' empieza en ' + period + ': no se puede cerrar en el mes anterior.');
       if (old.validUntil != null) fail('GARANTIA_RULE', 'La regla ' + old.code + ' del convenio ' + a + ' ya tiene fin de vigencia.');
@@ -205,6 +245,7 @@ export function garantiaProgram(definition, {period, agreements = GARANTIA_AGREE
     const param = (key, code, unit, t) => { if (!def.bindings.some(b => b.agreementCode === a && b.key === key)) def.bindings.push({key, unit, combine: 'single', onMissing: 'error', sourceCode: code, sourceKind: 'auxiliary_parameter', agreementCode: a, ruleReference: t}); };
     for (const t of pol.tramos ? GARANTIA_TRAMOS : GARANTIA_TRAMOS.slice(0, 1)) param(KEY.tramo(t.tramo), GARANTIA_PARAMETER.tramo(t.tramo), 'money', 'Mínimo garantizado provincial docente' + (pol.tramos ? ', tramo ' + t.label : '') + ': parámetro del maestro con vigencia.');
     param(KEY.coefficient, GARANTIA_PARAMETER.coefficient, 'coefficient', 'Coeficiente neto de la garantía provincial (0,81): parámetro del maestro con vigencia.');
+    for (const code of pol.remunerativeClause ? ['195', '199'] : ['195']) for (const b of garantiaFixedBindings(a, code)) if (!def.bindings.some(x => x.agreementCode === a && x.key === b.key)) def.bindings.push(b);
     report.agreements.push('C' + a + (pol.remunerativeClause ? ' (195 y 199)' : ' (195)') + (pol.itemAula === 'suma' ? ', ítem aula sumado como la planilla J42' : ''));
   }
   return {definition: def, report};

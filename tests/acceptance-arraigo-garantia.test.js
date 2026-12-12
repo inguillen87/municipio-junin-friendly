@@ -4,7 +4,7 @@
 // corresponde a una persona. Los mínimos garantizados son los de agosto de 2026 (DGE).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GARANTIA_AGOSTO_2026, GARANTIA_TRAMOS, arraigoNoveltyRows, arraigoPercent} from '../assets/arraigo-garantia-compose.js';
+import {GARANTIA_AGOSTO_2026, GARANTIA_TRAMOS, arraigoNoveltyRows, arraigoPercent, GARANTIA_POLICY_AGOSTO_2026} from '../assets/arraigo-garantia-compose.js';
 import {composed, evaluateRule, teacherInputs} from './fixtures/arraigo-garantia-synthetic.js';
 
 // Generador determinista (LCG): importes en centavos.
@@ -19,7 +19,7 @@ const tramoOf = years => [...GARANTIA_TRAMOS].reverse().find(t => years >= t.fro
 const txt = (minNum, minDen, bruto) => { const dif = roundDiv(minNum - bruto * minDen, minDen); return dif > 0n ? {dif, net: roundDiv((minNum - bruto * minDen) * 81n, minDen * 100n)} : {dif, net: 0n}; };
 
 test('REQ-031 garantía provincial docente: MuniControl da lo mismo que las planillas 195 de la oficina (J55, J42 y repartición 35)', () => {
-  const {definition} = composed();
+  const {definition} = composed({policy: GARANTIA_POLICY_AGOSTO_2026}); // las planillas de agosto: la J42 sumaba el ítem aula
   const next = rng(20260813);
   let checked = 0, paid = 0, clause = 0;
   // Hoja «JORNADAS SIMPLES- ESPECIALES» / «COMPLETAS» / «FLOTANTES» (convenio 5): BRUTO = 993 − 70 − 49 − 168, mínimo del tramo
