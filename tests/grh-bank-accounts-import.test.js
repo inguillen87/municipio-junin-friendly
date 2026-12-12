@@ -53,3 +53,13 @@ test('CBU de GRH con 21 dígitos: repone el cero inicial sólo si los dos dígit
   assert.equal(grhCbu(SAN), SAN);
   assert.equal(grhCbu(SAN.slice(2)), SAN.slice(2));
 });
+
+test('Credicoop Junín por número de cuenta (GRH sin CBU): arma el CBU con la regla del banco y conserva el número', async () => {
+  const { grhCredicoopCbuFromNumber, grhCredicoopAccount } = await import('../assets/grh-bank-accounts-import.js');
+  const { bankAccountCbu } = await import('../assets/own-bank-accounts-model.js');
+  const ca = grhCredicoopCbuFromNumber('123456', '2'), cc = grhCredicoopCbuFromNumber('1234567', '1');
+  assert.ok(bankAccountCbu(ca) && bankAccountCbu(cc));
+  assert.equal(ca.slice(0, 7), '1910319'); assert.equal(ca.slice(8, 21), '5513190123456'); assert.equal(cc.slice(8, 21), '5503191234567');
+  assert.equal(grhCredicoopAccount(ca, '123456'), '319-012345-6');
+  for (const bad of [['', '2'], ['0', '2'], ['12345678', '2'], ['123456', '4'], ['0000000', '1']]) assert.equal(grhCredicoopCbuFromNumber(...bad), null);
+});

@@ -95,6 +95,19 @@ export function grhCredicoopAccount(cbu, ncta) {
   if (!n) return /^0+$/.test(cbu.slice(14, 20)) ? null : fromCbu;
   return n.padStart(7, '0').slice(-7) === cbu.slice(14, 21) && n.length <= 7 ? fromCbu : null;
 }
+// Cuenta sueldo de Credicoop sucursal Junín (319) que GRH tiene sólo por NÚMERO (legajos anteriores a 2018, sin CBU):
+// GRH les paga con su archivo «BANCARIZACION» ('191319' + cuenta de 7 dígitos + tipo), que no usa CBU. El CBU de esas
+// cuentas se arma con la regla del banco —191 0319 2 · 55 + tipo (1 caja de ahorro, 0 cuenta corriente) + 319 + cuenta—,
+// que coincide con el CBU real en las 119 cajas de ahorro de Junín que sí lo tienen. Sirve para identificar el banco; el
+// archivo de acreditación de Credicoop sale con el número de cuenta, igual que en GRH.
+const cbuDigit = (text, weights) => String((10 - [...text].reduce((sum, d, i) => sum + Number(d) * weights[i], 0) % 10) % 10);
+export function grhCredicoopCbuFromNumber(ncta, tcta) {
+  const n = digits(ncta), t = digits(tcta);
+  if (n.length < 2 || n.length > 7 || /^0+$/.test(n) || !['1', '2'].includes(t)) return null;
+  const first = '1910319', second = '55' + (t === '2' ? '1' : '0') + '319' + n.padStart(7, '0');
+  const cbu = first + cbuDigit(first, [7, 1, 3, 9, 7, 1, 3]) + second + cbuDigit(second, [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3]);
+  return bankAccountCbu(cbu) ? cbu : null;
+}
 export function grhBankDraft(sources, grh, existing, { validFrom, documentReference, newId = () => crypto.randomUUID() }) {
   const byLegajo = new Map();
   for (const r of grh.rows) { if (!r.legajo) continue; const list = byLegajo.get(r.legajo) ?? []; list.push(r); byLegajo.set(r.legajo, list); }
@@ -105,7 +118,15 @@ export function grhBankDraft(sources, grh, existing, { validFrom, documentRefere
     const rows = byLegajo.get(legajoKey(c.employeeNumber)) ?? [];
     if (!rows.length) { summary.noLegajo++; continue; }
     const valid = [...new Map(rows.map(r => [grhCbu(r.cbu12) || grhCbu(r.cbu), r])).entries()].filter(([cbu]) => bankAccountCbu(cbu));
-    if (!valid.length) { summary.noCbu++; continue; }
+    if (!valid.length) {
+      // Sin CBU: sólo Credicoop Junín por número de cuenta, y sólo si el legajo tiene un único número.
+      const byNumber = [...new Map(rows.filter(r => /CREDICOOP/i.test(grh.banks.get(String(r.bankCode)) || '') && !digits(r.cbu12) && !digits(r.cbu)).map(r => [grhCredicoopCbuFromNumber(r.accountNumber, r.typeCode), r])).entries()].filter(([cbu]) => cbu);
+      if (byNumber.length !== 1 || rows.length !== 1) { summary.noCbu++; continue; }
+      const [cbu, r] = byNumber[0], bankLabel = (grh.banks.get(String(r.bankCode)) || 'Banco Credicoop').slice(0, 160);
+      accounts.push({ id: newId(), contractId: c.contractId, bankLabel, cbu, accountType: digits(r.typeCode) === '1' ? 'CC' : 'CA', accountNumber: grhCredicoopAccount(cbu, r.accountNumber),
+        currency: 'ARS', validFrom, validUntil: null, status: 'enabled', documentReference: 'GRH: cuenta Credicoop Junín por número, sin CBU cargado. CBU armado con sucursal 319 y número de cuenta; se acredita por número.', paymentChannelVersion: BANK_PAYMENT_CHANNEL_VERSION, paymentChannel: 'bank_payroll' });
+      summary.loaded++; summary.byNumber = (summary.byNumber ?? 0) + 1; summary.byBank[bankLabel] = (summary.byBank[bankLabel] ?? 0) + 1; continue;
+    }
     if (valid.length > 1) { summary.conflict++; continue; }
     const [cbu, r] = valid[0];
     const grhBank = grh.banks.get(String(r.bankCode)) || '', entity = CBU_ENTITIES[cbu.slice(0, 3)] || 'Entidad ' + cbu.slice(0, 3);
