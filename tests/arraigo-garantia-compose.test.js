@@ -166,4 +166,7 @@ test('garantía: sin bruto sujeto a garantía no se paga (segundo legajo que só
   assert.deepEqual(fixed.changed, ['C5 195', 'C5 199', 'C12 195', 'C13 195', 'C14 195']);
   assert.deepEqual(fixed.definition, definition);
   assert.equal(old.rules.length, fixed.definition.rules.length);
+  // La base devuelve el JSON con las claves en otro orden: la corrección ya aplicada se reconoce igual (no se repite).
+  const reorder = v => Array.isArray(v) ? v.map(reorder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((x, y) => x.length - y.length || (x < y ? -1 : 1)).map(k => [k, reorder(v[k])])) : v;
+  assert.deepEqual(garantiaGuard(reorder(definition)).changed, []);
 });

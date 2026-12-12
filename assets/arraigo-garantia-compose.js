@@ -126,7 +126,8 @@ function dependsOn(rules, start, targets) {
 }
 
 const hasGarantiaBase = () => cmp(aux(GARANTIA_AUX.base), 'gt', lit('money', '0'));
-const isGarantiaGuard = x => x?.op === 'choose' && JSON.stringify(x.condition) === JSON.stringify(hasGarantiaBase());
+// La base guarda el JSON con otro orden de claves: se compara por campos, no por texto.
+const isGarantiaGuard = x => { const c = x?.condition; return x?.op === 'choose' && c?.op === 'compare' && c.operator === 'gt' && c.left?.op === 'auxiliary' && c.left.code === GARANTIA_AUX.base && c.right?.op === 'literal' && Number(c.right.value) === 0; };
 /**
  * Reglas 195/199 ya aprobadas sin la condición «hay bruto sujeto a garantía»: se la agrega (misma vigencia, mismo cálculo
  * para quien tiene cargo). Devuelve el programa nuevo y los convenios tocados; si no hay nada que cambiar, `changed` vacío.
