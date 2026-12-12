@@ -551,6 +551,32 @@ export function mountBatchCalc(host) {
       });
       card.append(label, check, go); box.append(card);
     }
+    // Varias corridas del mismo convenio y todas en el mismo estado: un solo tilde y un solo botón las anula todas.
+    if (groups.length > 1 && new Set(groups.map(g => g.state)).size === 1) {
+      const people = groups.reduce((n, g) => n + g.contractIds.length, 0), confirmed = groups[0].state === 'confirmed';
+      const all = node('article', null, 'mc-batch-run is-all'); all.dataset.bcAnnulAllCard = '';
+      all.append(node('h5', 'Anular todo junto: ' + groups.length + ' corridas · ' + people + ' personas'), node('p', 'Son todas las liquidaciones ' + (confirmed ? 'confirmadas' : 'calculadas sin confirmar') + ' de ' + wantedPlan.agreement + ' en ' + monthName(wantedPlan.period) + '. Si querés anular sólo una, usá su botón más abajo.', 'mc-batch-run-facts'));
+      const check = node('label', null, 'mc-batch-check'), tick = node('input'); tick.type = 'checkbox'; check.append(tick, ' Revisé a quiénes alcanzan estas corridas');
+      const go = node('button', 'Anular las ' + groups.length + ' (' + people + ' personas)', 'button danger'); go.type = 'button'; go.dataset.bcAnnulAll = '';
+      const paint = () => { go.disabled = busy || !tick.checked; }; tick.addEventListener('change', paint); paint();
+      go.addEventListener('click', async () => {
+        if (go.disabled) return; busy = true; controls(); go.disabled = true; let done = 0, runs = 0;
+        try {
+          for (const group of [...undo.groups]) {
+            const when = dateTimeEs(keys.get(group.run.id)?.createdAt ?? group.run.createdAt), count = group.contractIds.length;
+            $('undo-status').textContent = 'Anulando ' + (runs + 1) + ' de ' + groups.length + '. No cierres ni cambies de pantalla.';
+            done += await undoRun(group.run, group.command, group.contractIds, ('Anulación de la liquidación ' + (confirmed ? 'confirmada' : 'calculada') + (when ? ' del ' + when : '') + ' (' + batchCalcType(wantedPlan.liquidationType).label.toLowerCase() + ' de ' + monthName(wantedPlan.period) + ' de ' + wantedPlan.agreement + ', ' + count + (count === 1 ? ' persona' : ' personas') + '), para corregir y volver a calcular.').slice(0, 500));
+            runs++; undo.groups = undo.groups.filter(g => g !== group);
+          }
+          box.replaceChildren(); box.hidden = true;
+          $('undo-status').textContent = 'Listo: se anularon ' + runs + ' corridas (' + done + ' personas). Para corregirlas, volvé a «Calcular».';
+          ackDone('Listo: se anularon las ' + runs + ' corridas (' + done + ' personas).', 'No queda nada más para anular de este convenio. Se conservan el resultado y el historial.');
+          document.dispatchEvent(new CustomEvent('mc:pending-refresh'));
+        } catch (e) { $('undo-status').textContent = 'Se anularon ' + runs + ' de ' + groups.length + ' corridas y la siguiente falló: ' + e.message + ' Tocá «Buscar lo calculado» para ver lo que queda.'; ackFailed(e, 'anular todas las corridas.'); }
+        finally { busy = false; controls(); paint(); }
+      });
+      all.append(check, go); box.prepend(all);
+    }
   }
   function paintConfirmSummary(withDates, totals) {
     const summary = confirmSummary(withDates, totals, rows ?? []); undo.summary = summary;
