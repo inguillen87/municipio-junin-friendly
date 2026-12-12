@@ -62,7 +62,11 @@ test('centro de seguridad expone acceso efectivo, MFA y revocación versionada',
   assert.match(html, /login\.html\?next=seguridad-cuenta\.html/);
   assert.doesNotMatch(html, /location\.(?:search|hash)|localStorage|console\./);
   assert.doesNotMatch(html, /innerHTML|insertAdjacentHTML|document\.write/);
-  assert.doesNotMatch(html, /otpauthUri/);
+  // El QR de inscripción usa otpauthUri sólo en memoria para dibujar el código en un <canvas>.
+  // Nunca se guarda ni se coloca en una URL o enlace (localStorage ya está prohibido globalmente arriba).
+  assert.match(html, /renderMfaQr\(result\.mfaEnrollment\.otpauthUri\)/);
+  assert.match(html, /getContext\('2d'\)/);
+  assert.doesNotMatch(html, /href[^\n]*otpauth/i);
   assert.doesNotMatch(html, /navigator\.userAgent|document\.cookie/);
 });
 

@@ -1,0 +1,96 @@
+/* Tablero del Intendente. Tinta #153a4b y verde municipal #0f766e de MuniControl; un solo número grande (el gasto
+   en personal) y todo lo demás en voz baja. Responsive hasta 320 px. */
+:root{--mt-ink:#153a4b;--mt-muted:#566d78;--mt-line:#dbe5e3;--mt-teal:#0f766e;--mt-blue:#315f82;--mt-warn:#a5660d;--mt-bad:#b4442f;--mt-paper:#f3f6f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mt-paper);color:var(--mt-ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;padding:8px 12px;z-index:20}.skip:focus{left:8px}
+:is(a,button,input,summary,[tabindex]):focus-visible{outline:3px solid var(--mt-warn);outline-offset:3px}
+.mt-app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.mt-sidebar{background:#123247;color:#e5eef0;padding:20px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.mt-brand{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none;font-weight:800;margin-bottom:22px}
+.mt-brand .brand-mark{display:inline-block;width:34px;height:34px;border-radius:8px}
+.mt-brand small{display:block;font-weight:500;color:#a9c3ca;font-size:12px}
+.mt-nav{display:grid;gap:2px}
+.mt-nav a{color:#d6e5e8;text-decoration:none;padding:10px 12px;border-radius:8px;min-height:44px;display:flex;align-items:center}
+.mt-nav a:hover{background:rgba(255,255,255,.07)}
+.mt-nav a[aria-current=page]{background:rgba(105,211,197,.16);color:#fff;font-weight:700}
+.mt-side-note{font-size:12.5px;color:#a9c3ca;margin-top:24px;padding:0 6px}
+.mt-shell{min-width:0;display:flex;flex-direction:column}
+.mt-topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 28px;background:#fff;border-bottom:1px solid var(--mt-line);min-height:64px}
+.mt-topbar small{display:block;color:var(--mt-muted);font-size:12px}
+.mt-topbar .top-actions{display:flex;align-items:center;gap:12px}
+.mt-user{color:var(--mt-muted);font-size:13.5px}
+.mt-main{padding:28px;max-width:1280px;width:100%;margin:0 auto;display:grid;gap:22px}
+.mt-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.mt-head h1{font-size:clamp(26px,3vw,34px);line-height:1.15;margin:0 0 4px}
+.mt-head p{margin:0;color:var(--mt-muted)}
+.mt-status{font-size:13px;max-width:46ch}
+.mt-card{background:#fff;border:1px solid var(--mt-line);border-radius:12px;padding:20px 22px;min-width:0}
+.mt-card h2{font-size:18px;margin:0 0 8px}
+.mt-card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.mt-card-head a{color:var(--mt-teal);font-weight:700}
+.mt-missing{color:var(--mt-muted);font-style:italic;margin:0}
+.mt-hint{color:var(--mt-muted);font-size:13px}
+/* El número principal */
+.mt-spend{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;background:#fff;border:1px solid var(--mt-line);border-top:4px solid var(--mt-teal);border-radius:12px;padding:24px}
+.mt-spend[data-empty]{display:block}
+.mt-lead-label{margin:0;font-weight:700;color:var(--mt-muted)}
+.mt-lead-value{margin:6px 0 4px;font-size:clamp(34px,4.6vw,54px);line-height:1.05;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mt-lead-note{margin:0 0 10px;color:var(--mt-muted);font-size:14px}
+.mt-chips{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.mt-chip{border:1px solid var(--mt-line);border-radius:999px;padding:4px 12px;font-size:13px;background:#f7faf9}
+.mt-chip.is-up b{color:var(--mt-bad)}.mt-chip.is-down b{color:var(--mt-teal)}
+.mt-lead-charts{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.mt-lead-charts .mc-chart-card{margin:0}
+/* Cifras secundarias */
+.mt-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.mt-figure{background:#fff;border:1px solid var(--mt-line);border-radius:12px;padding:16px 18px;display:grid;gap:2px;align-content:start;min-width:0}
+.mt-figure-label{font-size:13px;font-weight:700;color:var(--mt-muted)}
+.mt-figure-value{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mt-figure-note{font-size:12.5px;color:var(--mt-muted)}
+.mt-figure.is-warn{border-left:4px solid var(--mt-warn)}
+.mt-figure.is-missing .mt-figure-value{color:#9aaab0}
+.mt-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+/* Presupuesto */
+.mt-budget-line{margin:4px 0 12px}
+.mt-budget-bar{position:relative;height:18px;border-radius:999px;background:#e6eeec;overflow:visible}
+.mt-budget-fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,var(--mt-teal),#45a99a)}
+.mt-budget-pace{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--mt-ink);border-radius:2px}
+/* Alertas */
+.mt-alert-list{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.mt-alert{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;border:1px solid var(--mt-line);border-left:4px solid var(--mt-blue);border-radius:9px;padding:10px 14px}
+.mt-alert.is-alta{border-left-color:var(--mt-bad);background:#fdf6f4}
+.mt-alert strong{display:block}
+.mt-alert p{margin:2px 0 0;color:var(--mt-muted);font-size:13.5px}
+.mt-alert-area{font-size:12px;font-weight:700;color:var(--mt-muted)}
+.mt-alert-go{justify-self:end;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--mt-teal);border-radius:8px;color:var(--mt-teal);font-weight:700;text-decoration:none}
+.mt-alert-go:hover{background:#eef8f6}
+.mt-alert-none{color:var(--mt-muted);padding:6px 0}
+.mt-alerts{scroll-margin-top:16px}
+.mt-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.mt-check{border:1px solid var(--mt-line);border-radius:10px;padding:14px 16px}
+.mt-check h3{margin:0 0 4px;font-size:16px}.mt-check p{margin:0 0 8px;color:var(--mt-muted);font-size:13.5px}
+.mt-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.mt-row label{display:grid;gap:4px;font-weight:700;font-size:13.5px}
+.mt-alerts input,.mt-alerts button{font:inherit;min-height:44px}
+.mt-alerts input{border:1px solid #9fbebc;border-radius:7px;padding:8px 10px;background:#fff;color:inherit}
+.mt-alerts button{border:1px solid var(--mt-teal);background:var(--mt-teal);color:#fff;border-radius:8px;padding:0 16px;font-weight:700;cursor:pointer}
+.mt-alerts button:disabled{opacity:.5;cursor:not-allowed}
+.mt-thresholds fieldset{border:1px solid var(--mt-line);border-radius:10px;padding:12px 16px;margin:0 0 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.mt-thresholds legend{font-weight:800;padding:0 6px}
+.mt-thresholds label{display:grid;gap:4px;font-size:13.5px;font-weight:600}
+.mt-thresholds label span{display:flex;align-items:center;gap:8px}
+.mt-thresholds input{width:96px}
+.mt-foot{padding:16px 28px 28px;color:var(--mt-muted);font-size:12.5px}
+@media(max-width:1100px){.mt-spend{grid-template-columns:minmax(0,1fr)}.mt-figures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.mt-app{display:block}.mt-sidebar{position:static;height:auto;padding:12px 14px}.mt-nav{display:flex;overflow-x:auto;gap:4px}.mt-nav a{white-space:nowrap}.mt-side-note{display:none}.mt-brand{margin-bottom:8px}
+ .mt-pair,.mt-checks,.mt-thresholds fieldset{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.mt-main{padding:16px 12px}.mt-topbar{padding:10px 12px}.mt-figures{grid-template-columns:1fr}.mt-spend,.mt-card{padding:16px}.mt-alert{grid-template-columns:1fr}.mt-alert-go{justify-self:start}.mt-figure-value{font-size:22px}}
+/* Presentación: el número grande y la evolución lado a lado; el gasto por convenio abajo a lo ancho (sin hueco blanco). */
+.mt-spend .mt-lead-charts{display:contents}
+.mt-spend .mt-lead-charts>:nth-child(2){grid-column:1/-1}
+@media(max-width:1100px){.mt-spend .mt-lead-charts>:nth-child(2){grid-column:auto}}
+.mt-tools{margin-top:16px;border:1px solid var(--mt-line);border-radius:10px;padding:0 16px}
+.mt-tools>summary{cursor:pointer;font-weight:800;padding:14px 0;min-height:44px;color:var(--mt-teal)}
+.mt-tools[open]>summary{border-bottom:1px solid var(--mt-line);margin-bottom:12px}

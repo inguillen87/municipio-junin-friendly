@@ -1,5 +1,7 @@
 # M8 · Informes del histórico propio
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Continúa el cierre propio de M7. **Nómina → Reportes → Consultar liquidaciones propias** consulta entre uno y doce meses consecutivos y uno, varios o los siete tipos canónicos existentes. «Seleccionar todos los tipos» consulta cada tipo; no crea un tipo nuevo ni inventa liquidaciones sin cierre.
 
 La fuente es el histórico inmutable de grupos propios. La consulta obtiene todo el censo solicitado, identifica los grupos cerrados y verifica sus cuerpos, huellas, conceptos, importes y cobertura originales. Rechaza fuentes incompletas, grupos duplicados y un contrato repetido dentro del mismo período/tipo. Un mismo contrato en meses o tipos distintos conserva sus participaciones. Los grupos reabiertos permanecen en el histórico de cierre y se excluyen del informe vigente.

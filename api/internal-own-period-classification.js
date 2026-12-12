@@ -29,6 +29,7 @@ export function createOwnPeriodClassificationHandler(deps = {}) {
     schoolCertificateHttp.checkLength(req, PERIOD_CLASSIFICATION_MAX_BYTES);
    } else if (query.resource === 'bootstrap' && Object.keys(query).sort().join('|') === 'contractId|period|resource') {operation = 'bootstrap'; input = {contractId:query.contractId, period:query.period};}
    else if (query.resource === 'detail' && Object.keys(query).sort().join('|') === 'id|resource') {operation = 'detail'; input = {id:query.id};}
+   else if (query.resource === 'pending' && Object.keys(query).join('|') === 'resource') {operation = 'pending'; input = {};}
    else if (query.resource === 'attempt' && Object.keys(query).sort().join('|') === 'key|resource') {operation = 'attempt'; input = {key:query.key};}
    else periodClassificationFail('QUERY_INVALID', 400, 'Consulta inválida.');
    const accessOptions = {env, requiredCapabilities:PERIOD_CLASSIFICATION_READ, capabilityMode:'all', requireDataPlaneReady:true, requireCertifiedDataBinding:true, allowLegacy:false};

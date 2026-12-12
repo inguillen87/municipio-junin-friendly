@@ -2,6 +2,7 @@ import * as classificationModel from './own-period-classification-model.js';
 import { ownRunWorkspaceAccess } from './own-payroll-run-workspace-model.js';
 import { createEmployeePicker,createNativeEmployeePickerReader } from './employee-picker.js';
 import { salarySerialized } from './native-salary-catalog-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const endpoint='/api/internal-own-period-classification';
 const readCaps=Object.freeze(['workforce.employee.read','payroll.parameter.read']);
@@ -22,7 +23,7 @@ export function mountOwnPeriodClassification(container,{createPicker=createEmplo
  container.dataset.classificationMounted='true';
  for(const file of ['own-period-classification-panel.css','employee-picker.css'])if(!document.querySelector('link[data-classification-file="'+file+'"]')){const link=node('link');link.rel='stylesheet';link.href=new URL('./'+file,import.meta.url).href;link.dataset.classificationFile=file;document.head.append(link);}
  const host=node('section');host.className='own-period-classification';host.setAttribute('aria-label','Encuadre por período');
- host.innerHTML=`<header><p class="classification-eyebrow">PERSONAS · NÓMINA PROPIA</p><h2>Encuadre por período</h2><p>Declaración municipal para un legajo propio y un mes. Se conserva la procedencia y otra persona revisa la propuesta.</p></header>
+ host.innerHTML=`<header><p class="classification-eyebrow">Personas · nómina propia</p><h2>Encuadre por período</h2><p>Declaración municipal para un legajo propio y un mes. Se conserva la procedencia y otra persona revisa la propuesta.</p></header>
  <p data-classification-status role="status" aria-live="polite">Abrí Encuadre por período para verificar tu acceso.</p>
  <fieldset data-classification-target><legend>1. Elegir legajo y período</legend><div class="classification-grid"><div><button type="button" data-classification-picker>Buscar legajo propio</button><p data-classification-subject>No hay un legajo seleccionado.</p></div><label>Período de liquidación<input type="month" data-classification-period></label></div><button type="button" data-classification-refresh>Consultar encuadre</button></fieldset>
  <button type="button" data-classification-access>Verificar acceso</button><button type="button" data-classification-login hidden>Ingresar de nuevo</button>
@@ -37,11 +38,11 @@ export function mountOwnPeriodClassification(container,{createPicker=createEmplo
  const $=key=>host.querySelector('[data-classification-'+key+']');
  for(const [key,label,kind] of fields){const wrap=node('label',label),input=node(['date','required-date','text'].includes(kind)?'input':'select');input.setAttribute('data-classification-'+key,'');if(kind.includes('date'))input.type='date';else if(kind==='text'){input.type='text';input.maxLength=180;}else input.append(new Option('Sin informar (nulo)',''));wrap.append(input);$('inputs').append(wrap);}
  let active=false,stopped=false,busy=false,seq=0,controller=null,access=null,chosen=null,selectionAccessKey=null,boot=null,detail=null,prepared=null,draft=null,draftTarget=null,attemptDraft=null,attempt=null,attemptHash=null,receipt=null,notFound=false,definitiveRejection=null,previousAttempts=[];
- const live=()=>active&&!stopped&&!document.hidden&&host.isConnected;
+ const live=()=>active&&!stopped&&!pageWithdrawn()&&host.isConnected;
  const can=required=>live()&&required.every(c=>access?.caps.has(c));
  const status=(message,state='neutral')=>{$('status').textContent=message;$('status').dataset.state=state;};
- const readPickerRoster=createNativeEmployeePickerReader({getAccess:()=>access,canUse:()=>can(readCaps)&&!busy&&!attemptDraft,required:readCaps,onInvalidated:message=>suspend(message)});
- const picker=createPicker({instanceId:'periodClassificationPicker',readNativeRoster:readPickerRoster,canUse:()=>can(readCaps)&&!busy&&!attemptDraft,historicalAdoptionHelp:true,selectionIssue:item=>item.recordOrigin==='MUNICONTROL'?null:'El encuadre requiere un legajo propio. Revisá su incorporación en Personas; el antecedente histórico se conserva.',onDirectoryInvalidated:()=>suspend('Cambió el padrón. Volvé a verificar el contrato y período.')});
+ const readPickerRoster=createNativeEmployeePickerReader({getAccess:()=>access,canUse:()=>can(readCaps)&&!attemptDraft,required:readCaps,onInvalidated:message=>suspend(message)});
+ const picker=createPicker({instanceId:'periodClassificationPicker',readNativeRoster:readPickerRoster,canUse:()=>can(readCaps)&&!attemptDraft,historicalAdoptionHelp:true,selectionIssue:item=>item.recordOrigin==='MUNICONTROL'?null:'El encuadre requiere un legajo propio. Revisá su incorporación en Personas; el antecedente histórico se conserva.',onDirectoryInvalidated:()=>suspend('Cambió el padrón. Volvé a verificar el contrato y período.')});
  function controls(){
   $('access').disabled=busy||!live();$('access').hidden=!!access;
   $('target').disabled=busy||!!attemptDraft||!can(readCaps);
@@ -112,7 +113,7 @@ export function mountOwnPeriodClassification(container,{createPicker=createEmplo
    previousReferences();status(definition?'El envío anterior no está registrado. Revisá el borrador contra la consulta actual antes de registrar otra preparación.':'El envío anterior no está registrado. Consultá la fuente actual y prepará otra declaración; su contenido anterior se conserva para comparar.','warning');controls();
   });
  }
- $('picker').addEventListener('click',()=>{readPickerRoster.reset();picker.open({multiple:false,maximum:1,onUse:items=>{if(busy||attemptDraft||!items[0])return;const period=$('period').value;draft=null;draftTarget=null;clearVisible();chosen=structuredClone(items[0]);selectionAccessKey=access.key;$('period').value=period;$('subject').textContent='Legajo '+chosen.legajo+' · '+(chosen.nombre??'Nombre sin informar');controls();}});});
+ $('picker').addEventListener('click',()=>{readPickerRoster.reset();picker.open({multiple:false,maximum:1,onUse:items=>{if(attemptDraft||!items[0])return;/* A background access check may be in flight; the choice supersedes it (the picker has just rechecked access). */if(busy){seq++;controller?.abort();controller=null;busy=false;}const period=$('period').value;draft=null;draftTarget=null;clearVisible();chosen=structuredClone(items[0]);selectionAccessKey=access.key;$('period').value=period;$('subject').textContent='Legajo '+chosen.legajo+' · '+(chosen.nombre??'Nombre sin informar');controls();}});});
  $('period').addEventListener('change',()=>{if(busy||attemptDraft)return;const period=$('period').value;draft=null;draftTarget=null;clearVisible();$('period').value=period;if(chosen)$('subject').textContent='Legajo '+chosen.legajo+' · '+(chosen.nombre??'Nombre sin informar');controls();});
  $('access').addEventListener('click',()=>perform(async valid=>{if(await session(attemptDraft?capsFor(attemptDraft.body.command):readCaps,valid))status(attemptDraft?'Acceso verificado. Consultá el mismo intento.':'Acceso verificado. Elegí un legajo propio y el período.');}));
  $('refresh').addEventListener('click',refresh);
@@ -127,10 +128,10 @@ export function mountOwnPeriodClassification(container,{createPicker=createEmplo
  $('new').addEventListener('click',()=>{if(!receipt||busy)return;attemptDraft=null;attempt=null;attemptHash=null;definitiveRejection=null;draft=null;draftTarget=null;chosen=null;selectionAccessKey=null;clearVisible();status('Elegí el legajo y período para iniciar otra preparación.');controls();});
  $('login').addEventListener('click',()=>location.assign('/acceso?next='+encodeURIComponent(location.pathname+location.hash)));
  const task=e=>{const next=e.detail?.id==='encuadre';if(active&&!next){active=false;suspend('Se retiró la vista al cambiar de tarea. El intento conserva su contenido original.');}else if(next&&!active){active=true;perform(async valid=>{if(await session(attemptDraft?capsFor(attemptDraft.body.command):readCaps,valid))status(attemptDraft?'Hay un envío pendiente. Consultá el mismo intento.':'Acceso verificado. Elegí el legajo propio y período.');});}};
- const visibility=()=>{if(document.hidden)suspend('Se retiraron los datos al ocultar la página. Verificá el acceso para consultar.');else controls();};
+ const visibility=()=>{if(pageWithdrawn())suspend(pageWithdrawnMessage('Verificá el acceso para consultar.'));else controls();};
  const capabilities=()=>{suspend('Cambió el acceso. Verificá la cuenta antes de consultar.');if(live())perform(async valid=>{await session(attemptDraft?capsFor(attemptDraft.body.command):readCaps,valid);});};
- document.addEventListener('taskchange',task);document.addEventListener('visibilitychange',visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
+ document.addEventListener('taskchange',task);document.addEventListener(PAGE_PRIVACY_EVENT,visibility);document.addEventListener('municontrol:capabilities-ready',capabilities);
  const poll=setInterval(()=>{if(live()&&access&&!busy)perform(async valid=>{await session(attemptDraft?capsFor(attemptDraft.body.command):prepared?capsFor(prepared.command):readCaps,valid);});},20000);
- const dispose=()=>{stopped=true;active=false;suspend('Página cerrada.');attemptDraft=null;attempt=null;attemptHash=null;definitiveRejection=null;previousAttempts=[];draft=null;draftTarget=null;chosen=null;selectionAccessKey=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);};
+ const dispose=()=>{stopped=true;active=false;suspend('Página cerrada.');attemptDraft=null;attempt=null;attemptHash=null;definitiveRejection=null;previousAttempts=[];draft=null;draftTarget=null;chosen=null;selectionAccessKey=null;clearInterval(poll);document.removeEventListener('taskchange',task);document.removeEventListener(PAGE_PRIVACY_EVENT,visibility);document.removeEventListener('municontrol:capabilities-ready',capabilities);};
  window.addEventListener('pagehide',dispose,{once:true});controls();return {refresh,dispose};
 }

@@ -18,6 +18,8 @@ function capabilities() { return ['payroll.read', 'payroll.novelty.read', 'payro
 function detail(p) { return { ...p, allowedCommands: role === 'maker' ? p.status === 'prepared' ? ['submit', 'cancel'] : p.status === 'submitted' ? ['cancel'] : [] : role === 'checker' && p.status === 'submitted' ? ['approve', 'reject'] : [] }; }
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'es-AR', serviceWorkers: 'block', acceptDownloads: true });
+  // Parámetros con sus secciones juntas: este recorrido usa el ayudante 88/90 completo. Las secciones de a una se verifican en verify-native-salary-browser.
+  await context.addInitScript(() => { try { localStorage.setItem('mc.parametros.vista','todo'); } catch {} });
   await context.route('**/*', async route => {
     const request = route.request(), u = new URL(request.url());
     if (u.origin !== origin) return route.abort();
@@ -69,7 +71,10 @@ try {
   await page.getByRole('tab', { name: 'Parámetros', exact: true, includeHidden: true }).waitFor({state:'attached'});
   assert.equal(calls.length, 0, 'parameters do not warm private API on other tabs');
   await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'parametros'});
-  const w = page.locator('[data-parameter-workspace]'); await w.getByText('Parámetros disponibles.', { exact: false }).waitFor();
+  const w = page.locator('[data-parameter-workspace]');
+  // The 88/90 update lives in a fold that stays closed until someone needs it.
+  const openFold = async () => { const fold = w.locator('details.pp-fold'); await fold.waitFor({state:'attached'}); if (!await fold.evaluate(e => e.open)) await fold.locator('> summary').click(); };
+  await openFold(); await w.getByText('Parámetros disponibles.', { exact: false }).waitFor();
   assert.equal(await page.locator('[data-liquidaciones-menu] a[aria-current=page]').getAttribute('href'), '/nomina#parametros');
   assert.equal(await page.getByRole('heading', { name: 'Revisar una fórmula antes de parametrizarla' }).isVisible(), false);
   checks.push('lazy authorized load, correct sidebar highlight, legacy technical lab collapsed');
@@ -82,7 +87,8 @@ try {
   await w.getByText(/El cálculo conserva una fracción de centavo/).waitFor();
   assert.equal(writes.length,0);assert.equal(await w.locator('dialog[aria-labelledby="pp-confirm-title"]').isVisible(),false);
   assert.equal(await w.getByLabel('Importe básico de la clase 13-I', { exact: false }).inputValue(),'100,01');
-  assert.equal(await w.getByLabel('Desde qué mes', { exact: true }).inputValue(),'2026-10');
+  // El mes se ve en castellano (campo común es-AR); el valor que viaja sigue siendo ISO en el campo original.
+  assert.equal(await w.getByLabel('Desde qué mes', { exact: true }).evaluate(n => n.closest('.mc-date')?.querySelector('.mc-date-native')?.value ?? n.value),'2026-10');
   assert.equal(await w.getByLabel('Resolución o escala que respalda el importe', { exact: false }).inputValue(),'ESCALA SINTÉTICA QA · no vigente');
   assert.equal(await w.getByRole('link',{name:'Reglas de cálculo',exact:true}).getAttribute('href'),'/nomina#reglas');
   checks.push('fractional cent blocks confirmation and POST with actionable error, original amount, period and evidence intact; no rounding selector');
@@ -120,7 +126,7 @@ try {
   await detailHost.getByRole('button', { name: 'Enviar a revisión', exact: true }).click(); await w.getByRole('button', { name: 'Confirmar operación' }).click();
   await detailHost.getByRole('heading', { name: 'En revisión', exact: true }).waitFor();
   assert.equal(await detailHost.getByRole('button', { name: 'Aprobar propuesta', exact: true }).count(), 0);
-  role = 'checker'; await page.reload(); await w.getByText('Parámetros disponibles.', { exact: false }).waitFor();
+  role = 'checker'; await page.reload(); await openFold(); await w.getByText('Parámetros disponibles.', { exact: false }).waitFor();
   await w.locator('.pp-record').last().click(); await detailHost.getByRole('button', { name: 'Aprobar propuesta', exact: true }).waitFor();
   conflict = true; await detailHost.getByRole('button', { name: 'Aprobar propuesta', exact: true }).click(); await w.getByRole('button', { name: 'Confirmar operación' }).click();
   await w.getByText('La propuesta cambió. Volvé a abrirla.', { exact: true }).waitFor(); assert.equal(await detailHost.count(), 0);

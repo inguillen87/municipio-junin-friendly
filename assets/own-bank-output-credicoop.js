@@ -3,6 +3,7 @@ import {bankAccountsHash} from './own-bank-accounts-model.js';
 import {prepareBankControl, verifiedBankControl, BANK_OUTPUT_ISSUES} from './own-bank-output-model.js';
 import {bankControlTables, bankLiteralWorkbook} from './own-bank-output-export.js';
 import {isoDay} from './native-employee-contract.js';
+import {CREDICOOP_OFFICE, credicoop30File, credicoop66File, byEmployeeNumber, win1252Bytes} from './own-bank-output-layouts.js';
 
 export const CREDICOOP_PROFILE = 'credicoop-junin-30.202608.v1';
 export const CREDICOOP_ISSUES = Object.freeze({...BANK_OUTPUT_ISSUES,
@@ -48,7 +49,7 @@ export async function prepareCredicoopOutput(batch,accounts,value,closes){
   const selected=rows.filter(r=>r.selected);
   if(!selected.length)issues.push('EMPTY_SELECTION');
   const ready=issues.length===0&&selected.every(r=>r.issues.length===0);
-  const review={version:'own-credicoop-output.v1',layoutVersion:CREDICOOP_PROFILE,kind:'credicoop',source,receiptId:source.receiptId,receiptSha256:source.receiptSha256,receiptReviewId:source.receiptReviewId,receiptDecision:structuredClone({preparedAt:batch.preparedAt,preparedBy:batch.preparedBy,review:batch.review}),profile,rows,issues:[...new Set(issues)],period:source.period,types:source.types,selection:source.selection,recordCount:rows.length,selectedCount:selected.length,otherJurisdictionCount:rows.filter(r=>r.jurisdiction.code!==null&&r.jurisdiction.code!==profile.jurisdictionCode).length,otherBankCount:rows.filter(r=>r.account&&!r.account.cbu.startsWith('191')).length,otherChannelCount:rows.filter(r=>r.account?.paymentChannel==='credicoop_transfers').length,otherAccountTypeCount:rows.filter(r=>r.account?.cbu.startsWith('191')&&r.jurisdiction.code===profile.jurisdictionCode&&profile.accountType!=='all'&&r.account.accountType!==profile.accountType).length,repeatedDestinationCount:repeated.length,ready,totalCents:ready?selected.reduce((n,r)=>n+BigInt(r.cents),0n).toString():null,bankSubmitted:false,paymentExecuted:false};
+  const review={version:'own-credicoop-output.v1',layoutVersion:CREDICOOP_PROFILE,kind:'credicoop',source,receiptId:source.receiptId,receiptSha256:source.receiptSha256,receiptReviewId:source.receiptReviewId,receiptDecision:structuredClone(source.receiptDecision),...(source.receiptParts?{receiptParts:structuredClone(source.receiptParts)}:{}),profile,rows,issues:[...new Set(issues)],period:source.period,types:source.types,selection:source.selection,recordCount:rows.length,selectedCount:selected.length,otherJurisdictionCount:rows.filter(r=>r.jurisdiction.code!==null&&r.jurisdiction.code!==profile.jurisdictionCode).length,otherBankCount:rows.filter(r=>r.account&&!r.account.cbu.startsWith('191')).length,otherChannelCount:rows.filter(r=>r.account?.paymentChannel==='credicoop_transfers').length,otherAccountTypeCount:rows.filter(r=>r.account?.cbu.startsWith('191')&&r.jurisdiction.code===profile.jurisdictionCode&&profile.accountType!=='all'&&r.account.accountType!==profile.accountType).length,repeatedDestinationCount:repeated.length,ready,totalCents:ready?selected.reduce((n,r)=>n+BigInt(r.cents),0n).toString():null,bankSubmitted:false,paymentExecuted:false};
   review.fingerprint=await bankAccountsHash(review);freeze(review);reviews.add(review);return review;
 }
 export const sameCredicoopOutput=(a,b)=>reviews.has(a)&&reviews.has(b)&&a.fingerprint===b.fingerprint&&salarySerialized(a.profile)===salarySerialized(b.profile);
@@ -58,18 +59,30 @@ export function credicoopPage(review,search='',page=1){
   const pages=Math.max(1,Math.ceil(rows.length/25)),current=Math.min(page,pages);
   return {rows:rows.slice((current-1)*25,current*25),page:current,pages,total:review.recordCount,filtered:rows.length};
 }
-export function createCredicoopTxt(review){
+// Los dos archivos salen de los mismos registros y en el mismo orden (legajo ascendente), así el
+// control de 66 termina siempre en los mismos 30 caracteres que la acreditación, renglón por renglón.
+function officeRecords(review){
   need(reviews.has(review)&&review.ready,'No se generó un TXT Credicoop parcial. Corregí todas las observaciones y revisá nuevamente.');
-  const lines=review.rows.filter(r=>r.selected).map(r=>(r.account.accountType==='CC'?'1':'2')+'191'+r.accountParts.branch+r.accountParts.number+r.accountParts.verifier.repeat(2)+r.cents.padStart(15,'0'));
-  need(lines.length===review.selectedCount&&lines.every(l=>/^\d{30}$/.test(l)),'El archivo no cumple el diseño municipal Credicoop de 30 posiciones.');
-  return {bytes:new TextEncoder().encode(lines.join('\r\n')+'\r\n'),filename:'haberes-propios-credicoop-'+review.period+'-j'+review.profile.jurisdictionCode+'-'+review.profile.accountType+'.txt',recordCount:review.selectedCount,totalCents:review.totalCents};
+  const selected=review.rows.filter(r=>r.selected).sort((a,b)=>byEmployeeNumber(a.employeeNumber,b.employeeNumber)||a.ordinal-b.ordinal);
+  need(selected.length===review.selectedCount,'El archivo no cumple el diseño municipal Credicoop.');
+  return selected.map(r=>({typeCode:CREDICOOP_OFFICE.accountTypeCodes[r.account.accountType],branch:r.accountParts.branch,number:r.accountParts.number,verifier:r.accountParts.verifier,cents:r.cents,cuil:r.cuil,name:r.name}));
+}
+const officeName=(review,kind)=>'BANCARIZADOS '+kind+' '+review.period.slice(5)+'.'+review.period.slice(0,4)+'- CREDICOOP JUR.'+review.profile.jurisdictionCode+(review.profile.accountType==='all'?'':' '+review.profile.accountType)+'.TXT';
+export function createCredicoopTxt(review){
+  return {bytes:credicoop30File(officeRecords(review)),filename:officeName(review,'ACREDITACION'),recordCount:review.selectedCount,totalCents:review.totalCents,layoutId:CREDICOOP_OFFICE.id};
+}
+// Control de 66 posiciones (reporte «BANCARIZACION» de GRH completo): CUIL + nombre cortado en 25 + los 30 de la acreditación.
+export function createCredicoopControlTxt(review){
+  const records=officeRecords(review);
+  need(records.every(r=>win1252Bytes(r.name)),'Un nombre no se puede escribir en Windows-1252. Corregilo en el padrón; no se reemplazaron letras.');
+  return {bytes:credicoop66File(records),filename:officeName(review,'CONTROL'),recordCount:review.selectedCount,totalCents:review.totalCents,layoutId:CREDICOOP_OFFICE.id,truncatedNameCount:records.filter(r=>r.name.length>CREDICOOP_OFFICE.nameWidth).length};
 }
 function tables(review){
   need(reviews.has(review),'Revisá el conjunto completo antes de descargar.');verifiedBankControl(review.source);
   const t=bankControlTables(review.source);
   t.detail[0].push('Incluido en TXT Credicoop','Motivo de selección','Sucursal declarada','Cuenta declarada','Verificador declarado','Observaciones Credicoop');
   for(const [i,r]of review.rows.entries())t.detail[i+1].push(r.selected?'Sí':'No',r.selectionReason,r.accountParts?.branch??'No informado',r.accountParts?.number??'No informado',r.accountParts?.verifier??'No informado',r.issues.map(c=>CREDICOOP_ISSUES[c]).join(' | ')||'Sin observaciones de fila');
-  t.control.push(['Perfil Credicoop',review.layoutVersion],['Código bancario del TXT','191; perfil municipal contrastado, distinto del antiguo 344 de SIU/UNL.'],['Jurisdicción del TXT',review.profile.jurisdictionCode],['Tipo de cuenta elegido',({all:'Todas',CA:'Caja de ahorro',CC:'Cuenta corriente'})[review.profile.accountType]],['Filas del TXT elegido',String(review.selectedCount)],['Filas de otras entidades',String(review.otherBankCount)],['Filas de otra jurisdicción',String(review.otherJurisdictionCount)],['Filas de otro tipo en Credicoop/jurisdicción elegida',String(review.otherAccountTypeCount)],['Neto del TXT elegido en centavos',review.totalCents??'No evaluable; hay observaciones'],['Observaciones globales Credicoop',review.issues.map(c=>CREDICOOP_ISSUES[c]).join(' | ')||'Sin observaciones globales'],['Huella revisión Credicoop',review.fingerprint],['Moneda y fecha','Declaradas para revisar cuentas; no codificadas en el registro de 30 posiciones.'],['Admisión declarada del perfil','El operador confirmó diseño y moneda. La generación no demuestra aceptación bancaria.'],['Destinos repetidos',review.profile.allowRepeatedDestinations?'Decisión expresa: cada recibo seleccionado se mantiene separado.':'No permitidos sin revisión expresa.']);
+  t.control.push(['Perfil Credicoop',review.layoutVersion],['Código bancario del TXT','191; perfil municipal contrastado, distinto del antiguo 344 de SIU/UNL.'],['Jurisdicción del TXT',review.profile.jurisdictionCode],['Tipo de cuenta elegido',({all:'Todas',CA:'Caja de ahorro',CC:'Cuenta corriente'})[review.profile.accountType]],['Filas del TXT elegido',String(review.selectedCount)],['Filas de otras entidades',String(review.otherBankCount)],['Filas de otra jurisdicción',String(review.otherJurisdictionCount)],['Filas de otro tipo en Credicoop/jurisdicción elegida',String(review.otherAccountTypeCount)],['Neto del TXT elegido en centavos',review.totalCents??'No evaluable; hay observaciones'],['Observaciones globales Credicoop',review.issues.map(c=>CREDICOOP_ISSUES[c]).join(' | ')||'Sin observaciones globales'],['Huella revisión Credicoop',review.fingerprint],['Moneda y fecha','Declaradas para revisar cuentas; no codificadas en el registro de 30 posiciones.'],['Admisión declarada del perfil','El operador confirmó diseño y moneda. La generación no demuestra aceptación bancaria.'],['Destinos repetidos',review.profile.allowRepeatedDestinations?'Decisión expresa: cada recibo seleccionado se mantiene separado.':'No permitidos sin revisión expresa.'],['Orden de los dos TXT','Por legajo, de menor a mayor (GRH no fija un orden; en agosto de 2026 salió prácticamente por legajo).'],['Código de tipo de cuenta','1 = cuenta corriente, 2 = caja de ahorro. Es lo que MuniControl asume del código de GRH; no hay catálogo que lo confirme.'],['Control TXT de 66 posiciones','CUIL + nombre + los mismos 30 caracteres de la acreditación. El nombre se corta en 25 posiciones, igual que en GRH. No se sabe si el banco lo pide o es un control interno.']);
   return t;
 }
 export function createCredicoopXlsx(review){return bankLiteralWorkbook(tables(review),'control-credicoop-propio-'+review.period+'-j'+review.profile.jurisdictionCode+'-'+review.profile.accountType+'.xlsx');}

@@ -1,3 +1,4 @@
+import {openNoveltyReferences} from './lib/novelty-reference-browser.mjs';
 // Compiled local pages with synthetic API/SQL only. This does not replace the
 // existing published-route gate or certify a municipal session or calculation.
 import assert from 'node:assert/strict';
@@ -60,6 +61,7 @@ try{
   page.on('dialog',async dialog=>{dialogs.push(dialog.message());await dialog.accept();});
   await page.goto(origin+'/novedades-nomina.html?batchId='+saved.id);
   await page.locator('#savedReviewPanel:visible').waitFor();
+  assert.notEqual(await page.locator('#noveltyReferenceWorkspace').getAttribute('open'),null,'batch deep-link must open references without helper');
   assert.equal(await page.locator('#detailRows tr').count(),25);
   await page.locator('#savedReviewNext').click();await page.locator('#savedReviewNext').click();
   assert.match(await page.locator('#savedReviewRange').innerText(),/51–60 de 60/);
@@ -86,7 +88,7 @@ try{
   assert.equal(await page.locator('#detailRows tr').count(),0);assert.equal(posts.length,1);
   checks.push('nominal permission revocation retires every saved row and prevents another decision');
 
-  access=bootstrap();await page.goto(origin+'/novedades-nomina.html');
+  access=bootstrap();await page.goto(origin+'/novedades-nomina.html');await openNoveltyReferences(page);
   await page.locator('#preflightButton:enabled').waitFor();await page.locator('#periodMonth').fill('2026-09');
   const panel=page.locator('#attendancePreparte');await panel.locator('summary').click();await panel.locator('[data-ap-load]').click();
   await panel.locator('[data-ap-result]:visible').waitFor();
@@ -113,7 +115,7 @@ try{
     await panel.locator('[data-ap-corrections]').screenshot({path:out+'/corrections-'+width+'.png'});
   }
   checks.push('60 selected row corrections survive filtering and pages; correction focuses the last row; edits renew review and block partial transfer');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   assert.equal(await panel.locator('[data-ap-correction-list] li').count(),0);assert.equal(await panel.locator('tr[data-ap-key]').count(),0);
   checks.push('hiding the page withdraws preparte rows, corrections and documentary confirmation');
 
@@ -137,7 +139,7 @@ try{
   await page.locator('#intake').waitFor({state:'hidden'});assert.equal(laterDownloads,0);assert.equal(await page.locator('#rows>tr').count(),0);assert.equal(f.state.writes,0);
   checks.push('concept invalidation and fresh server revocation prevent the report and clear the private preview');
   const writePosts=()=>posts.filter(p=>p.body.command==='grhPrepare');
-  const hidden=async value=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{value,configurable:true});document.dispatchEvent(new Event('visibilitychange'));},value);
+  const hidden=async value=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{value,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);},value);
   denied=false;await page.locator('#recheckAccess').click();await page.locator('#entryFields:enabled').waitFor();
   assert.equal(await page.locator('#previewPanel').isVisible(),false);assert.equal(await page.locator('#downloadIncidents').isDisabled(),true);assert.equal(writePosts().length,0);
   assert.equal(await page.locator('#file').evaluate(e=>e.files.length),0);
@@ -166,14 +168,18 @@ try{
   await page.locator('#newButton').click();freshImport();await page.locator('#file').setInputFiles({name:'sintetico.txt',mimeType:'text/plain',buffer:Buffer.from(f.payload.contentBase64,'base64')});
   await page.locator('#previewButton').click();await page.locator('#saveButton:enabled').waitFor();let releaseCommit,committed;
   const heldCommit=new Promise(resolve=>{releaseCommit=resolve;}),commitReached=new Promise(resolve=>{committed=resolve;});afterImportCommit=async()=>{committed();await heldCommit;};
-  await page.locator('#saveButton').click();await commitReached;assert.equal(f.state.writes,1);await hidden(true);await hidden(false);afterImportCommit=null;releaseCommit();
-  await page.locator('#recheckAccess').click();await page.locator('#retryButton:enabled').waitFor();assert.equal(writePosts().length,3);
-  await page.locator('#retryButton').click();await page.locator('#writeMessage').filter({hasText:'Se recuperó el recibo'}).waitFor();assert.deepEqual(writePosts()[3],writePosts()[2]);assert.equal(f.state.writes,1);
-  checks.push('hiding while the committed synthetic response is in flight withdraws its late receipt; the same voluntary retry recovers one write');
+  // Pestaña oculta (decisión 03/12): ocultar no corta la grabación en curso; termina una sola vez, sin reintento.
+  await page.locator('#saveButton').click();await commitReached;assert.equal(f.state.writes,1);await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.busy()&&!window.MuniControlPagePrivacy.withdrawn()),true);afterImportCommit=null;releaseCommit();
+  await page.locator('#savedBatchReview').waitFor({state:'visible'});await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});assert.equal(writePosts().length,3);assert.equal(f.state.writes,1);
+  assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.withdrawn()),false);
+  checks.push('hiding while the committed synthetic response is in flight lets that single write finish and show its receipt, without a retry');
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await page.locator('#recheckAccess').click();await page.locator('#entryFields:enabled').waitFor();
-  assert.equal(await page.locator('#savedBatchReview').isVisible(),false);assert.equal(await page.locator('#savedBatchLink').getAttribute('href'),null);assert.equal(writePosts().length,4);
+  assert.equal(await page.locator('#savedBatchReview').isVisible(),false);assert.equal(await page.locator('#savedBatchLink').getAttribute('href'),null);assert.equal(writePosts().length,3);
   checks.push('pagehide recovery requires a fresh selection, withdraws the receipt link and never creates a new import automatically');
-  assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.deepEqual(errors,[]);
+  // No data persists in the browser. The only allowed entry is the Novedades tab the real tab click remembers (a UI preference).
+  const stored=await page.evaluate(()=>({local:Object.entries(localStorage),session:sessionStorage.length}));assert.equal(stored.session,0);
+  assert.ok(stored.local.every(([key,value])=>key==='mc.novedades.tab'&&['cargar','fijas','otras'].includes(value)),'unexpected browser storage: '+stored.local.map(([key])=>key).join(','));
   const result={ok:true,mode:'compiled-local',checksPassed:checks.length,checks,errors,syntheticApiOnly:true,municipalWrites:0,interceptedDecisions:1,importSyntheticCommits:syntheticImportCommits,importPostAttempts:writePosts().length,publishedRouteGateReplaced:false};
   fs.writeFileSync(out+'/result.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }catch(error){fs.writeFileSync(out+'/error.txt',String(error.stack));await page?.screenshot({path:out+'/failure.png',fullPage:true});throw error;}

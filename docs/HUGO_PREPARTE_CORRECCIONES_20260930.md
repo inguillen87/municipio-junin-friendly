@@ -1,5 +1,7 @@
 # Hugo → Noelia · correcciones completas del preparte
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento local de asistencia y novedades. El preparte ya permitía revisar horas reconocidas, tope declarado y porcentaje por legajo. Al agregar la selección, el control detenía el recorrido en el primer error; el operador debía encontrar las restantes filas entre páginas y filtros.
 
 ## Comportamiento implementado

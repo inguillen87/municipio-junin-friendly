@@ -6,6 +6,7 @@ import {
   validateObservedBankFile,
 } from './payroll-bank-fixed-width-profiles.js';
 import {reviewTransfersVarFile, transfersVarObservationsCsv, TRANSFERS_VAR_PROFILE, TRANSFERS_VAR_FIELDS} from './payroll-transfers-var-review.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 export const PAYROLL_BANK_WORKBENCH_PROFILES = Object.freeze([
   Object.freeze({
@@ -180,7 +181,7 @@ export function createPayrollBankReportWorkbench(root, options = {}) {
   const state = { busy: false, diagnostic: null, epoch: 0, revoked: false };
 
   function accessRetired() {
-    return state.revoked || doc.visibilityState === 'hidden'
+    return state.revoked || pageWithdrawn(doc)
       || doc.documentElement?.getAttribute('data-mc-capability-state') === 'denied'
       || Boolean(root.closest?.('[data-mc-capability-denied="true"]'));
   }
@@ -384,11 +385,11 @@ export function createPayrollBankReportWorkbench(root, options = {}) {
     const url=URL.createObjectURL(new Blob([artifact.bytes],{type:'text/csv;charset=utf-8'})),link=doc.createElement('a');
     link.href=url;link.download=artifact.filename;link.click();URL.revokeObjectURL(url);
   });
-  doc.addEventListener?.('visibilitychange',()=>{
-    if(doc.visibilityState!=='hidden')return;
+  doc.addEventListener?.(PAGE_PRIVACY_EVENT,()=>{
+    if(!pageWithdrawn(doc))return;
     clearResult();setBusy(false);nodes.file.value='';
-    if(nodes.fileState)nodes.fileState.textContent='El archivo se retiró al ocultar la pantalla.';
-    setStatus('La revisión se retiró al ocultar la pantalla. Elegí el archivo y revisalo nuevamente.','');
+    if(nodes.fileState)nodes.fileState.textContent=pageWithdrawnMessage('Elegí el archivo de nuevo.',doc);
+    setStatus(pageWithdrawnMessage('Elegí el archivo y revisalo nuevamente.',doc),'');
   });
   function retireAccess() {
     clearResult();

@@ -1,4 +1,5 @@
 // This panel displays receipts, not a simulated heartbeat or approved attendance.
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const root=document.getElementById('pm10Reception');
 if(root){
  const $=id=>root.querySelector('[data-pm10="'+id+'"]');
@@ -38,10 +39,10 @@ if(root){
   $('checked').textContent='Consulta a la base: '+date(x.checkedAt)+'. Actualización cada 60 segundos con la página visible.';
  }
  async function refresh(){
-  if(!active||document.hidden)return;
+  if(!active||document.hidden||pageWithdrawn())return;
   const g=++generation;controller?.abort();controller=new AbortController();const current=controller;
   root.setAttribute('aria-busy','true');$('refresh').disabled=true;$('error').hidden=true;
-  try{const response=await fetch('/api/internal-attendance?resource=pm10-reception',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:AbortSignal.any([current.signal,AbortSignal.timeout(20000)])});
+  try{const response=await fetch('/api/internal-attendance?resource=pm10-reception',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Cache-Control':'no-store'},signal:AbortSignal.any([current.signal,AbortSignal.timeout(20000)])});
    if(response.status===401||response.status===403){active=false;clearInterval(timer);throw Error('Acceso no disponible. Ingresá nuevamente con un perfil autorizado.');}
    const data=await response.json();if(!response.ok||!valid(data))throw Error('No se pudo verificar la recepción. No se muestran cifras anteriores como actuales.');if(g!==generation||!active)return;render(data);
   }catch(e){if(g!==generation||current.signal.aborted)return;clear();$('state').textContent='Sin confirmación actual';$('error').textContent=e.message==='Acceso no disponible. Ingresá nuevamente con un perfil autorizado.'?e.message:'No se pudo actualizar la recepción. Reintentá para consultar el estado actual.';$('error').hidden=false;}
@@ -50,7 +51,9 @@ if(root){
  function start(){if(active)return;active=true;root.hidden=false;refresh();timer=setInterval(refresh,60000);}
  function stop(){active=false;generation++;controller?.abort();clearInterval(timer);clear();root.hidden=true;}
  $('refresh').addEventListener('click',refresh);document.addEventListener('mc:attendance-ready',start);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){generation++;controller?.abort();root.setAttribute('aria-busy','false');$('refresh').disabled=!active;}else refresh();});
+ /* Pestaña oculta: sólo se pausa el seguimiento automático; no se corta ni se borra nada. El retiro por privacidad llega por PAGE_PRIVACY_EVENT (page-privacy.js). */
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn()){generation++;controller?.abort();root.setAttribute('aria-busy','false');$('refresh').disabled=!active;}else refresh();});
  document.getElementById('logoutButton')?.addEventListener('click',stop);window.addEventListener('pagehide',stop);
  if(document.getElementById('appShell')?.hidden===false)start();
 }

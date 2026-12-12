@@ -84,7 +84,7 @@ export function accountingHistory(before, after) {
 }
 export function accountingSources(v) {
   need(salaryExact(v, ['version', 'classificationVersion', 'salaryVersion', 'agreements', 'departments', 'concepts', 'contracts']) && [v.version, v.classificationVersion, v.salaryVersion].every(salaryHash) && ['agreements', 'departments', 'concepts', 'contracts'].every(k => Array.isArray(v[k])), 'No se verificó la fuente completa de contratos y catálogos.', 'CONTRACT_INVALID');
-  need(v.agreements.length <= 1000 && v.departments.length <= 1000 && v.concepts.length <= 1000 && v.contracts.length <= ACCOUNTING_LIMITS.assignments, 'La fuente supera su capacidad; no se muestra una población parcial.', 'LIMIT');
+  need(v.agreements.length <= 1000 && v.departments.length <= 1000 && v.concepts.length <= 5000 && v.contracts.length <= ACCOUNTING_LIMITS.assignments, 'La fuente supera su capacidad; no se muestra una población parcial.', 'LIMIT');
   for (const list of ['agreements', 'departments']) {
     const seen = new Set();
     for (const r of v[list]) { need(salaryExact(r, ['code', 'label']) && code(r.code) && text(r.label, 1, 160) && !seen.has(r.code), 'No se verificaron las referencias administrativas.', 'CONTRACT_INVALID'); seen.add(r.code); }

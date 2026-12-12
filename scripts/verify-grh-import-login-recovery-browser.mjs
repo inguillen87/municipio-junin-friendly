@@ -92,7 +92,7 @@ try{
  await page.locator('#previewButton').click();await page.locator('#progress').filter({hasText:'Revisión completada'}).waitFor();
  mode='uncertain';await page.locator('#saveButton').click();await page.locator('#writeMessage').filter({hasText:'puede haberse guardado'}).waitFor();
  const original=structuredClone(commands.filter(c=>c.command==='grhPrepare'));assert.equal(original.length,1);assert.equal(f.state.writes,1);
- mode='expired';await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+ mode='expired';await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);Object.defineProperty(document,'hidden',{value:false,configurable:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
  await page.locator('#recheckAccess').click();await page.locator('#accessStatus').filter({hasText:'La sesión venció'}).waitFor();await retired();assert.equal(await login.isVisible(),true);
  mode='normal';await page.locator('#recheckAccess').click();await page.locator('#writeMessage').filter({hasText:'contenido y clave originales'}).waitFor();
  assert.deepEqual(commands.filter(c=>c.command==='grhPrepare'),original);assert.equal(await page.locator('#concept').isDisabled(),true);
@@ -104,7 +104,7 @@ try{
  initialize();mode='expired';authExpired=true;await page.goto(origin+'/importar-novedades-grh.html');await page.locator('#accessRecovery').waitFor();
  await page.locator('#recheckAccess').click();await page.locator('#accessStatus').filter({hasText:'La sesión venció'}).waitFor();assert.equal(await login.isVisible(),true);await retired();
  checks.push('Gate real sin sesión: la comprobación del servidor clasifica401 y ofrece ingreso sin conceder capacidades.');
- assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>!k.startsWith('mc.work.usage.v1:')).length+sessionStorage.length),0);
  const report={ok:true,checksPassed:checks.length,checks,errors,external,municipalRecordsUsed:false,municipalWrites:0,authenticationAutomated:false,sqlStubbed:true};
  fs.writeFileSync(path.join(out,'result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }catch(error){fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({ok:false,checks,errors,code:error.name},null,2));await page?.screenshot({path:path.join(out,'failure.png'),fullPage:true});throw error;}

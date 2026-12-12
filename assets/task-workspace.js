@@ -3,12 +3,12 @@
  * `sections` ([{label,tasks:[id…]}], label null = standalone) renders one vertical tablist per process inside a
  * collapsible details; `menu` names a sidebar menu that may adopt the whole navigation element (only the tab
  * controls move; panels, nodes and form state stay in the host). The adopter listens to municontrol:task-workspace. */
-export function taskWorkspace({host,groups,initial,aliases={},sections=null,menu=null}){
+export function taskWorkspace({host,groups,initial,aliases={},sections=null,menu=null,collapsed=[]}){
  const nav=document.createElement('nav');nav.className='task-tabs';nav.setAttribute('aria-label','Áreas de trabajo');
  const panels=new Map(),buttons=new Map(),lists=[],members=new Map(),slots=new Map(),sectionOf=new Map();
  const tablist=label=>{const list=document.createElement('div');list.setAttribute('role','tablist');list.setAttribute('aria-label',label);if(sections)list.setAttribute('aria-orientation','vertical');members.set(list,[]);lists.push(list);list.addEventListener('keydown',event=>move(list,event));return list;};
  if(sections)for(const section of sections){
-  let details=null;if(section.label!==null){details=document.createElement('details');details.className='task-section';details.open=true;const summary=document.createElement('summary');summary.textContent=section.label;details.append(summary);}
+  let details=null;if(section.label!==null){details=document.createElement('details');details.className='task-section';details.open=!collapsed.includes(section.label);const summary=document.createElement('summary');summary.textContent=section.label;details.append(summary);}
   const list=tablist(section.label??'Elegir tarea');(details??nav).append(list);if(details)nav.append(details);
   for(const id of section.tasks){if(slots.has(id))throw Error('taskWorkspace: tarea repetida en secciones: '+id);slots.set(id,{list,details});}
  }
@@ -35,7 +35,10 @@ export function taskWorkspace({host,groups,initial,aliases={},sections=null,menu
   roving(id);const section=sectionOf.get(id);if(section&&!section.open)section.open=true;
   host.dataset.activeTask=id;
   if(history){if(location.hash!=='#'+id)window.history.pushState(null,'','#'+id);if(nav.parentElement===host)nav.scrollIntoView({block:'nearest',behavior:'instant'});else host.scrollIntoView({block:'start',behavior:'instant'})}
-  host.dispatchEvent(new CustomEvent('taskchange',{detail:{id},bubbles:true}));return true;
+  host.dispatchEvent(new CustomEvent('taskchange',{detail:{id},bubbles:true}));
+  // A withdrawal notice written while the task was hidden is noise once it is shown again: clear text-only status lines.
+  for(const line of panels.get(id).querySelectorAll?.('[role=status],[aria-live]')??[])if(!line.children.length&&/al cambiar de tarea/.test(line.textContent))line.textContent='';
+  return true;
  }
  function fromHash(){
   let key;try{key=decodeURIComponent(location.hash.slice(1))}catch{key=''}
