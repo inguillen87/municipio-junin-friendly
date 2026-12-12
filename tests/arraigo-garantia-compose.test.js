@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import docentes from '../assets/docentes-2026-11-data.js';
-import {garantiaSalaryItems, garantiaProgram, garantiaParameters, arraigoPercent, arraigoNoveltyRows, arraigoPeople, impliedArraigoPercent, completedYears, previousMonth,
+import {garantiaSalaryItems, garantiaProgram, garantiaGuard, garantiaParameters, arraigoPercent, arraigoNoveltyRows, arraigoPeople, impliedArraigoPercent, completedYears, previousMonth,
   GARANTIA_AGOSTO_2026, GARANTIA_PARAMETER, GARANTIA_AUX, GARANTIA_POLICY} from '../assets/arraigo-garantia-compose.js';
 import {salaryItems} from '../assets/native-salary-catalog-model.js';
 import {validateOwnPayrollRulePeriods} from '../assets/own-payroll-engine.js';
@@ -77,15 +77,16 @@ test('garantía C5 (Jardines): mínimo del tramo × días trabajados / 30 − br
 
 test('garantía C5: el tramo de antigüedad elige el mínimo (11→1, 12→2, 17→3, 20→4, 24 y 31→5)', () => {
   const {definition} = composed();
-  const at = years => [evaluateRule(definition, '5', '195', {inputs: teacherInputs('5', {years})}), evaluateRule(definition, '5', '199', {inputs: teacherInputs('5', {years})})];
-  assert.deepEqual(at(0), ['835082.00', '0.00']);
-  assert.deepEqual(at(11), ['835082.00', '0.00']);
-  assert.deepEqual(at(12), ['841482.00', '0.00']);
-  assert.deepEqual(at(16), ['841482.00', '0.00']);
-  assert.deepEqual(at(17), ['847782.00', '0.00']);
-  assert.deepEqual(at(20), ['0.00', '1046644.44']);
-  assert.deepEqual(at(24), ['0.00', '1054298.77']);
-  assert.deepEqual(at(31), ['0.00', '1054298.77']);
+  const concepts = {1: '1000.00'};
+  const at = years => [evaluateRule(definition, '5', '195', {inputs: teacherInputs('5', {years}), concepts}), evaluateRule(definition, '5', '199', {inputs: teacherInputs('5', {years}), concepts})];
+  assert.deepEqual(at(0), ['834272.00', '0.00']);
+  assert.deepEqual(at(11), ['834272.00', '0.00']);
+  assert.deepEqual(at(12), ['840672.00', '0.00']);
+  assert.deepEqual(at(16), ['840672.00', '0.00']);
+  assert.deepEqual(at(17), ['846972.00', '0.00']);
+  assert.deepEqual(at(20), ['0.00', '1045644.44']);
+  assert.deepEqual(at(24), ['0.00', '1053298.77']);
+  assert.deepEqual(at(31), ['0.00', '1053298.77']);
 });
 
 test('garantía horas cátedra: mínimo único × horas semanales / 18; la J42 suma el ítem aula como su planilla, la repartición 35 lo resta', () => {
@@ -105,7 +106,7 @@ test('garantía horas cátedra: mínimo único × horas semanales / 18; la J42 s
 test('garantía: sin mínimo aprobado para el mes la regla no supone cero', () => {
   const {definition} = composed();
   const inputs = teacherInputs('5'); delete inputs.garantia195Minimo1;
-  assert.throws(() => evaluateRule(definition, '5', '195', {inputs}), e => /entrada/i.test(e.message));
+  assert.throws(() => evaluateRule(definition, '5', '195', {inputs, concepts: {1: '1000.00'}}), e => /entrada/i.test(e.message));
   assert.throws(() => garantiaProgram(baseDefinition(), {period: '2026-11'}), /empieza en 2026-11/);
   assert.throws(() => garantiaProgram(baseDefinition(), {period: '12-2026'}), /mes/);
 });
@@ -150,4 +151,19 @@ test('arraigo: une el legajo de Jardines con el segundo legajo J42 de la misma p
   assert.deepEqual(people.map(p => [p.sourceLegajo, p.target?.legajo ?? null, p.targets, p.years, p.previousPercent]), [['10', '20', 1, 8, 45], ['11', null, 0, null, null]], 'el legajo 12 es J42: no es de Jardines');
   assert.equal(impliedArraigoPercent(lines('100000.00', '0', '0', '20000.00'), [{code: '97', amount: '25000.00'}]), 45);
   assert.equal(impliedArraigoPercent(lines('100000.00', '0', '0', '0'), []), null);
+});
+
+test('garantía: sin bruto sujeto a garantía no se paga (segundo legajo que sólo cobra arraigo); las reglas viejas se corrigen', () => {
+  const {definition} = composed();
+  for (const years of [0, 22]) for (const code of ['195', '199']) assert.equal(evaluateRule(definition, '5', code, {inputs: teacherInputs('5', {years})}), '0.00');
+  assert.equal(evaluateRule(definition, '5', '195', {inputs: teacherInputs('5', {novelty195: '500.00'})}), '500.00', 'la novedad del mes sigue mandando');
+  assert.deepEqual(garantiaGuard(definition).changed, [], 'un programa nuevo ya trae la condición');
+  // Programa aprobado antes de la corrección: 195/199 sin la condición.
+  const old = structuredClone(definition);
+  for (const r of old.rules) if (['195', '199'].includes(r.code) && r.validUntil == null && r.expression.else?.op === 'choose' && r.expression.else.condition.left?.code === GARANTIA_AUX.base) r.expression.else = r.expression.else.then;
+  assert.equal(evaluateRule(old, '5', '195', {inputs: teacherInputs('5')}), '835082.00', 'antes pagaba el mínimo entero');
+  const fixed = garantiaGuard(old);
+  assert.deepEqual(fixed.changed, ['C5 195', 'C5 199', 'C12 195', 'C13 195', 'C14 195']);
+  assert.deepEqual(fixed.definition, definition);
+  assert.equal(old.rules.length, fixed.definition.rules.length);
 });

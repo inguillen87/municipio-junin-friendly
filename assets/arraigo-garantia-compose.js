@@ -125,6 +125,22 @@ function dependsOn(rules, start, targets) {
   return false;
 }
 
+const hasGarantiaBase = () => cmp(aux(GARANTIA_AUX.base), 'gt', lit('money', '0'));
+const isGarantiaGuard = x => x?.op === 'choose' && JSON.stringify(x.condition) === JSON.stringify(hasGarantiaBase());
+/**
+ * Reglas 195/199 ya aprobadas sin la condición «hay bruto sujeto a garantía»: se la agrega (misma vigencia, mismo cálculo
+ * para quien tiene cargo). Devuelve el programa nuevo y los convenios tocados; si no hay nada que cambiar, `changed` vacío.
+ */
+export function garantiaGuard(definition) {
+  const def = structuredClone(definition), changed = [];
+  for (const r of def.rules) {
+    if (!GARANTIA_AGREEMENTS.includes(r.agreementCode) || !['195', '199'].includes(r.code) || r.validUntil != null) continue;
+    const e = r.expression;
+    if (e?.op !== 'choose' || !JSON.stringify(e.else).includes('"' + GARANTIA_AUX.difference + '"') || isGarantiaGuard(e.else)) continue;
+    e.else = choose(hasGarantiaBase(), e.else, lit('money', '0')); changed.push('C' + r.agreementCode + ' ' + r.code);
+  }
+  return {definition: def, changed};
+}
 /** Programa: 195 (y 199 del convenio 5) calculados desde `period`, con la novedad del mes como prioridad. */
 export function garantiaProgram(definition, {period, agreements = GARANTIA_AGREEMENTS, policy = GARANTIA_POLICY} = {}) {
   if (!month(period)) fail('GARANTIA_PERIOD', 'Indicá el mes desde el que se calcula la garantía.');
@@ -163,6 +179,9 @@ export function garantiaProgram(definition, {period, agreements = GARANTIA_AGREE
     const ref = t => ('Garantía provincial docente C' + a + ' desde ' + period + ' (' + pol.sheet + '): ' + t).slice(0, 180).trim();
     const mk = (code, nature, expression, t) => ({code, unit: 'money', nature, rounding: {mode: 'half_up', precision: 2}, validFrom: period, expression, validUntil: null, agreementCode: a, ruleReference: ref(t), liquidationTypes: ['monthly']});
     const positive = cmp(aux(GARANTIA_AUX.difference), 'gt', lit('money', '0'));
+    // Sin bruto sujeto a garantía no hay garantía: el segundo legajo de una docente (el que sólo cobra el arraigo 97) no
+    // tiene cargo propio y, sin esta condición, recibiría el mínimo entero.
+    const guarded = x => choose(hasGarantiaBase(), x, lit('money', '0'));
     const remunerative = cmp(years, 'ge', lit('units', String(GARANTIA_REMUNERATIVE_FROM_YEARS)));
     const fromNovelty = (n, otherwise) => choose(cmp(input(n.presence, 'coefficient'), 'ne', lit('coefficient', '0')), input(n.amount, 'money'), otherwise);
     const net = bin('multiply', aux(GARANTIA_AUX.difference), input(KEY.coefficient, 'coefficient'));
@@ -170,8 +189,8 @@ export function garantiaProgram(definition, {period, agreements = GARANTIA_AGREE
       mk(GARANTIA_AUX.base, 'auxiliary', sumOf(baseNodes), 'bruto sujeto a garantía = 993 sin ítem aula' + (pol.itemAula === 'suma' ? ' (la planilla J42 lo suma)' : '') + ', 49, 168, 90, 97, 199 ni retroactivos'),
       mk(GARANTIA_AUX.minimum, 'auxiliary', bin('multiply', tramoValue, proportion), pol.proportion === 'days' ? 'mínimo del tramo de antigüedad × (30 − inasistencias) / 30' : 'mínimo × horas semanales / 18'),
       mk(GARANTIA_AUX.difference, 'auxiliary', bin('subtract', aux(GARANTIA_AUX.minimum), aux(GARANTIA_AUX.base)), 'mínimo proporcional − bruto sujeto a garantía'),
-      mk('195', r195.nature, fromNovelty(n195, choose(positive, pol.remunerativeClause ? choose(remunerative, lit('money', '0'), net) : net, lit('money', '0'))), 'diferencia × coeficiente neto; la novedad del mes, si la hay, manda')];
-    if (pol.remunerativeClause) added.push(mk('199', r199.nature, fromNovelty(n199, choose(positive, choose(remunerative, aux(GARANTIA_AUX.difference), lit('money', '0')), lit('money', '0'))), 'cláusula 199: 20 años o más, diferencia remunerativa sin coeficiente; la novedad manda'));
+      mk('195', r195.nature, fromNovelty(n195, guarded(choose(positive, pol.remunerativeClause ? choose(remunerative, lit('money', '0'), net) : net, lit('money', '0')))), 'diferencia × coeficiente neto; la novedad del mes, si la hay, manda')];
+    if (pol.remunerativeClause) added.push(mk('199', r199.nature, fromNovelty(n199, guarded(choose(positive, choose(remunerative, aux(GARANTIA_AUX.difference), lit('money', '0')), lit('money', '0')))), 'cláusula 199: 20 años o más, diferencia remunerativa sin coeficiente; la novedad manda'));
     for (const old of [r195, r199].filter(Boolean)) {
       if (old.validFrom === period) fail('GARANTIA_RULE', 'La regla ' + old.code + ' del convenio ' + a + ' empieza en ' + period + ': no se puede cerrar en el mes anterior.');
       if (old.validUntil != null) fail('GARANTIA_RULE', 'La regla ' + old.code + ' del convenio ' + a + ' ya tiene fin de vigencia.');

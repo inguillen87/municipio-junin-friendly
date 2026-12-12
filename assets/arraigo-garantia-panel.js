@@ -9,7 +9,7 @@ import {ownProgramBootstrap, ownProgramCommand} from './own-payroll-program-mode
 import {ownNoveltyBootstrap, prepareOwnNoveltyReview} from './own-payroll-novelties-model.js';
 import {postOwnProgramCommand, ownProgramSender} from './own-program-proposal-parts.js';
 import {cardWhat, plainError, loadedNoveltyLot, NEXT_APPROVE, cardOutcome} from './card-plain.js';
-import {garantiaSalaryItems, garantiaProgram, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
+import {garantiaSalaryItems, garantiaProgram, garantiaGuard, garantiaParameters, arraigoPeople, arraigoNoveltyRows, previousMonth,
   GARANTIA_TRAMOS, GARANTIA_AGOSTO_2026, GARANTIA_AUX} from './arraigo-garantia-compose.js';
 
 async function getJson(url) {
@@ -42,6 +42,13 @@ export async function garantiaStep(period, values) {
     await post('/api/internal-native-salary', salaryCommand({command: 'propose', scopeVersion: salary.scopeVersion, baseVersion: salary.catalog.version, classificationVersion: salary.classification.version, proposalId: null, proposalSha256: null,
       items: next.items, reviewConfirmed: false, reason: 'Garantía provincial docente desde ' + period + ': mínimos garantizados por tramo y coeficiente neto ' + values.coefficient + ' como parámetros (antes en la planilla 195 de la oficina).'}));
     return {step: 'salary', text: 'paso 1 de 2: se prepararon ' + next.report.parametersAdded + ' mínimos y coeficientes y ' + next.report.definitionsAdded + ' conceptos en el maestro salarial.'};
+  }
+  const guard = garantiaGuard(def);
+  if (guard.changed.length) {
+    if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'la corrección de la garantía ya está preparada y espera aprobación.'};
+    await postOwnProgramCommand(ownProgramCommand({command: 'propose', scopeVersion: programme.scopeVersion, baseVersion: programme.program.version, salaryVersion: programme.salaryCatalog.version, proposalId: null, proposalSha256: null,
+      program: guard.definition, reviewConfirmed: false, reason: 'Garantía provincial docente: sin bruto sujeto a garantía no se paga (el segundo legajo que sólo cobra arraigo recibía el mínimo entero). Reglas: ' + guard.changed.join(', ') + '.'}, programme.salaryCatalog.items), {send: ownProgramSender()});
+    return {step: 'program', text: 'se preparó una corrección de la garantía: quien no tiene cargo en ese legajo (sólo cobra arraigo) no recibe garantía. Falta que otra persona la apruebe.'};
   }
   if (def.rules.some(r => r.code === GARANTIA_AUX.difference && r.validUntil == null)) return {step: 'done', text: 'al día: el maestro tiene los mínimos de ' + period + ' y las reglas ya calculan la garantía. Cuando la DGE cambie el mínimo, cargá el mes nuevo acá.'};
   if (programme.proposals.some(p => p.status === 'pending' && p.baseVersion === programme.program.version)) return {step: 'wait', text: 'la regla de la garantía ya está preparada y espera aprobación.'};
