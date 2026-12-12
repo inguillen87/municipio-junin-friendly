@@ -134,7 +134,7 @@ test('login conserva deep links internos y rechaza destinos externos', () => {
 
 test('login permite solicitar y verificar email MFA sin reemplazar TOTP ni recovery', () => {
   const html = parseInlineScripts('login.html');
-  assert.match(html, /<div class="email-mfa-card">[\s\S]+id="requestEmailMfaButton"[^>]*>Recibir un código nuevo por correo<\/button>/);
+  assert.match(html, /<div class="email-mfa-card" id="emailMfaCard">[\s\S]+id="requestEmailMfaButton"[^>]*>Recibir un código nuevo por correo<\/button>/);
   assert.match(html, /Los códigos de correos anteriores no sirven en otra sesión/);
   assert.match(html, /id="mfaInputLabel">Código de la aplicación autenticadora<\/label>/);
   assert.match(html, /No pegues aquí un código recibido por correo/);
