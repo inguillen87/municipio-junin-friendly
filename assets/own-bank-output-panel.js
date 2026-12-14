@@ -11,6 +11,8 @@ import {OFFICE_BANK_OUTPUTS,officeBankOutput} from './own-bank-output-office.js'
 import {ownReadInOrder,ownWaitText} from './own-payroll-read-pool.js';
 import {ownReceiptMonth,ownReceiptPeriodGroups} from './own-payroll-receipt-month.js';
 import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
+import {bankPackPlan,buildBankPack,bankPackPreviousWeekday} from './own-bank-output-month-pack.js';
+import {ackDone} from './action-ack.js';
 const displayControlMoney=value=>value===null?'No evaluable en centavos':formatOwnRunDecimal(bankControlMoney(value));
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export function mountOwnBankOutput(host) {
@@ -87,6 +89,64 @@ export function mountOwnBankOutput(host) {
   $('fields').addEventListener('input',e=>invalidate('Cambió un dato declarado. Revisá nuevamente.',{clearCatalog:e.target===$('period')}));$('batch').addEventListener('change',()=>invalidate('Cambió la emisión. Revisá su conjunto completo.'));$('confirm').addEventListener('change',controls);$('search').addEventListener('input',()=>{page=1;rows();});$('prev').addEventListener('click',()=>{page--;rows();});$('next').addEventListener('click',()=>{page++;rows();});
   const hidden=()=>{if(pageWithdrawn())invalidate(pageWithdrawnMessage(),{sensitive:true});else controls();},task=e=>{active=e.detail?.id==='banco';if(!active)invalidate('Se retiraron los datos al cambiar de tarea.',{sensitive:true});else controls();},logout=()=>invalidate('Se retiraron los datos al cerrar sesión.',{sensitive:true}),revoke=e=>{const caps=ownRunEventCapabilities(e.detail?.tenantCapabilities);if(!hasOwnRunAccess(caps,BANK_OUTPUT_READ))invalidate('Se retiraron los datos por cambio de permisos.',{sensitive:true});else if(access){access.caps=caps;controls();}};
   document.addEventListener(PAGE_PRIVACY_EVENT,hidden);document.addEventListener('taskchange',task);document.addEventListener('municontrol:capabilities-ready',revoke);document.getElementById('logoutButton')?.addEventListener('click',logout);
+  // ── «Todos los archivos del banco»: el camino principal. Lee el mes una sola vez y arma todo en un ZIP. ──
+  {
+    const pack=node('section');pack.className='bo-pack';pack.setAttribute('aria-labelledby','boPackTitle');
+    pack.innerHTML=`<h3 id="boPackTitle">Armar todos los archivos del banco</h3>
+<p class="bo-pack-lead">Un solo botón arma todo lo que la oficina manda cada mes: Banco Nación (GT_PAGOS por jurisdicción), Credicoop (acreditación y control), Transferencias varias, Santander, Tribunal de Cuentas y la planilla de control general. Se descargan juntos en un ZIP.</p>
+<div class="bo-grid"><label>Mes<input type="month" data-pk-period min="2000-01" max="2099-12"></label>
+<label>Día en que se acredita el sueldo<input type="date" data-pk-credit></label>
+<label>Compensación Banco Nación (día hábil anterior)<input type="date" data-pk-comp></label>
+<label>Primer número de envío del día (Nación)<input data-pk-send inputmode="numeric" maxlength="6" value="1"></label>
+<label>CBU de la cuenta municipal en Banco Nación<input data-pk-cbu inputmode="numeric" maxlength="22" autocomplete="off" placeholder="22 números, empieza con 011"></label>
+<label>Convenio Banco Nación<input data-pk-agreement inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Como figura en el GT_PAGOS"></label></div>
+<p class="bo-pack-hint">El CBU y el convenio son los mismos todos los meses: están en la primera línea del GT_PAGOS que manda hoy la oficina. Por seguridad no se guardan en el navegador.</p>
+<label class="bo-check"><input type="checkbox" data-pk-ok>Las dos fechas son días hábiles para el banco.</label>
+<div class="bo-actions"><button type="button" class="bo-primary bo-pack-go" data-pk-go>Armar todos los archivos</button></div>
+<p data-pk-status role="status" aria-live="polite" hidden></p><div data-pk-result hidden></div>`;
+    host.querySelector('header').after(pack);
+    // Lo de siempre (un archivo por vez) queda plegado debajo, para casos especiales.
+    const older=node('details');older.className='bo-older';older.append(node('summary','Un archivo por vez (casos especiales)'));
+    for(const el of [...host.children])if(el!==pack&&el.tagName!=='HEADER')older.append(el);
+    host.append(older);
+    const q=k=>pack.querySelector('[data-pk-'+k+']');
+    const now=new Date(),prev=new Date(Date.UTC(now.getFullYear(),now.getMonth(),1));q('period').value=(now.getDate()<=20?new Date(Date.UTC(prev.getUTCFullYear(),prev.getUTCMonth()-1,1)):prev).toISOString().slice(0,7);
+    q('credit').addEventListener('change',()=>{try{if(q('credit').value)q('comp').value=bankPackPreviousWeekday(q('credit').value);}catch{}});
+    const say=(text,state='neutral')=>{q('status').hidden=false;q('status').textContent=text;q('status').dataset.state=state;};
+    q('go').addEventListener('click',()=>perform(async valid=>{
+      const period=q('period').value,cbu=q('cbu').value.replace(/\D/g,''),agreement=q('agreement').value.replace(/\D/g,'');
+      const plan=bankPackPlan({period,creditDate:q('credit').value,compensationDate:q('comp').value,calendarConfirmed:q('ok').checked,payerCbu:cbu,agreementCode:agreement,firstSendNumber:q('send').value||'1'});
+      q('result').hidden=true;q('result').replaceChildren();q('go').disabled=true;
+      try{
+        say('Buscando los recibos aprobados de '+period+'…');
+        const groups=ownReceiptPeriodGroups(await readMonth(period));
+        if(!groups.length)throw Error('No hay recibos conservados de '+period+'. Primero emití los recibos del mes y que otra persona los apruebe.');
+        const group=groups[0];
+        if(group.approvedCount<group.emissions.length)throw Error('Faltan aprobar '+(group.emissions.length-group.approvedCount)+' de '+group.emissions.length+' partes de los recibos de '+period+'. Las aprueba otra persona desde Recibos → Mes entero.');
+        const parts=[];
+        for(const [i,emission]of group.emissions.entries()){say('Leyendo los recibos: parte '+(i+1)+' de '+group.emissions.length+'…');let part=verifiedParts.get(emission.id);if(!part||!samePart(part,emission)){part=await bankReceiptPart((await json('/api/internal-own-payroll-receipts?'+new URLSearchParams({resource:'batch',id:emission.id}),OWN_RECEIPT_MAX_BYTES)).data);verifiedParts.set(emission.id,part);}parts.push(part);if(!valid())return;}
+        say('Leyendo las cuentas bancarias aprobadas…');const accounts=(await json('/api/internal-own-bank-accounts?resource=bootstrap',BANK_ACCOUNTS_MAX_BYTES)).data;
+        const sources=parts[0].sources;if(!Array.isArray(sources)||sources.length>1000)throw Error('No se pudo verificar el alcance de los cierres.');
+        const t0=Date.now();
+        const closes=await ownReadInOrder(sources,async source=>bankClosePart(await closeGroup(source.id)),{onDone:(done,all)=>{const left=done?Math.round((Date.now()-t0)/done*(all-done)/60000):null;say('Leyendo los cierres del mes: '+done+' de '+all+(left?' · faltan unos '+left+' min':'')+'. Podés seguir trabajando en otra pestaña.');}});
+        if(!valid())return;
+        const out=await buildBankPack(parts,accounts,closes,plan,{period,onStep:(i,n,label)=>say('Armando '+label+' ('+(i+1)+' de '+n+')…')});
+        await session();if(!valid())return;
+        const box=q('result');box.hidden=false;
+        if(out.zip){save({bytes:out.zip.bytes,filename:out.zip.name},'application/zip');}
+        const h=node('h4',out.zip?'✔ Listo: se descargó «'+out.zip.name+'» con '+out.files.length+' archivos':'No se pudo armar ningún archivo');box.append(h);
+        if(out.summary)box.append(node('p',out.summary));
+        const ul=node('ul');for(const f of out.files)ul.append(node('li',f.name+' · '+f.count+(f.count===1?' persona':' personas')));box.append(ul);
+        if(out.empty.length)box.append(node('p','Sin personas este mes: '+out.empty.join(', ')+'.'));
+        if(out.blocked.length){const w=node('div');w.className='bo-pack-blocked';w.append(node('h4','No se armaron (hay algo para corregir antes):'));for(const b of out.blocked){const d=node('details');d.open=true;d.append(node('summary',b.label));const l=node('ul');for(const p of b.problems)l.append(node('li',p));d.append(l);w.append(d);}box.append(w);}
+        for(const f of out.files)f.bytes.fill(0);out.zip?.bytes.fill(0);
+        if(out.zip){say('Listo. Los archivos están en tu carpeta de Descargas.','neutral');ackDone('Archivos del banco descargados',out.zip.name+' · '+out.files.length+' archivos');}else say('No se armó ningún archivo. Mirá abajo qué falta corregir.','warning');
+        box.scrollIntoView({behavior:'smooth',block:'start'});
+      }finally{q('go').disabled=false;}
+    }));
+    // perform() muestra los errores en el estado general, que ahora está plegado: se repiten acá.
+    new MutationObserver(()=>{const g=$('status');if(g.dataset.state==='error')say(g.textContent,'error');}).observe($('status'),{childList:true,characterData:true,subtree:true,attributes:true});
+  }
   const poll=setInterval(()=>{if(live()&&!busy&&access)perform(async()=>{});},60000);
   window.addEventListener('pagehide',()=>{stopped=true;active=false;invalidate('Página cerrada.',{sensitive:true});clearInterval(poll);document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);document.removeEventListener('taskchange',task);document.removeEventListener('municontrol:capabilities-ready',revoke);document.getElementById('logoutButton')?.removeEventListener('click',logout);},{once:true});controls();
 }

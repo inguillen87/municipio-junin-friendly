@@ -396,6 +396,7 @@ const shellFiles = [
   'assets/own-bank-output-htc.js',
   'assets/own-bank-output-general.js',
   'assets/own-bank-output-office.js',
+  'assets/own-bank-output-month-pack.js',
   'assets/own-bank-output-panel.js',
   'assets/own-bank-output-panel.css',
   'assets/own-payroll-accounting-panel.js',
