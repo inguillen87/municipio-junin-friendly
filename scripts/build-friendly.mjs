@@ -506,6 +506,8 @@ const shellFiles = [
   'assets/payroll-batch-calc-model.js',
   'assets/payroll-batch-calc.js',
   'assets/payroll-batch-calc.css',
+  'assets/month-next-step.css',
+  'assets/month-next-step.js',
   'assets/native-employee-create.css',
   'assets/native-employment-catalog.js',
   'assets/native-employment-catalog.css',

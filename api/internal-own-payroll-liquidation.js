@@ -48,9 +48,10 @@ export function createOwnLiquidationHandler(deps={}){
    // tarjeta agrupe por el convenio real del mes y no por el del padrón.
    else if(q.resource==='classifications'&&Object.keys(q).sort().join('|')==='period|resource'){if(!/^(19|20)[0-9]{2}-(0[1-9]|1[0-2])$/.test(q.period))liquidationFail('QUERY_INVALID',400,'Período inválido.');operation='classifications';input={period:q.period};}
    else if(q.resource==='states'&&Object.keys(q).sort().join('|')==='id|resource'){operation='states';input={id:q.id};}
+   else if(q.resource==='month'&&Object.keys(q).sort().join('|')==='liquidationType|period|resource'){if(!/^(19|20)[0-9]{2}-(0[1-9]|1[0-2])$/.test(q.period)||!['monthly','first_fortnight','sac','vacation','supplementary','final','other'].includes(q.liquidationType))liquidationFail('QUERY_INVALID',400,'Mes o tipo inválido.');operation='month';input={period:q.period,liquidationType:q.liquidationType};}
    else if(q.resource==='attempt'&&Object.keys(q).sort().join('|')==='key|resource'){operation='attempt';input={key:q.key};}
    else liquidationFail('QUERY_INVALID',400,'Consulta inválida.');
-   const required=operation==='bootstrap'||operation==='classifications'?OWN_LIQ_READ:OWN_LIQ_NOMINAL;
+   const required=operation==='bootstrap'||operation==='classifications'||operation==='month'?OWN_LIQ_READ:OWN_LIQ_NOMINAL;
    const accessOptions={env,requiredCapabilities:required,capabilityMode:'all',requireDataPlaneReady:true,requireCertifiedDataBinding:true,allowLegacy:false};
    const assertAccess=a=>{if(a.mode!=='managed'||a.principal?.tenant?.source!=='membership'||!principalHasCapabilities(a.principal,required))liquidationFail('FORBIDDEN',403,'La membresía no permite consultar estas liquidaciones.');};
    access=await authorize(req,res,accessOptions);if(!access)return;assertAccess(access);

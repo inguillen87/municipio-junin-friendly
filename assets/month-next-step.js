@@ -1,0 +1,98 @@
+// «Tu próximo paso»: arriba de Liquidaciones, el mes en una línea y un solo botón con lo que falta.
+// Lee el estado del mes en una consulta liviana (327: sólo cuentas por convenio) y elige el paso:
+//   nada calculado → Calcular · calculado sin confirmar → Confirmar · confirmado sin cerrar → Cerrar · todo cerrado → Recibos y banco.
+// El botón abre la tarea con mes, tipo y «todos los convenios» ya elegidos, y la búsqueda arranca sola.
+import {periodName} from './period-carry-forward.js';
+import {countWords} from './count-words.js';
+
+const LIQ = '/api/internal-own-payroll-liquidation';
+const node = (tag, text, className) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (className) n.className = className; return n; };
+const nice = s => String(s ?? '').toLowerCase().replace(/(^|[\s.(])([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
+const int = v => Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : 0;
+
+async function getJson(url, signal) {
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal });
+  let value = null; try { value = await response.json(); } catch { /* cuerpo incompleto */ }
+  if (!response.ok || value?.ok !== true) throw Object.assign(Error(response.status === 401 ? 'La sesión venció. Volvé a ingresar.' : value?.error || 'No se pudo leer el estado del mes.'), { status: response.status });
+  return value.data;
+}
+
+/** Último mes con liquidación mensual calculada; si no hay ninguna, el mes en curso. */
+export function nextStepPeriod(runs, today = new Date()) {
+  const monthly = (Array.isArray(runs) ? runs : []).filter(r => r?.liquidationType === 'monthly' && /^\d{4}-\d{2}$/.test(r?.period ?? ''));
+  if (monthly.length) return monthly.reduce((m, r) => (r.period > m ? r.period : m), '');
+  return today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+}
+
+/** Qué paso sigue, a partir del estado del mes. Puro: se prueba sin red. */
+export function nextStepFor(status) {
+  const people = int(status?.people), calc = int(status?.calculatedPending), mine = int(status?.calculatedPendingMine), open = int(status?.confirmedOpen), closed = int(status?.closed);
+  const agreements = (Array.isArray(status?.agreements) ? status.agreements : []).map(a => ({ name: nice(a?.agreement || 'Sin convenio del mes'), people: int(a?.people), calc: int(a?.calculatedPending), open: int(a?.confirmedOpen), closed: int(a?.closed) }));
+  const name = periodName(status?.period ?? ''), month = name.charAt(0).toUpperCase() + name.slice(1);
+  if (!int(status?.runs) || !people) return { step: 'calc', tone: 'todo', title: month + ': todavía no se calculó', text: 'Empezá por calcular los sueldos del mes. Podés hacerlo convenio por convenio o todos juntos.', action: 'Calcular ' + month, task: 'calc', list: [] };
+  if (calc) {
+    const waiting = mine === calc;
+    return { step: 'confirm', tone: waiting ? 'wait' : 'todo', title: 'Falta confirmar ' + countWords(calc, 'persona', 'personas'), list: agreements.filter(a => a.calc).map(a => [a.name, a.calc]),
+      text: waiting ? 'Lo calculaste vos: lo tiene que confirmar otra persona. Cuando entre, le aparece en «Para aprobar».' : 'Revisá los totales y confirmalo. Lo que calculaste vos lo confirma otra persona.',
+      action: waiting ? null : 'Confirmar ' + countWords(calc, 'persona', 'personas'), task: 'confirm' };
+  }
+  if (open) return { step: 'close', tone: 'todo', title: 'Falta cerrar ' + countWords(open, 'persona', 'personas'), list: agreements.filter(a => a.open).map(a => [a.name, a.open]),
+    text: 'Ya está todo confirmado. Al cerrar se pueden emitir los recibos y el archivo del banco.', action: 'Cerrar ' + countWords(open, 'persona', 'personas'), task: 'close' };
+  return { step: 'done', tone: 'done', title: '✔ ' + month + ' está cerrado: ' + countWords(closed, 'persona', 'personas'), text: 'Ya podés emitir los recibos y el archivo del banco.', action: 'Emitir recibos', task: 'recibos', second: ['Archivo del banco', 'banco'], list: [] };
+}
+
+export function mountMonthNextStep(host, { openTask, onTask } = {}) {
+  const href = new URL('month-next-step.css', import.meta.url).href;
+  if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
+  host.className = 'mc-next-step';
+  host.setAttribute('aria-live', 'polite');
+  let controller = null, current = null;
+  const paint = (status, error) => {
+    host.replaceChildren();
+    const head = node('div', null, 'mc-next-head'); head.append(node('p', 'Tu próximo paso', 'mc-next-eyebrow'));
+    const again = node('button', 'Actualizar', 'mc-next-refresh'); again.type = 'button'; again.addEventListener('click', () => load()); head.append(again);
+    host.append(head);
+    if (error) { host.dataset.tone = 'error'; host.append(node('h3', 'No se pudo leer cómo va el mes'), node('p', error, 'mc-next-text')); return; }
+    if (!status) { host.dataset.tone = 'loading'; host.append(node('h3', 'Mirando cómo va el mes…'), node('p', 'Tarda unos segundos.', 'mc-next-text')); return; }
+    const step = nextStepFor(status); current = { ...step, period: status.period, type: status.liquidationType }; host.dataset.tone = step.tone;
+    host.append(node('h3', step.title), node('p', step.text, 'mc-next-text'));
+    const people = int(status.people);
+    if (people) {
+      const bar = node('div', null, 'mc-next-bar'); bar.setAttribute('role', 'img');
+      const parts = [['closed', int(status.closed), 'cerradas'], ['open', int(status.confirmedOpen), 'confirmadas sin cerrar'], ['calc', int(status.calculatedPending), 'calculadas sin confirmar']];
+      bar.setAttribute('aria-label', parts.filter(p => p[1]).map(p => p[1] + ' ' + p[2]).join(', '));
+      for (const [kind, n] of parts) if (n) { const seg = node('span', null, 'is-' + kind); seg.style.flexGrow = String(n); bar.append(seg); }
+      const legend = node('p', null, 'mc-next-legend');
+      for (const [kind, n, label] of parts) if (n) { const item = node('span', null, 'is-' + kind); item.append(node('b', String(n)), ' ' + label); legend.append(item); }
+      host.append(bar, legend);
+    }
+    if (step.list.length) {
+      const list = node('ul', null, 'mc-next-list');
+      for (const [name, n] of step.list) { const li = node('li'); li.append(node('span', name), node('b', String(n))); list.append(li); }
+      host.append(list);
+    }
+    const actions = node('div', null, 'mc-next-actions');
+    if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
+    if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1])); actions.append(b); }
+    if (actions.childElementCount) host.append(actions);
+  };
+  const act = task => {
+    if (!current) return;
+    if (['calc', 'confirm', 'close'].includes(task)) openTask?.(task, current.period, current.type, '*');
+    else onTask?.(task);
+  };
+  async function load() {
+    controller?.abort(); controller = new AbortController(); const signal = controller.signal; paint(null);
+    try {
+      const boot = await getJson(LIQ + '?resource=bootstrap', signal);
+      const period = nextStepPeriod(boot?.runs);
+      const status = await getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period, liquidationType: 'monthly' }), signal);
+      if (!signal.aborted) paint(status);
+    } catch (e) { if (!signal.aborted) paint(null, e?.status === 401 ? 'La sesión venció. Volvé a ingresar.' : e?.status === 404 || e?.status === 503 ? 'Esta función todavía no está instalada en la base. Usá los botones de abajo.' : e?.message || 'Probá de nuevo con «Actualizar».'); }
+  }
+  // Después de confirmar, anular o cerrar, el estado cambia: se vuelve a leer.
+  let last = Date.now();
+  document.addEventListener('mc:pending-refresh', () => { if (Date.now() - last < 20000) return; last = Date.now(); load(); });
+  paint(null); load();
+  return { load };
+}

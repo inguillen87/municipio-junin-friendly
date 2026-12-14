@@ -7,6 +7,7 @@ import {mountOwnAgencyFiles} from './own-agency-files-panel.js';
 import { mountParameterTask } from './payroll-parameters-loader.js';
 import { mountPayrollComparison } from './payroll-comparison.js';
 import {taskWorkspace,toolDetails} from './task-workspace.js';
+import {mountMonthNextStep} from './month-next-step.js';
 import {mountSourceReports} from './payroll-source-reports.js';
 import {mountOwnPayrollRun} from './own-payroll-run-panel.js';
 import {mountOwnPayrollProgram} from './own-payroll-program-panel.js';
@@ -125,6 +126,11 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  // «¿Qué querés hacer?» arriba, debajo del título: las tareas principales del mes en botones grandes. Cada uno abre su
  // tarea (una a la vez, con su dirección #resumen, #calculo…) y queda marcado; el menú de la izquierda sigue igual.
  {const gridHost=document.createElement('div');gridHost.dataset.payrollTaskGrid='';(heading??workspaceHost).after(gridHost);
+  // «Tu próximo paso» va arriba de todo: el mes en una línea y un solo botón con lo que falta.
+  {const nextHost=document.createElement('section');gridHost.before(nextHost);
+   const TASK={calc:'calculo',confirm:'decisiones',close:'cierre'};
+   mountMonthNextStep(nextHost,{onTask:id=>{if(workspace.panels.has(id))workspace.activate(id,true);},openTask:(task,period,type,agreement)=>{workspace.activate(TASK[task],true);
+    batch.dispatchEvent(new CustomEvent('mc:open-task',{detail:{task,period,type,agreement}}));batch.scrollIntoView?.({block:'start',behavior:'smooth'});}});}
   const MAIN=[['resumen','Ver cómo va el mes','Lo que falta y lo que espera tu aprobación.'],['calculo','Calcular','El sueldo de un convenio completo o de algunas personas.'],['decisiones','Confirmar y anular','Revisar lo calculado y confirmarlo.'],['cierre','Cerrar el mes','Cerrar lo confirmado para emitir recibos.'],['recibos','Recibos','Emitir y descargar los recibos del mes.'],['reportes','Reportes y planillas','Planillas, informes y totales del mes.'],['banco','Archivo del banco','Acreditar los sueldos del mes cerrado.'],['cuentas','Cuentas bancarias','El CBU de cada persona. Acá se aprueban los cambios.'],['paritaria','Simulador de paritaria','Cuánto cuesta un aumento, al instante.']].filter(([id])=>workspace.panels.has(id));
   const tasks=mountTaskGrid({host:gridHost,items:MAIN.map(([id,label,hint])=>({id,label,hint,controls:'task-'+id})),label:'Tareas principales de Liquidaciones',idPrefix:'mcTask-',onPick:id=>workspace.activate(id,true)});
   if(tasks){const sync=()=>{tasks.select(workspaceHost.dataset.activeTask);for(const [id]of MAIN)tasks.available(id,!workspace.buttons.get(id)?.hidden);};

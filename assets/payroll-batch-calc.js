@@ -731,15 +731,19 @@ export function mountBatchCalc(host) {
     if (typeof saved.agreement === 'string' && saved.agreement) { restoreAgreement = saved.agreement; load(); }
   }
   // Un enlace de la bandeja («Ir a confirmar») trae mes, tipo, convenio y tarea: la tarjeta abre ya filtrada y busca sola.
+  // El bloque «Tu próximo paso» pide lo mismo sin enlace: evento mc:open-task con {task, period, type, agreement}.
+  const openTask = (task, period, type, agreement) => {
+    if (!['confirm', 'annul', 'close', 'calc'].includes(task) || !validPeriod(period)) return false;
+    setPeriod(period); if (BATCH_CALC_TYPES.some(t => t.value === type)) $('type').value = type;
+    $('only').value = ''; $('excluded').value = ''; setMode(task);
+    const wanted = String(agreement ?? '').slice(0, 200);
+    if (wanted) { restoreAgreement = wanted; autoFind = task !== 'calc'; load(); }
+    saveForm(); return true;
+  };
+  host.addEventListener('mc:open-task', event => { const d = event.detail || {}; openTask(d.task, d.period, d.type, d.agreement); });
   {
     const q = new URLSearchParams(location.search), task = { confirmar: 'confirm', anular: 'annul', cerrar: 'close', calcular: 'calc' }[q.get('tarea')];
-    if (task && validPeriod(q.get('periodo'))) {
-      setPeriod(q.get('periodo')); if (BATCH_CALC_TYPES.some(t => t.value === q.get('tipo'))) $('type').value = q.get('tipo');
-      $('only').value = ''; $('excluded').value = ''; setMode(task);
-      const agreement = (q.get('convenio') ?? '').slice(0, 200);
-      if (agreement) { restoreAgreement = agreement; autoFind = task !== 'calc'; load(); }
-      saveForm(); try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* sin historial */ }
-    }
+    if (task && openTask(task, q.get('periodo'), q.get('tipo'), q.get('convenio'))) { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* sin historial */ } }
   }
   if (!(saved && validPeriod(saved.period)) && !new URLSearchParams(location.search).get('periodo'))
     getJson(OWN_LIQ_DETAIL_ENDPOINT + '?resource=bootstrap').then(b => { if (periodTouched || rows) return; const p = batchCalcDefaultPeriod(new Date(), b?.runs); if (p !== $('period').value) { setPeriod(p); saveForm(); } }).catch(() => { /* sin lista: queda la regla del día 20 */ });
