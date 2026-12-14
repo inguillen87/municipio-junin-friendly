@@ -491,8 +491,25 @@ export function mountBatchCalc(host) {
       }
       $('undo-status').textContent = (confirmed + calculated ? 'En ' + wantedPlan.period + ': ' + confirmed + ' confirmadas y ' + calculated + ' calculadas sin confirmar.' : 'No hay nada calculado vigente para esas personas en ' + wantedPlan.period + '.')
         + (own ? ' ' + own + ' las calculaste vos: las confirma otra persona, o las podés anular.' : '') + (blocked ? ' ' + blocked + ' no admiten cambios con tu cuenta o ya están cerradas.' : '');
+      if (mode === 'close' && blocked) { const said = await closeBlockedText(wantedPlan, blocked, people); if (said) $('undo-status').textContent = said; }
       if (mode === 'confirm' && targets.some(t => t.command === 'confirm' || t.command === 'cancel')) { const found = $('undo-status').textContent; try { await showConfirmSummary(targets); } finally { $('undo-status').textContent = found; } }
     } catch (e) { undo = null; $('undo-status').textContent = e.message; } finally { lastFind = { key, at: Date.now() }; busy = false; controls(); }
+  }
+  // Al cerrar, «no admiten cambios» no le dice nada a nadie: se separa lo que ya está cerrado de lo que tiene que cerrar
+  // otra persona (quien preparó una liquidación no la puede cerrar). Las cuentas salen del estado del mes (327/328).
+  async function closeBlockedText(plan, blocked, people) {
+    try {
+      const month = await getJson(OWN_LIQ_DETAIL_ENDPOINT + '?' + new URLSearchParams({ resource: 'month', period: plan.period, liquidationType: plan.liquidationType }));
+      const row = plan.agreement === ALL ? month : (month.agreements ?? []).find(a => a.agreement === plan.agreement);
+      if (!row) return null;
+      const closed = Math.min(blocked, row.closed ?? 0), other = Math.max(0, blocked - closed), mes = monthName(plan.period);
+      const parts = [];
+      if (people) parts.push('Podés cerrar ' + people + (people === 1 ? ' persona' : ' personas') + ' ahora.');
+      if (closed) parts.push((closed === 1 ? '1 persona ya está cerrada' : closed + ' personas ya están cerradas') + ' en ' + mes + '.');
+      if (other) parts.push((other === 1 ? 'A 1 persona la tiene' : 'A ' + other + ' personas las tiene') + ' que cerrar otra persona, porque las preparaste vos. Pedile que entre a Liquidaciones y apriete «Cerrar ' + other + (other === 1 ? ' persona' : ' personas') + '».');
+      if (!people && !other) parts.push('No falta cerrar nada.');
+      return parts.join(' ');
+    } catch { return null; }
   }
   // Antes de confirmar: el mismo resumen que en «Calcular» (personas, bruto, descuentos y neto), cuándo se calculó, quién
   // (vos u otra persona) y el detalle por persona. Los totales salen de lo guardado en cada corrida (lectura del mismo

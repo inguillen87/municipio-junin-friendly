@@ -36,8 +36,14 @@ export function nextStepFor(status) {
       text: waiting ? 'Lo calculaste vos: lo tiene que confirmar otra persona. Cuando entre, le aparece en «Para aprobar».' : 'Revisá los totales y confirmalo. Lo que calculaste vos lo confirma otra persona.',
       action: waiting ? null : 'Confirmar ' + countWords(calc, 'persona', 'personas'), task: 'confirm' };
   }
-  if (open) return { step: 'close', tone: 'todo', title: 'Falta cerrar ' + countWords(open, 'persona', 'personas'), list: agreements.filter(a => a.open).map(a => [a.name, a.open]),
-    text: 'Ya está todo confirmado. Al cerrar se pueden emitir los recibos y el archivo del banco.', action: 'Cerrar ' + countWords(open, 'persona', 'personas'), task: 'close' };
+  if (open) {
+    // Quien preparó una liquidación no la puede cerrar: si todo lo que falta lo preparó quien mira, se le dice que espere.
+    const openMine = Math.min(open, int(status?.confirmedOpenMine)), waiting = openMine === open, words = countWords(open, 'persona', 'personas');
+    return { step: 'close', tone: waiting ? 'wait' : 'todo', title: 'Falta cerrar ' + words, list: agreements.filter(a => a.open).map(a => [a.name, a.open]),
+      text: waiting ? 'Ya está todo confirmado. Lo preparaste vos, así que lo cierra otra persona: cuando entre a Liquidaciones, le aparece el botón «Cerrar ' + words + '».'
+        : 'Ya está todo confirmado. Al cerrar se pueden emitir los recibos y el archivo del banco.' + (openMine ? ' ' + countWords(openMine, 'persona', 'personas') + ' las preparaste vos: esas las cierra otra persona.' : ''),
+      action: waiting ? null : 'Cerrar ' + words, task: 'close' };
+  }
   return { step: 'done', tone: 'done', title: '✔ ' + month + ' está cerrado: ' + countWords(closed, 'persona', 'personas'), text: 'Ya podés emitir los recibos y el archivo del banco.', action: 'Emitir recibos', task: 'recibos', second: ['Archivo del banco', 'banco'], list: [] };
 }
 

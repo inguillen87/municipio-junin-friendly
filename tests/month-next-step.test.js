@@ -36,3 +36,10 @@ test('mes a mirar: el último con liquidación mensual; sin corridas, el mes en 
   assert.equal(nextStepPeriod([], new Date(2027, 0, 5)), '2027-01');
   assert.equal(nextStepPeriod(null, new Date(2027, 0, 5)), '2027-01');
 });
+
+test('cerrar: si todo lo que falta lo preparó quien mira, espera sin botón', () => {
+  const s = nextStepFor({ ...base, closed: 800, confirmedOpen: 29, confirmedOpenMine: 29 });
+  assert.equal(s.step, 'close'); assert.equal(s.tone, 'wait'); assert.equal(s.action, null); assert.match(s.text, /otra persona/);
+  const t = nextStepFor({ ...base, closed: 800, confirmedOpen: 29, confirmedOpenMine: 0 });
+  assert.equal(t.tone, 'todo'); assert.equal(t.action, 'Cerrar 29 personas');
+});
