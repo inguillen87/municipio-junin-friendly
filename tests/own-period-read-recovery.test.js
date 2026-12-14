@@ -42,3 +42,9 @@ test('helper accepts liquidation and close read operations with OWN_LIQ_BUSY and
 });
 test('an error with the same code but another status is propagated without recovery',async()=>{const error=Object.assign(Error('synthetic'),{code:'ART_DAYS_BUSY',status:503});let reads=0,auth=0;await assert.rejects(recoverOwnPeriodRead({method:'GET',operation:'bootstrap',busyCode:'ART_DAYS_BUSY',read:async()=>{reads++;throw error;},reauthorize:async()=>{auth++;return true;}}),e=>e===error);assert.equal(reads,1);assert.equal(auth,0);});
 test('scope key is independent of object order and includes the binding and person beyond a matching email',()=>{const p=principal(),v=session(p),key=ownPeriodReadScopeKey(p,v);assert.equal(ownPeriodReadScopeKey({tenant:p.tenant,user:p.user},v),key);for(const changed of[{...p,user:{...p.user,id:uid(98)}},{...p,tenant:{...p.tenant,sourceBindingId:uid(98)}}])assert.notEqual(ownPeriodReadScopeKey(changed,v),key);});
+
+test('la lectura del estado del mes (327) pasa por la recuperación de lecturas', async () => {
+ const { recoverOwnPeriodRead } = await import('../lib/own-period-read-recovery.js');
+ const value = await recoverOwnPeriodRead({ method: 'GET', operation: 'month', busyCode: 'OWN_LIQ_BUSY', read: async () => ({ ok: 1 }), reauthorize: async () => true });
+ assert.deepEqual(value, { ok: 1 });
+});
