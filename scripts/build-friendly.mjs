@@ -385,6 +385,7 @@ const shellFiles = [
   'assets/own-bank-accounts-panel.css',
   'assets/own-bank-accounts-model.js',
   'assets/grh-bank-accounts-import.js',
+  'assets/office-acreditation-accounts.js',
   'assets/own-bank-accounts-workspace-model.js',
   'assets/own-bank-output-model.js',
   'assets/own-bank-output-export.js',

@@ -4,13 +4,13 @@
 // de control del BCRA. Nada se guarda hasta que una persona revisa el conjunto y lo propone, y otra lo aprueba.
 import { bankAccountCbu, BANK_PAYMENT_CHANNEL_VERSION } from './own-bank-accounts-model.js';
 
-const WANT = { legajo: ['CODI_01', 'LEGA_12', 'CODI_61', 'TCTA_12', 'NCTA_12', 'cbu_12', 'CBU'], banco: ['CODI_61', 'DETA_61'] };
+const WANT = { legajo: ['CODI_01', 'LEGA_12', 'CODI_61', 'TCTA_12', 'NCTA_12', 'cbu_12', 'CBU', 'IDPERSONA'], banco: ['CODI_61', 'DETA_61'], persona: ['IDPERSONA', 'CUIL_12'] };
 const clean = v => typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim() : '';
 const legajoKey = v => { const s = String(v ?? '').trim(); return /^[0-9]{1,12}$/.test(s) ? String(Number(s)) : ''; };
 
 /** Lector incremental del volcado: guarda sólo las columnas de cuentas del legajo y el nombre de cada banco. */
 export class GrhBankReader {
-  constructor() { this.columns = { legajo: [], banco: [] }; this.table = null; this.rest = ''; this.rows = []; this.banks = new Map(); this.completedOn = null; }
+  constructor() { this.columns = { legajo: [], banco: [], persona: [] }; this.table = null; this.rest = ''; this.rows = []; this.banks = new Map(); this.cuils = new Map(); this.completedOn = null; }
   push(text) {
     let start = 0;
     for (;;) {
@@ -23,15 +23,19 @@ export class GrhBankReader {
   finish() {
     if (this.rest) this.line(this.rest); this.rest = '';
     if (!this.rows.length) throw new Error('El archivo no tiene legajos de GRH. Elegí el respaldo completo de GRH (.sql o .sql.gz).');
-    return { rows: this.rows, banks: this.banks, completedOn: this.completedOn };
+    // CUIL de cada legajo (tabla persona): sirve para buscar la cuenta en los archivos que ya mandó la oficina.
+    const cuilByLegajo = new Map();
+    for (const r of this.rows) { const c = this.cuils.get(String(r.personId ?? '')); if (r.legajo && c && r.company) cuilByLegajo.set(r.company + ':' + r.legajo, c); }
+    return { rows: this.rows, banks: this.banks, completedOn: this.completedOn, cuilByLegajo };
   }
   line(line) {
     if (line.startsWith('-- Dump completed on ')) { const m = /(\d{4}-\d{2}-\d{2})/.exec(line); if (m) this.completedOn = m[1]; return; }
-    const m = /^CREATE TABLE `(legajo|banco)`/.exec(line); if (m) { this.table = m[1]; this.columns[this.table] = []; return; }
+    const m = /^CREATE TABLE `(legajo|banco|persona)`/.exec(line); if (m) { this.table = m[1]; this.columns[this.table] = []; return; }
     if (this.table && line.startsWith('  `')) { this.columns[this.table].push(line.slice(3, line.indexOf('`', 3))); return; }
     if (this.table && line.startsWith(')')) { this.table = null; return; }
     if (line.startsWith('INSERT INTO `legajo` VALUES')) this.tuples(line, 'legajo');
     else if (line.startsWith('INSERT INTO `banco` VALUES')) this.tuples(line, 'banco');
+    else if (line.startsWith('INSERT INTO `persona` VALUES')) this.tuples(line, 'persona');
   }
   tuples(line, table) {
     const cols = this.columns[table], idx = WANT[table].map(c => cols.indexOf(c));
@@ -53,7 +57,8 @@ export class GrhBankReader {
       }
       const pick = idx.map(k => (k < 0 ? null : values[k]));
       if (table === 'banco') this.banks.set(String(pick[0]), clean(pick[1]));
-      else this.rows.push({ company: String(pick[0] ?? ''), legajo: legajoKey(pick[1]), bankCode: pick[2] === null ? null : String(pick[2]), typeCode: pick[3], accountNumber: pick[4], cbu12: pick[5], cbu: pick[6] });
+      else if (table === 'persona') { const c = String(pick[1] ?? '').replace(/[^0-9]/g, ''); if (/^\d{11}$/.test(c)) this.cuils.set(String(pick[0]), c); }
+      else this.rows.push({ company: String(pick[0] ?? ''), legajo: legajoKey(pick[1]), bankCode: pick[2] === null ? null : String(pick[2]), typeCode: pick[3], accountNumber: pick[4], cbu12: pick[5], cbu: pick[6], personId: pick[7] });
       if (line[i] === ',') i++; else break;
     }
   }
@@ -108,7 +113,7 @@ export function grhCredicoopCbuFromNumber(ncta, tcta) {
   const cbu = first + cbuDigit(first, [7, 1, 3, 9, 7, 1, 3]) + second + cbuDigit(second, [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3]);
   return bankAccountCbu(cbu) ? cbu : null;
 }
-export function grhBankDraft(sources, grh, existing, { validFrom, documentReference, newId = () => crypto.randomUUID() }) {
+export function grhBankDraft(sources, grh, existing, { validFrom, documentReference, newId = () => crypto.randomUUID(), office = null }) {
   const byLegajo = new Map();
   for (const r of grh.rows) { if (!r.legajo) continue; const list = byLegajo.get(r.legajo) ?? []; list.push(r); byLegajo.set(r.legajo, list); }
   const covered = new Set(existing.filter(a => a.status === 'enabled' && a.contractId).map(a => a.contractId.toLowerCase()));
@@ -120,11 +125,23 @@ export function grhBankDraft(sources, grh, existing, { validFrom, documentRefere
     const valid = [...new Map(rows.map(r => [grhCbu(r.cbu12) || grhCbu(r.cbu), r])).entries()].filter(([cbu]) => bankAccountCbu(cbu));
     if (!valid.length) {
       // Sin CBU: sólo Credicoop Junín por número de cuenta, y sólo si el legajo tiene un único número.
-      const byNumber = [...new Map(rows.filter(r => /CREDICOOP/i.test(grh.banks.get(String(r.bankCode)) || '') && !digits(r.cbu12) && !digits(r.cbu)).map(r => [grhCredicoopCbuFromNumber(r.accountNumber, r.typeCode), r])).entries()].filter(([cbu]) => cbu);
-      if (byNumber.length !== 1 || rows.length !== 1) { summary.noCbu++; continue; }
+      // Un CBU con dígitos de control que no dan (mal cargado en GRH) no impide pagar por número: GRH acredita por número.
+      const byNumber = [...new Map(rows.filter(r => /CREDICOOP/i.test(grh.banks.get(String(r.bankCode)) || '')).map(r => [grhCredicoopCbuFromNumber(r.accountNumber, r.typeCode), r])).entries()].filter(([cbu]) => cbu);
+      if (byNumber.length !== 1 || rows.length !== 1) {
+        // Último recurso: la cuenta con la que la oficina ya le pagó, en los archivos de acreditación que se eligieron.
+        const cuil = grh.cuilByLegajo?.get(String(rows[0].company) + ':' + legajoKey(c.employeeNumber)), found = cuil && office?.get(cuil);
+        if (rows.length === 1 && found && bankAccountCbu(found.cbu)) {
+          const entity = CBU_ENTITIES[found.cbu.slice(0, 3)] || 'Entidad ' + found.cbu.slice(0, 3), transfers = found.channel === 'credicoop_transfers';
+          const bankLabel = (transfers ? entity + ' (transferencias varias por Credicoop)' : found.bank || entity).slice(0, 160);
+          accounts.push({ id: newId(), contractId: c.contractId, bankLabel, cbu: found.cbu, accountType: found.accountType ?? null, accountNumber: found.accountNumber ?? null,
+            currency: 'ARS', validFrom, validUntil: null, status: 'enabled', documentReference: ('Sin CBU en GRH. Tomado del archivo que ya mandó la oficina: ' + found.source).slice(0, 180), paymentChannelVersion: BANK_PAYMENT_CHANNEL_VERSION, paymentChannel: transfers ? 'credicoop_transfers' : 'bank_payroll' });
+          summary.loaded++; summary.fromOffice = (summary.fromOffice ?? 0) + 1; summary.byBank[bankLabel] = (summary.byBank[bankLabel] ?? 0) + 1; continue;
+        }
+        summary.noCbu++; continue;
+      }
       const [cbu, r] = byNumber[0], bankLabel = (grh.banks.get(String(r.bankCode)) || 'Banco Credicoop').slice(0, 160);
       accounts.push({ id: newId(), contractId: c.contractId, bankLabel, cbu, accountType: digits(r.typeCode) === '1' ? 'CC' : 'CA', accountNumber: grhCredicoopAccount(cbu, r.accountNumber),
-        currency: 'ARS', validFrom, validUntil: null, status: 'enabled', documentReference: 'GRH: cuenta Credicoop Junín por número, sin CBU cargado. CBU armado con sucursal 319 y número de cuenta; se acredita por número.', paymentChannelVersion: BANK_PAYMENT_CHANNEL_VERSION, paymentChannel: 'bank_payroll' });
+        currency: 'ARS', validFrom, validUntil: null, status: 'enabled', documentReference: 'GRH: cuenta Credicoop Junín por número, sin CBU válido. CBU armado con sucursal 319 y número de cuenta; se acredita por número.', paymentChannelVersion: BANK_PAYMENT_CHANNEL_VERSION, paymentChannel: 'bank_payroll' });
       summary.loaded++; summary.byNumber = (summary.byNumber ?? 0) + 1; summary.byBank[bankLabel] = (summary.byBank[bankLabel] ?? 0) + 1; continue;
     }
     if (valid.length > 1) { summary.conflict++; continue; }
