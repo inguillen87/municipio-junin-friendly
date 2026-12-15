@@ -87,6 +87,11 @@ export async function loadQuickApprovals(periods,{onPartial}={}){
   const current=x=>(!pr.program?.version||x.baseVersion===pr.program.version)&&(!pr.salaryCatalog?.version||!x.salaryVersion||x.salaryVersion===pr.salaryCatalog.version);
   for(const x of pr.proposals??[])if(x.status==='pending'&&current(x))items.push({kind:'program',proposal:x,scopeVersion:pr.scopeVersion,label:'Reglas de liquidación · '+(x.reason||'propuesta'),canApprove:x.canReview===true});}
  catch(e){if(e.status!==403)errors.push('Reglas: '+e.message);}})());
+ // Cuentas bancarias: también se aprueban acá (antes había que ir a su pantalla). Una propuesta armada sobre cuentas o
+ // contratos que ya cambiaron no se puede aprobar: no se lista (la pantalla de Cuentas la muestra como «ya no vale»).
+ tasks.push((async()=>{try{const b=await patientRead(()=>getJson('/api/internal-own-bank-accounts?resource=bootstrap'));
+  for(const x of b.proposals??[])if(x.status==='pending'&&x.baseVersion===b.configuration?.version&&x.sourceVersion===b.sources?.version)items.push({kind:'bankAccounts',proposal:x,scopeVersion:b.scopeVersion,label:'Cuentas bancarias · '+x.accountCount+(x.accountCount===1?' cuenta':' cuentas')+' · '+x.reason,author:x.authorLabel,canApprove:x.canReview===true&&b.permissions?.canReview===true});}
+ catch(e){if(e.status!==403)errors.push('Cuentas bancarias: '+e.message);}})());
  // Bajas y reingresos: no son de un mes; se listan siempre que esperen decisión, con nombre, legajo y fecha.
  tasks.push((async()=>{try{const lc=await patientRead(()=>getJson('/api/internal-employment-lifecycle?resource=pending'));
   const day=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
@@ -122,6 +127,7 @@ export async function approveOne(item){const period=item.period,rejecting=item.d
   return post('/api/internal-own-payroll-novelties',{operation:'command',payload:{command:decision,batchId:item.id,expectedRevision:item.revision,reasonReference:rejecting?'ref:'+key():null,reviewConfirmed:true}});
  }
  const reason=rejecting?'Rechazado desde «Para aprobar» después de revisar la lista del período.':'Aprobado desde «Aprobar todo» después de revisar la lista del período.';
+ if(item.kind==='bankAccounts'){const x=item.proposal;return post('/api/internal-own-bank-accounts',{operation:'command',payload:{command:decision,scopeVersion:item.scopeVersion,baseVersion:x.baseVersion,sourceVersion:x.sourceVersion,proposalId:x.id,proposalSha256:x.requestSha256,definition:null,reason,reviewConfirmed:true}});}
  if(item.kind==='fixed')return post('/api/internal-payroll-fixed-novelties',{command:'review',payload:{recordId:item.id,proposalId:item.proposalId,expectedVersion:item.version,decision,reason}});
  if(item.kind==='conditions'){const detail=await getJson('/api/internal-own-contract-salary-conditions-native?'+new URLSearchParams({resource:'detail',id:item.id}));
   return post('/api/internal-own-contract-salary-conditions-native',{operation:'command',payload:await decideSalaryNative(detail,decision,reason)});}

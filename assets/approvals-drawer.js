@@ -14,7 +14,7 @@ import {OWN_RUN_FULL_JSON} from './own-payroll-response.js';
 import {batchCalcMoney} from './payroll-batch-calc-model.js';
 
 const LIQ='/api/internal-own-payroll-liquidation',RUN='/api/internal-own-payroll-run',ROSTER='/api/internal-data?resource=nativeroster&schema=2&status=all';
-const KIND={novelty:'Novedades',fixed:'Novedades fijas',participation:'Períodos parciales',family:'Declaración familiar',conditions:'Condiciones salariales',seniority:'Antigüedad',seniorityYears:'Antigüedad',workingTime:'Jornada',agreementTime:'Jornada por convenio',salary:'Maestro salarial',program:'Programa de reglas',lifecycle:'Bajas y reingresos',grhSync:'Bajas y altas desde GRH',classification:'Encuadre',run:'Confirmar liquidación'};
+const KIND={novelty:'Novedades',bankAccounts:'Cuentas bancarias',fixed:'Novedades fijas',participation:'Períodos parciales',family:'Declaración familiar',conditions:'Condiciones salariales',seniority:'Antigüedad',seniorityYears:'Antigüedad',workingTime:'Jornada',agreementTime:'Jornada por convenio',salary:'Maestro salarial',program:'Programa de reglas',lifecycle:'Bajas y reingresos',grhSync:'Bajas y altas desde GRH',classification:'Encuadre',run:'Confirmar liquidación'};
 // «Confirmar CONVENIO · noviembre 2026 · 22 personas · neto $X»
 const runTitle=(g,net)=>{const base=runConfirmTitle(g),n=g.confirmable||g.mine||g.people;return base+' · '+n+(n===1?' persona':' personas')+(net!=null?' · neto '+batchCalcMoney(net):'');};
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
@@ -74,7 +74,7 @@ export function mountApprovalsDock({doc=document}={}){
  dialog.innerHTML='<header><h2 id="mcApproveDrawerTitle">Para aprobar</h2><button type="button" class="mc-approve-close" aria-label="Cerrar">×</button></header>'
   +'<p class="mc-approve-status" role="status" aria-live="polite"></p><section data-mine><h3>Te espera a vos</h3><ul class="mc-approve-list"></ul>'
   +'<div class="mc-approve-foot"><label class="mc-approve-all"><input type="checkbox" data-approve-all> Marcar todo</label><button type="button" class="button primary" data-approve-reviewed disabled>Aprobar todo lo que revisé</button></div></section>'
-  +'<p class="mc-approve-hint" data-approve-elsewhere>Los cambios de <strong>cuentas bancarias</strong> se aprueban en su pantalla: <a href="/nomina#cuentas">abrir Cuentas bancarias</a>.</p>'
+  
   +'<section data-others><h3>Esperando a otra persona</h3><p class="mc-approve-hint">Lo preparaste vos o lo decide alguien con permiso de aprobar. La pelota la tiene otro: no hace falta que hagas nada.</p><ul class="mc-approve-list"></ul></section>';
  doc.body.append(dialog);
  const $=s=>dialog.querySelector(s),status=$('.mc-approve-status'),mineList=$('[data-mine] .mc-approve-list'),othersList=$('[data-others] .mc-approve-list'),bulk=$('[data-approve-reviewed]'),all=$('[data-approve-all]');let confirmAll=false;
