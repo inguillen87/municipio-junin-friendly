@@ -40,3 +40,14 @@ test('una salida con observaciones no se arma y las demás sí; todo va en un ZI
   assert.equal(out.zip.name, 'ARCHIVOS BANCO 12.2026.zip');
   assert.equal(String.fromCharCode(...out.zip.bytes.slice(0, 2)), 'PK');
 });
+
+test('el CBU y el convenio salen del encabezado de un GT_PAGOS anterior', async () => {
+  const {bankPackPayerFromGt} = await import('../assets/own-bank-output-month-pack.js');
+  const {bnaGtFile, BNA_GT_LAYOUTS} = await import('../assets/own-bank-output-layouts.js');
+  const {bankAccountCbu} = await import('../assets/own-bank-accounts-model.js');
+  const gt = bnaGtFile({header: {taxId: '30000000007', branch: '0911', account: '00000000123459', currencyCode: '0', date: '20260827', information: '', agreementCode: '0065180000', sendNumber: '000002'}, details: [{cbu: '0110911930091100000013', cents: '100', cuil: '27333333334', loanIdentifier: '0000', reference: '12382026M000000'}]}, BNA_GT_LAYOUTS.oficina);
+  const r = bankPackPayerFromGt(gt);
+  assert.equal(r.payerCbu.slice(0, 7), '0110911'); assert.equal(r.payerCbu.slice(8), '00000000123459'); assert.ok(bankAccountCbu(r.payerCbu));
+  assert.equal(r.agreementCode, '65180000');
+  assert.throws(() => bankPackPayerFromGt(new TextEncoder().encode('hola\r\n')), /no es un GT_PAGOS/);
+});

@@ -12,6 +12,7 @@ import {prepareSantanderOutput, createSantanderXlsx, SANTANDER_ISSUES} from './o
 import {prepareHtcOutput, createHtcTxt, HTC_ISSUES} from './own-bank-output-htc.js';
 import {prepareGeneralControl, createGeneralControlXlsx, generalControlSummary} from './own-bank-output-general.js';
 import {OFFICE_OUTPUT_ISSUES} from './own-bank-output-routing.js';
+import {win1252Text} from './own-bank-output-layouts.js';
 import {storedZip} from './clock-dashboard-zip.js';
 
 const need = (ok, message) => { if (!ok) throw Error(message); };
@@ -90,4 +91,20 @@ export async function buildBankPack(parts, accounts, closes, plan, {period, onSt
   const names = new Set();for (const f of files) { need(!names.has(f.name), 'Dos archivos con el mismo nombre: ' + f.name); names.add(f.name); }
   const zip = files.length ? {name: 'ARCHIVOS BANCO ' + mmyyyy(period) + '.zip', bytes: storedZip(files.map(f => [f.name, f.bytes]))} : null;
   return {files, blocked, empty, summary, zip};
+}
+
+const cbuDigit = (text, w) => String((10 - [...text].reduce((t, d, i) => t + Number(d) * w[i], 0) % 10) % 10);
+/**
+ * Lee la primera línea de un GT_PAGOS que la oficina ya mandó a Banco Nación y devuelve el CBU de la cuenta municipal,
+ * el convenio y el último envío. El CBU se arma con la sucursal y la cuenta del encabezado (las dos partes del CBU) y
+ * se verifica con sus dígitos de control: nadie tiene que tipearlo.
+ */
+export function bankPackPayerFromGt(bytes) {
+  const first = win1252Text(bytes).split(/\r?\n/)[0] ?? '';
+  need(first.length === 200 && first[0] === '1' && first.slice(59, 63) === 'SUE1', 'Ese archivo no es un GT_PAGOS de Banco Nación.');
+  const h = {branch: first.slice(12, 16), account: first.slice(16, 30), agreementCode: first.slice(63, 73), sendNumber: first.slice(73, 79)};
+  need(/^\d{4}$/.test(h.branch) && /^\d{14}$/.test(h.account) && /^\d{10}$/.test(h.agreementCode), 'El encabezado del GT_PAGOS no trae una cuenta válida.');
+  const block1 = '011' + h.branch, cbu = block1 + cbuDigit(block1, [7, 1, 3, 9, 7, 1, 3]) + h.account;
+  need(/^\d{22}$/.test(cbu) && cbuDigit(h.account.slice(0, 13), [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3]) === h.account[13], 'El encabezado del GT_PAGOS no trae una cuenta válida.');
+  return {payerCbu: cbu, agreementCode: String(Number(h.agreementCode)), sendNumber: Number(h.sendNumber)};
 }

@@ -11,7 +11,7 @@ import {OFFICE_BANK_OUTPUTS,officeBankOutput} from './own-bank-output-office.js'
 import {ownReadInOrder,ownWaitText} from './own-payroll-read-pool.js';
 import {ownReceiptMonth,ownReceiptPeriodGroups} from './own-payroll-receipt-month.js';
 import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
-import {bankPackPlan,buildBankPack,bankPackPreviousWeekday} from './own-bank-output-month-pack.js';
+import {bankPackPlan,buildBankPack,bankPackPreviousWeekday,bankPackPayerFromGt} from './own-bank-output-month-pack.js';
 import {ackDone} from './action-ack.js';
 const displayControlMoney=value=>value===null?'No evaluable en centavos':formatOwnRunDecimal(bankControlMoney(value));
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -100,7 +100,7 @@ export function mountOwnBankOutput(host) {
 <label>Primer número de envío del día (Nación)<input data-pk-send inputmode="numeric" maxlength="6" value="1"></label>
 <label>CBU de la cuenta municipal en Banco Nación<input data-pk-cbu inputmode="numeric" maxlength="22" autocomplete="off" placeholder="22 números, empieza con 011"></label>
 <label>Convenio Banco Nación<input data-pk-agreement inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Como figura en el GT_PAGOS"></label></div>
-<p class="bo-pack-hint">El CBU y el convenio son los mismos todos los meses: están en la primera línea del GT_PAGOS que manda hoy la oficina. Por seguridad no se guardan en el navegador.</p>
+<label class="bo-pack-gt">¿No tenés el CBU a mano? Elegí un GT_PAGOS que ya mandó la oficina y se completan solos el CBU y el convenio<input type="file" accept=".txt,.TXT" data-pk-gt></label><p class="bo-pack-hint" data-pk-gt-out>El CBU y el convenio son los mismos todos los meses. Por seguridad no se guardan en el navegador.</p>
 <label class="bo-check"><input type="checkbox" data-pk-ok>Las dos fechas son días hábiles para el banco.</label>
 <div class="bo-actions"><button type="button" class="bo-primary bo-pack-go" data-pk-go>Armar todos los archivos</button></div>
 <p data-pk-status role="status" aria-live="polite" hidden></p><div data-pk-result hidden></div>`;
@@ -111,6 +111,7 @@ export function mountOwnBankOutput(host) {
     host.append(older);
     const q=k=>pack.querySelector('[data-pk-'+k+']');
     const now=new Date(),prev=new Date(Date.UTC(now.getFullYear(),now.getMonth(),1));q('period').value=(now.getDate()<=20?new Date(Date.UTC(prev.getUTCFullYear(),prev.getUTCMonth()-1,1)):prev).toISOString().slice(0,7);
+    q('gt').addEventListener('change',async()=>{const f=q('gt').files?.[0];if(!f)return;const out=q('gt-out');try{const r=bankPackPayerFromGt(new Uint8Array(await f.arrayBuffer()));q('cbu').value=r.payerCbu;q('agreement').value=r.agreementCode;out.textContent='✔ Tomado de «'+f.name+'»: cuenta municipal terminada en '+r.payerCbu.slice(-4)+', convenio '+r.agreementCode+'.';out.dataset.state='done';}catch(e){out.textContent=e.message;out.dataset.state='error';}finally{q('gt').value='';}});
     q('credit').addEventListener('change',()=>{try{if(q('credit').value)q('comp').value=bankPackPreviousWeekday(q('credit').value);}catch{}});
     const say=(text,state='neutral')=>{q('status').hidden=false;q('status').textContent=text;q('status').dataset.state=state;};
     q('go').addEventListener('click',()=>perform(async valid=>{
