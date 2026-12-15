@@ -43,3 +43,9 @@ test('cerrar: si todo lo que falta lo preparó quien mira, espera sin botón', (
   const t = nextStepFor({ ...base, closed: 800, confirmedOpen: 29, confirmedOpenMine: 0 });
   assert.equal(t.tone, 'todo'); assert.equal(t.action, 'Cerrar 29 personas');
 });
+
+test('importes cortos para el tablero', async () => {
+  const {moneyShort} = await import('../assets/month-next-step.js');
+  assert.equal(moneyShort('759855925.66'), '$ 759,9 M');
+  assert.equal(moneyShort('850000'), '$ 850 mil');
+});
