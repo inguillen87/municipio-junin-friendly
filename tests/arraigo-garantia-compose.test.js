@@ -182,6 +182,10 @@ test('garantía: sin bruto sujeto a garantía no se paga (segundo legajo que só
   assert.equal(evaluateRule(definition, '12', '195', {inputs: teacherInputs('12', {hours: 8, fixed: {195: '1234.50'}}), concepts: c}), '1234.50');
   assert.equal(evaluateRule(definition, '12', '195', {inputs: teacherInputs('12', {hours: 8, fixed: {195: '0.00'}, novelty195: '77.00'}), concepts: c}), '77.00');
   assert.equal(evaluateRule(definition, '5', '199', {inputs: teacherInputs('5', {years: 22, fixed: {199: '0.00'}}), concepts: c}), '0.00');
+  // Ítem aula y presentismo de Jardines: con novedad fija cero no se pagan (quien no está frente a sala); sin ella, el cálculo.
+  assert.equal(evaluateRule(definition, '5', '144', {inputs: teacherInputs('5', {fixed: {144: '5000.00'}}), concepts: c}), '5000.00');
+  assert.equal(evaluateRule(definition, '5', '144', {inputs: teacherInputs('5', {fixed: {144: '0.00'}}), concepts: c}), '0.00');
+  assert.equal(evaluateRule(definition, '5', '70', {inputs: teacherInputs('5', {fixed: {70: '0.00'}}), concepts: c}), '0.00');
   // Mínimos de noviembre de 2026: netos de la DGE ÷ 0,81.
   for (const t of ['1', '2', '3', '4', '5']) assert.equal((Number(GARANTIA_NOVIEMBRE_2026.net[t]) / 0.81).toFixed(2), GARANTIA_NOVIEMBRE_2026.minimums[t]);
 });

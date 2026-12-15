@@ -35,5 +35,6 @@ export function teacherInputs(agreementCode, {years = 5, absences = 0, hours = 0
   i[`doc${agreementCode}P195`] = ['coefficient', novelty195 == null ? '0' : '1']; i[`doc${agreementCode}I195`] = ['money', novelty195 ?? '0'];
   i[`doc${agreementCode}P199`] = ['coefficient', novelty199 == null ? '0' : '1']; i[`doc${agreementCode}I199`] = ['money', novelty199 ?? '0'];
   for (const code of ['195', '199']) { const v = fixed?.[code]; i[`garantia${code}FijaP`] = ['coefficient', v == null ? '0' : '1']; i[`garantia${code}FijaI`] = ['money', v ?? '0']; }
+  for (const code of ['70', '144']) { const v = fixed?.[code]; i[`concepto${code}FijaP`] = ['coefficient', v == null ? '0' : '1']; i[`concepto${code}FijaI`] = ['money', v ?? '0']; }
   return i;
 }

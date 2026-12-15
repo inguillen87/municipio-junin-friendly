@@ -148,6 +148,25 @@ const addLeaves = n => n?.op === 'add' ? [...addLeaves(n.left), ...addLeaves(n.r
  *   · convenios 12 y 13: el ítem aula deja de sumarse al bruto sujeto a garantía (como paga la oficina desde 11/2026).
  * Devuelve el programa nuevo y la lista de cambios; sin nada que cambiar, `changed` vacío.
  */
+// Ítem aula (70) y presentismo (144) de Jardines: GRH los carga a mano y hay personas que nunca los cobran (no están
+// frente a sala: cambio de funciones, otro rol). Con la novedad FIJA del concepto en la persona, el importe fijo manda
+// (cero = no le corresponde); sin novedad fija, el cálculo de siempre.
+export const CONCEPT_FIXED_KEY = Object.freeze({presence: c => 'concepto' + c + 'FijaP', amount: c => 'concepto' + c + 'FijaI'});
+export const CONCEPT_FIXED_OVERRIDES = Object.freeze({5: Object.freeze(['70', '144'])});
+const conceptFixedBindings = (a, code) => [
+  {key: CONCEPT_FIXED_KEY.presence(code), unit: 'coefficient', combine: 'any', onMissing: 'zero', sourceCode: code, sourceKind: 'fixed_presence', agreementCode: a, ruleReference: 'Novedad fija ' + code + ' de la persona: manda sobre el cálculo (cero = no le corresponde).'},
+  {key: CONCEPT_FIXED_KEY.amount(code), unit: 'money', combine: 'sum', onMissing: 'zero', sourceCode: code, sourceKind: 'fixed_amount', agreementCode: a, ruleReference: 'Importe de la novedad fija ' + code + ' de la persona.'}];
+const isConceptFixedLayer = (x, code) => x?.op === 'choose' && x.condition?.op === 'compare' && isInput(x.condition.left, CONCEPT_FIXED_KEY.presence(code));
+/** Agrega (una sola vez) la novedad fija de la persona a las reglas abiertas de CONCEPT_FIXED_OVERRIDES. */
+export function conceptFixedLayer(def, changed = []) {
+  for (const r of def.rules) {
+    if (!CONCEPT_FIXED_OVERRIDES[r.agreementCode]?.includes(r.code) || r.nature === 'auxiliary' || r.validUntil != null || !r.expression || isConceptFixedLayer(r.expression, r.code)) continue;
+    r.expression = choose(cmp(input(CONCEPT_FIXED_KEY.presence(r.code), 'coefficient'), 'ne', lit('coefficient', '0')), input(CONCEPT_FIXED_KEY.amount(r.code), 'money'), r.expression);
+    for (const b of conceptFixedBindings(r.agreementCode, r.code)) if (!def.bindings.some(x => x.agreementCode === r.agreementCode && x.key === b.key)) def.bindings.push(b);
+    changed.push('C' + r.agreementCode + ' ' + r.code + ' (novedad fija de la persona)');
+  }
+  return changed;
+}
 export function garantiaUpgrade(definition) {
   const guard = garantiaGuard(definition), def = guard.definition, changed = [...guard.changed.map(x => x + ' (sin bruto no hay garantía)')];
   for (const r of def.rules) {
@@ -162,6 +181,7 @@ export function garantiaUpgrade(definition) {
       if (kept.length !== leaves.length && kept.length) { r.expression = sumOf(kept); r.ruleReference = r.ruleReference.replace(' (la planilla J42 lo suma)', ''); changed.push('C' + r.agreementCode + ' bruto sujeto a garantía (sin ítem aula)'); }
     }
   }
+  conceptFixedLayer(def, changed);
   return {definition: def, changed};
 }
 const hasGarantiaBase = () => cmp(aux(GARANTIA_AUX.base), 'gt', lit('money', '0'));
@@ -248,6 +268,7 @@ export function garantiaProgram(definition, {period, agreements = GARANTIA_AGREE
     for (const code of pol.remunerativeClause ? ['195', '199'] : ['195']) for (const b of garantiaFixedBindings(a, code)) if (!def.bindings.some(x => x.agreementCode === a && x.key === b.key)) def.bindings.push(b);
     report.agreements.push('C' + a + (pol.remunerativeClause ? ' (195 y 199)' : ' (195)') + (pol.itemAula === 'suma' ? ', ítem aula sumado como la planilla J42' : ''));
   }
+  conceptFixedLayer(def);
   return {definition: def, report};
 }
 
