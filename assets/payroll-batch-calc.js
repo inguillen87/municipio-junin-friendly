@@ -132,6 +132,20 @@ async function closeRun(run, period, liquidationType, reason, onWait = null) {
   throw Object.assign(Error(lost?.message && !/fetch|network|abort/i.test(lost.message) ? lost.message : value?.error || 'El cierre de esta corrida no se completó.'), { status: sent?.status ?? 0 });
 }
 
+// Reabre UNA tanda cerrada (330): detalle y decisión sólo de esa tanda, sin leer el mes entero. Quien preparó alguna
+// liquidación de la tanda no la puede reabrir (la reabre otra persona). Devuelve cuántas personas quedaron reabiertas.
+export async function reopenGroup(groupId, period, liquidationType, reason) {
+  const read = await fetchOwnClose({ resource: 'detail', period, liquidationType, groupId });
+  if (!read.ok) throw Object.assign(Error(read.status === 401 ? 'La sesión venció. Volvé a ingresar.' : read.status === 403 ? 'Tu cuenta no permite reabrir cierres.' : read.payload?.code === 'OWN_CLOSE_SELECTION_INVALID' ? 'Esa tanda ya no está cerrada.' : read.status === 404 || read.status === 503 ? 'Esta función todavía no está instalada en la base (falta la 330).' : read.payload?.error || 'No se pudo leer la tanda.'), { status: read.status });
+  const detail = read.payload.data, group = (detail?.groups ?? []).find(g => g.id === groupId);
+  if (!group || group.state !== 'closed') throw Error('Esa tanda ya no está cerrada.');
+  if (group.canReopen !== true) throw Object.assign(Error('Esta tanda la tiene que reabrir otra persona: hay liquidaciones de la tanda que preparaste vos.'), { wait: true });
+  const body = ownCloseCommand({ period, liquidationType, scopeVersion: detail.scopeVersion, stateVersion: detail.stateVersion, selection: { kind: 'all', values: [] }, command: 'reopen', groupId, reason, reviewConfirmed: true });
+  const sent = await sendOwnCloseCommand(crypto.randomUUID(), body, { groupId });
+  if (!sent.ok || sent.payload?.ok !== true) throw Object.assign(Error(sent.payload?.error || 'No se registró la reapertura.'), { status: sent.status });
+  return group.employeeCount ?? 0;
+}
+
 export function mountBatchCalc(host) {
   if (!host || host.dataset.batchCalcMounted) return null; host.dataset.batchCalcMounted = ''; host.dataset.workOwnProgress = '';
   const href = new URL('payroll-batch-calc.css', import.meta.url).href;
@@ -169,7 +183,7 @@ export function mountBatchCalc(host) {
     + '<label class="mc-batch-check"><input type="checkbox" data-bc-reviewed> Revisé las personas y los totales del convenio</label>'
     + '<div class="mc-batch-actions"><button type="button" class="button primary" data-bc-confirm-go disabled></button></div><p class="mc-batch-status" role="status" aria-live="polite" data-bc-confirm-status></p></div></li>'
     + '<li data-bc-undo hidden><h4 data-bc-undo-title>Buscar lo calculado</h4><p data-bc-undo-help></p>'
-    + '<div class="mc-batch-actions"><button type="button" class="button primary" data-bc-undo-find>Buscar lo calculado</button><button type="button" class="button" data-bc-reopen hidden>Reabrir algo ya cerrado</button></div><p class="mc-batch-status" role="status" aria-live="polite" data-bc-undo-status></p>'
+    + '<div class="mc-batch-actions"><button type="button" class="button primary" data-bc-undo-find>Buscar lo calculado</button><button type="button" class="button" data-bc-reopen hidden>Reabrir algo ya cerrado</button></div><div class="mc-batch-reopen" data-bc-reopen-box hidden><label>¿A quién hay que corregir? Legajo (uno o varios)<input data-bc-reopen-legajo inputmode="numeric" autocomplete="off" placeholder="Ej.: 2239"></label><label>Motivo<input data-bc-reopen-reason maxlength="500" value="Corrección de liquidación de personas de esta tanda."></label><button type="button" class="button" data-bc-reopen-find>Buscar su tanda</button><p data-bc-reopen-out role="status" aria-live="polite"></p><div data-bc-reopen-list></div></div><p class="mc-batch-status" role="status" aria-live="polite" data-bc-undo-status></p>'
     + '<p class="mc-batch-self" data-bc-undo-self hidden></p><div class="mc-batch-summary" data-bc-undo-summary hidden></div>'
     + '<div data-bc-undo-form hidden><label>Motivo <textarea data-bc-undo-reason data-mc-reason="module" rows="2" maxlength="500" placeholder="Se completa solo al buscar; podés agregar algo"></textarea></label>'
     + '<label class="mc-batch-check"><input type="checkbox" data-bc-undo-reviewed> Revisé a quiénes alcanza</label>'
@@ -730,7 +744,36 @@ export function mountBatchCalc(host) {
     status(''); controls(); saveForm(); advanceSoon();
   }
   // Reabrir vive en «Cerrar liquidación», con su revisión por grupo completo. Desde acá se llega con el mes y el tipo ya elegidos.
-  $('reopen').addEventListener('click', () => host.dispatchEvent(new CustomEvent('mc:reopen', { bubbles: true, detail: { period: $('period').value, liquidationType: $('type').value } })));
+  // «Reabrir algo ya cerrado»: se escribe el legajo a corregir, aparece su tanda y se reabre esa tanda sola (330).
+  $('reopen').addEventListener('click', () => { const box = host.querySelector('[data-bc-reopen-box]'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('[data-bc-reopen-legajo]').focus(); });
+  host.querySelector('[data-bc-reopen-find]').addEventListener('click', async () => {
+    const box = host.querySelector('[data-bc-reopen-box]'), out = box.querySelector('[data-bc-reopen-out]'), say = (t, s = '') => { out.textContent = t; out.dataset.state = s; };
+    const legajos = box.querySelector('[data-bc-reopen-legajo]').value.split(/[^0-9]+/).filter(Boolean), period = $('period').value, liquidationType = $('type').value;
+    box.querySelector('[data-bc-reopen-list]').replaceChildren();
+    if (!legajos.length) return say('Escribí el legajo de la persona a corregir.', 'warning');
+    say('Buscando su tanda…');
+    try {
+      const r = await fetch('/api/internal-own-payroll-receipts?' + new URLSearchParams({ resource: 'month', period }), { credentials: 'same-origin', cache: 'no-store' });
+      const j = await r.json().catch(() => null); if (!r.ok || j?.ok !== true) throw Error(r.status === 401 ? 'La sesión venció. Volvé a ingresar.' : 'No se pudieron leer las tandas cerradas.');
+      const groups = (j.data.closes ?? []).filter(c => c.type === liquidationType && c.employees.some(e => legajos.includes(String(e.employeeNumber))));
+      if (!groups.length) return say('Ese legajo no está en ninguna tanda cerrada de ' + period + '.', 'warning');
+      say(groups.length === 1 ? 'Está en esta tanda. Al reabrirla, todas sus personas vuelven a «confirmadas»: corregís lo que haga falta y se cierra de nuevo con «Cerrar».' : 'Están en estas ' + groups.length + ' tandas. Al reabrirlas, sus personas vuelven a «confirmadas».');
+      for (const g of groups) {
+        const nums = g.employees.map(e => Number(e.employeeNumber)).sort((a, b) => a - b), who = g.employees.filter(e => legajos.includes(String(e.employeeNumber))).map(e => e.employeeNumber);
+        const row = document.createElement('div'); row.className = 'mc-batch-reopen-row';
+        const text = document.createElement('p'); text.textContent = 'Tanda de ' + g.employeeCount + ' personas · legajos ' + nums[0] + ' a ' + nums.at(-1) + ' · incluye ' + who.join(', ');
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'button primary'; btn.textContent = 'Reabrir esta tanda (' + g.employeeCount + ' personas)';
+        btn.addEventListener('click', async () => {
+          const reason = box.querySelector('[data-bc-reopen-reason]').value.trim();
+          if (reason.length < 10) return say('Escribí el motivo (por qué se corrige), al menos 10 letras.', 'warning');
+          btn.disabled = true; say('Reabriendo la tanda… puede tardar un minuto.');
+          try { const n = await reopenGroup(g.id, period, liquidationType, reason); btn.textContent = '✔ Reabierta'; say('✔ Listo: la tanda quedó reabierta (' + n + ' personas). Ahora corregí y volvé a cerrar.', 'done'); ackDone('Tanda reabierta', n + ' personas vuelven a confirmadas'); window.dispatchEvent(new CustomEvent('mc:pending-refresh')); }
+          catch (e) { btn.disabled = false; say(e.message, e.wait ? 'warning' : 'error'); }
+        });
+        row.append(text, btn); box.querySelector('[data-bc-reopen-list]').append(row);
+      }
+    } catch (e) { say(e.message, 'error'); }
+  });
   for (const tab of host.querySelectorAll('[data-bc-mode]')) tab.addEventListener('click', () => setMode(tab.dataset.bcMode));
   // Mes con el que abre: hasta el día 20 el anterior; si ya hay cálculos de un mes más nuevo, ése (es el que se está
   // trabajando). Lo elegido a mano, lo recuperado de una recarga o lo que trae un enlace manda.

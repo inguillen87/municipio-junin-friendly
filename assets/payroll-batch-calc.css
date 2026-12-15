@@ -98,3 +98,4 @@
 .mc-batch-next>p{margin:0 0 12px;font-size:1.15rem;font-weight:700;color:#12392f;max-width:70ch}
 .mc-batch-next .mc-batch-actions{margin:0;flex-wrap:wrap}.mc-batch-next .button{font-size:1.05rem;padding:12px 18px}
 .mc-batch-run.is-all{border-left-color:#b91c1c;background:#fff7f7}
+.mc-batch-reopen{margin-top:14px;padding:16px;border:1px solid #cfe1dc;border-radius:12px;background:#f7fbfa;display:grid;gap:10px}.mc-batch-reopen label{display:grid;gap:4px;font-weight:600}.mc-batch-reopen input{min-height:44px;font-size:1rem;padding:6px 10px}.mc-batch-reopen [data-state=error]{color:#a33a2c}.mc-batch-reopen [data-state=warning]{color:#8a5a0b}.mc-batch-reopen [data-state=done]{color:#176b3a;font-weight:700}.mc-batch-reopen-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;background:#fff;border:1px solid #dde8e5;border-radius:10px}.mc-batch-reopen-row p{margin:0}
