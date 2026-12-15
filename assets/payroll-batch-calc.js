@@ -141,7 +141,10 @@ export async function reopenGroup(groupId, period, liquidationType, reason) {
   if (!group || group.state !== 'closed') throw Error('Esa tanda ya no está cerrada.');
   if (group.canReopen !== true) throw Object.assign(Error('Esta tanda la tiene que reabrir otra persona: hay liquidaciones de la tanda que preparaste vos.'), { wait: true });
   const body = ownCloseCommand({ period, liquidationType, scopeVersion: detail.scopeVersion, stateVersion: detail.stateVersion, selection: { kind: 'all', values: [] }, command: 'reopen', groupId, reason, reviewConfirmed: true });
-  const sent = await sendOwnCloseCommand(crypto.randomUUID(), body, { groupId });
+  const key = crypto.randomUUID();
+  let sent = await sendOwnCloseCommand(key, body, { groupId });
+  // Si la respuesta no entra en el JSON común, el mismo envío con la misma clave en modo completo.
+  if (!sent.ok && sent.payload?.code === 'OWN_CLOSE_LIMIT') sent = await sendOwnCloseCommand(key, body, { groupId, full: true });
   if (!sent.ok || sent.payload?.ok !== true) throw Object.assign(Error(sent.payload?.error || 'No se registró la reapertura.'), { status: sent.status });
   return group.employeeCount ?? 0;
 }
@@ -766,7 +769,7 @@ export function mountBatchCalc(host) {
         btn.addEventListener('click', async () => {
           const reason = box.querySelector('[data-bc-reopen-reason]').value.trim();
           if (reason.length < 10) return say('Escribí el motivo (por qué se corrige), al menos 10 letras.', 'warning');
-          btn.disabled = true; say('Reabriendo la tanda… puede tardar un minuto.');
+          btn.disabled = true; say('Reabriendo la tanda… tarda unos 2 o 3 minutos: no cierres esta pantalla.');
           try { const n = await reopenGroup(g.id, period, liquidationType, reason); btn.textContent = '✔ Reabierta'; say('✔ Listo: la tanda quedó reabierta (' + n + ' personas). Ahora corregí y volvé a cerrar.', 'done'); ackDone('Tanda reabierta', n + ' personas vuelven a confirmadas'); window.dispatchEvent(new CustomEvent('mc:pending-refresh')); }
           catch (e) { btn.disabled = false; say(e.message, e.wait ? 'warning' : 'error'); }
         });
