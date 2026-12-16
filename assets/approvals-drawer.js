@@ -25,7 +25,13 @@ const rosterRows=d=>(Array.isArray(d?.rows)?d.rows:Object.values(d??{}).find(Arr
 
 /** Convenios calculados (lecturas livianas) con lo necesario para confirmarlos desde acá. */
 export async function loadRunGroups(read=json){
- const boot=await read(LIQ+'?resource=bootstrap'),runs=runsToInspect(boot?.runs),slots=new Array(runs.length).fill(null);
+ const boot=await read(LIQ+'?resource=bootstrap');let runs=runsToInspect(boot?.runs);
+ // Antes de leer corrida por corrida (segundos cada una), el estado del mes dice en un instante si queda algo calculado
+ // sin confirmar en ese mes y tipo; los meses sin pendientes no se leen. Si esa lectura falla, se leen igual.
+ const combos=[...new Set(runs.map(r=>r.period+'|'+r.liquidationType))],pending=new Map();
+ await Promise.all(combos.map(async c=>{const [period,liquidationType]=c.split('|');try{const m=await read(LIQ+'?'+new URLSearchParams({resource:'month',period,liquidationType}));pending.set(c,Number(m?.calculatedPending)>0);}catch{pending.set(c,true);}}));
+ runs=runs.filter(r=>pending.get(r.period+'|'+r.liquidationType)!==false);
+ const slots=new Array(runs.length).fill(null);
  // De a tres a la vez (antes una por una): la lista aparece mucho antes. El padrón se pide al mismo tiempo.
  const rosterRead=runs.length?read(ROSTER).catch(()=>null):null;
  let next=0;const worker=async()=>{for(;;){const i=next++;if(i>=runs.length)return;try{const s=await read(LIQ+'?'+new URLSearchParams({resource:'states',id:runs[i].id}));slots[i]={run:runs[i],employees:s?.employees??[]};}catch{/* sin esa corrida */}}};
