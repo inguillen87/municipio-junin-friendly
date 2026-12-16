@@ -138,6 +138,7 @@ export function mountOwnBankOutput(host) {
         const h=node('h4',out.zip?'✔ Listo: se descargó «'+out.zip.name+'» con '+out.files.length+' archivos':'No se pudo armar ningún archivo');box.append(h);
         if(out.summary)box.append(node('p',out.summary));
         const ul=node('ul');for(const f of out.files)ul.append(node('li',f.name+' · '+f.count+(f.count===1?' persona':' personas')));box.append(ul);
+        if(out.notes?.length){const l=node('ul');l.className='bo-pack-notes';for(const n of out.notes)l.append(node('li',n));box.append(l);}
         if(out.empty.length)box.append(node('p','Sin personas este mes: '+out.empty.join(', ')+'.'));
         if(out.blocked.length){const w=node('div');w.className='bo-pack-blocked';w.append(node('h4','No se armaron (hay algo para corregir antes):'));for(const b of out.blocked){const d=node('details');d.open=true;d.append(node('summary',b.label));const l=node('ul');for(const p of b.problems)l.append(node('li',p));d.append(l);w.append(d);}box.append(w);}
         for(const f of out.files)f.bytes.fill(0);out.zip?.bytes.fill(0);

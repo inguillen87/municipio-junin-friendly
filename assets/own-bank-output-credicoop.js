@@ -26,7 +26,7 @@ export async function prepareCredicoopOutput(batch,accounts,value,closes){
   if(source.rows.some(r=>r.issues.includes('IDENTITY_CHANGED')))issues.push('IDENTITY_CHANGED');
   if(source.rows.some(r=>r.jurisdiction.code===null))issues.push('JURISDICTION_MISSING');
   if(source.rows.some(r=>!r.account))issues.push('ACCOUNT_DESTINATION_UNKNOWN');
-  if(source.rows.some(r=>r.account?.paymentChannelVersion&&r.account.paymentChannel===null))issues.push('PAYMENT_CHANNEL_UNKNOWN');
+  if(source.rows.some(r=>r.account?.paymentChannelVersion&&r.account.paymentChannel===null&&r.account.cbu.startsWith('191')))issues.push('PAYMENT_CHANNEL_UNKNOWN');
   // Routing uses the approved CBU institution code, never a bank-label alias,
   // a presumed account type, or a digit extracted from a different bank design.
   if(source.rows.some(r=>r.account?.cbu.startsWith('191')&&!r.account.accountType))issues.push('ACCOUNT_TYPE_UNKNOWN');

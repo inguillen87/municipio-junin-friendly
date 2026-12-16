@@ -61,12 +61,20 @@ export function bankPackPlan(v) {
   ].map(Object.freeze));
 }
 
+/** CBU repetidos: ¿son todos de la misma persona? {ok, groups} (groups = cuentas con más de un recibo). */
+export function bankPackRepeatsSamePerson(rows = []) {
+  const by = new Map();
+  for (const r of rows) { const cbu = r.account?.cbu; if (!cbu || !(r.issues ?? []).includes('REPEATED_DESTINATION')) continue; const l = by.get(cbu) ?? []; l.push(String(r.cuil ?? '').replace(/\D/g, '')); by.set(cbu, l); }
+  let ok = true; for (const l of by.values()) if (!l[0] || l.some(c => c !== l[0])) ok = false;
+  return {ok, groups: by.size};
+}
+const OTHER_PERSON = 'Hay una cuenta (CBU) cargada en recibos de personas distintas. Revisá esas cuentas antes de mandar el archivo.';
 // Las observaciones de una salida, contadas y en castellano («3 recibos: sin cuenta aprobada»).
 function problems(review, texts) {
   const counts = new Map();
   for (const r of review.rows ?? []) for (const c of r.issues ?? []) counts.set(c, (counts.get(c) ?? 0) + 1);
   for (const c of review.issues ?? []) if (!counts.has(c)) counts.set(c, 0);
-  return [...counts].map(([c, n]) => (n ? n + (n === 1 ? ' recibo: ' : ' recibos: ') : '') + (texts[c] ?? c));
+  return [...counts].map(([c, n]) => (n ? n + (n === 1 ? ' recibo: ' : ' recibos: ') : '') + (c === 'REPEATED_OTHER_PERSON' ? OTHER_PERSON : texts[c] ?? c));
 }
 
 /**
@@ -74,12 +82,22 @@ function problems(review, texts) {
  * @returns {{files:{name:string,bytes:Uint8Array,label:string,count:number,totalCents:string|null}[], blocked:{label:string,problems:string[]}[], empty:string[], summary:string, zip:{name:string,bytes:Uint8Array}|null}}
  */
 export async function buildBankPack(parts, accounts, closes, plan, {period, onStep = () => {}} = {}) {
-  const files = [], blocked = [], empty = [];let summary = '';
+  const files = [], blocked = [], empty = [], notes = [];let summary = '';
   for (const [index, job] of plan.entries()) {
     onStep(index, plan.length, job.label);
     let review;
     try { review = await job.prepare(parts, accounts, job.profile, closes); }
     catch (e) { blocked.push({label: job.label, problems: [e.message]}); continue; }
+    // Una persona con dos legajos cobra cada recibo por separado en su misma cuenta: así lo manda hoy la oficina
+    // (GT_PAGOS de agosto: 46 DNI con más de un pago a la misma cuenta). Se acepta SOLO si todos los recibos de ese
+    // CBU son de la misma persona (mismo CUIL); si una cuenta aparece en recibos de personas distintas, sigue bloqueado.
+    if (!review.ready && job.profile.allowRepeatedDestinations === false) {
+      const same = bankPackRepeatsSamePerson(review.rows);
+      if (same.ok && same.groups) {
+        try { review = await job.prepare(parts, accounts, {...job.profile, allowRepeatedDestinations: true}, closes); notes.push(job.label + ': ' + same.groups + (same.groups === 1 ? ' persona con más de un legajo cobra' : ' personas con más de un legajo cobran') + ' cada recibo por separado en su misma cuenta, como hace hoy la oficina.'); }
+        catch (e) { blocked.push({label: job.label, problems: [e.message]}); continue; }
+      } else if (!same.ok) review = {...review, issues: [...(review.issues ?? []), 'REPEATED_OTHER_PERSON']};
+    }
     if (job.summary) summary = job.summary(review);
     if (!job.always && !review.ready) { blocked.push({label: job.label, problems: problems(review, job.issues)}); continue; }
     if (!job.always && !review.selectedCount) { empty.push(job.label); continue; }
@@ -90,7 +108,7 @@ export async function buildBankPack(parts, accounts, closes, plan, {period, onSt
   }
   const names = new Set();for (const f of files) { need(!names.has(f.name), 'Dos archivos con el mismo nombre: ' + f.name); names.add(f.name); }
   const zip = files.length ? {name: 'ARCHIVOS BANCO ' + mmyyyy(period) + '.zip', bytes: storedZip(files.map(f => [f.name, f.bytes]))} : null;
-  return {files, blocked, empty, summary, zip};
+  return {files, blocked, empty, notes, summary, zip};
 }
 
 const cbuDigit = (text, w) => String((10 - [...text].reduce((t, d, i) => t + Number(d) * w[i], 0) % 10) % 10);

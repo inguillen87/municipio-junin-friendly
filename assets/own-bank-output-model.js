@@ -172,7 +172,8 @@ async function prepareSource(batchValue, accountsValue, profile, closeValues, ki
   if (!profile.allowRepeatedDestinations) for (const indexes of destinations.values()) if (indexes.length > 1) for (const i of indexes) rows[i].issues.push('REPEATED_DESTINATION');
   const selected=rows.filter(r=>r.selected);
   if(banking && rows.some(r=>r.issues.includes('JURISDICTION_MISSING')))add('JURISDICTION_MISSING');
-  if(banking && rows.some(r=>r.issues.includes('PAYMENT_CHANNEL_UNKNOWN')))add('PAYMENT_CHANNEL_UNKNOWN');
+  // Un canal pendiente bloquea solo los archivos a los que esa cuenta podría ir: una cuenta de otro banco nunca entra al de Nación.
+  if(banking && rows.some(r=>r.issues.includes('PAYMENT_CHANNEL_UNKNOWN')&&(!nacionOnly||r.account?.cbu.startsWith('011'))))add('PAYMENT_CHANNEL_UNKNOWN');
   if(nacionOnly && rows.some(r=>!r.account))add('ACCOUNT_DESTINATION_UNKNOWN');
   if(nacionOnly && rows.some(r=>r.issues.includes('ACCOUNT_TYPE_UNKNOWN')))add('ACCOUNT_TYPE_UNKNOWN');
   if(nacionOnly && rows.some(r=>r.issues.includes('IDENTITY_CHANGED')))add('IDENTITY_CHANGED');
