@@ -115,7 +115,7 @@ export function mountOwnBankOutput(host) {
     q('credit').addEventListener('change',()=>{try{if(q('credit').value)q('comp').value=bankPackPreviousWeekday(q('credit').value);}catch{}});
     const say=(text,state='neutral')=>{q('status').hidden=false;q('status').textContent=text;q('status').dataset.state=state;};
     q('go').addEventListener('click',()=>perform(async valid=>{
-      const period=q('period').value,cbu=q('cbu').value.replace(/\D/g,''),agreement=q('agreement').value.replace(/\D/g,'');
+      let finished=false;const period=q('period').value,cbu=q('cbu').value.replace(/\D/g,''),agreement=q('agreement').value.replace(/\D/g,'');
       const plan=bankPackPlan({period,creditDate:q('credit').value,compensationDate:q('comp').value,calendarConfirmed:q('ok').checked,payerCbu:cbu,agreementCode:agreement,firstSendNumber:q('send').value||'1'});
       q('result').hidden=true;q('result').replaceChildren();q('go').disabled=true;
       try{
@@ -143,8 +143,8 @@ export function mountOwnBankOutput(host) {
         if(out.blocked.length){const w=node('div');w.className='bo-pack-blocked';w.append(node('h4','No se armaron (hay algo para corregir antes):'));for(const b of out.blocked){const d=node('details');d.open=true;d.append(node('summary',b.label));const l=node('ul');for(const p of b.problems)l.append(node('li',p));d.append(l);w.append(d);}box.append(w);}
         for(const f of out.files)f.bytes.fill(0);out.zip?.bytes.fill(0);
         if(out.zip){say('Listo. Los archivos están en tu carpeta de Descargas.','neutral');ackDone('Archivos del banco descargados',out.zip.name+' · '+out.files.length+' archivos');}else say('No se armó ningún archivo. Mirá abajo qué falta corregir.','warning');
-        box.scrollIntoView({behavior:'smooth',block:'start'});
-      }finally{q('go').disabled=false;}
+        box.scrollIntoView({behavior:'smooth',block:'start'});finished=true;
+      }finally{q('go').disabled=false;if(!finished&&q('status').dataset.state!=='error')say('Se interrumpió el armado (la pantalla se ocultó, cambió de tarea o se renovó la sesión). No se descargó nada a medias: tocá de nuevo «Armar todos los archivos».','warning');}
     }));
     // perform() muestra los errores en el estado general, que ahora está plegado: se repiten acá.
     new MutationObserver(()=>{const g=$('status');if(g.dataset.state==='error')say(g.textContent,'error');}).observe($('status'),{childList:true,characterData:true,subtree:true,attributes:true});
