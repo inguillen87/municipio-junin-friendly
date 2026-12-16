@@ -76,7 +76,15 @@ function problems(review, texts) {
   const counts = new Map();
   for (const r of review.rows ?? []) for (const c of r.issues ?? []) counts.set(c, (counts.get(c) ?? 0) + 1);
   for (const c of review.issues ?? []) if (!counts.has(c)) counts.set(c, 0);
-  return [...counts].map(([c, n]) => (n ? n + (n === 1 ? ' recibo: ' : ' recibos: ') : '') + (c === 'REPEATED_OTHER_PERSON' ? OTHER_PERSON : texts[c] ?? c));
+  return [...counts].map(([c, n]) => (n ? n + (n === 1 ? ' recibo: ' : ' recibos: ') : '') + (c === 'REPEATED_OTHER_PERSON' ? OTHER_PERSON : texts[c] ?? c) + whoText(review.rows ?? [], c));
+}
+// A quiénes afecta: hasta 6 legajos con su nombre, para saber qué corregir sin buscar.
+function whoText(rows, code) {
+  const hit = code === 'PAYMENT_CHANNEL_UNKNOWN' ? r => r.account?.paymentChannelVersion && r.account.paymentChannel === null : r => (r.issues ?? []).includes(code);
+  const seen = new Set(), who = [];
+  for (const r of rows) { if (!hit(r) || !r.employeeNumber || seen.has(r.employeeNumber)) continue; seen.add(r.employeeNumber); who.push('legajo ' + r.employeeNumber + (r.name ? ' (' + r.name + ')' : '')); }
+  if (!who.length) return '';
+  return ' Son: ' + who.slice(0, 6).join(', ') + (who.length > 6 ? ' y ' + (who.length - 6) + ' más (están en la planilla de control)' : '') + '.';
 }
 
 /**

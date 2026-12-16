@@ -119,5 +119,7 @@ export function createGeneralControlXlsx(value) {
 }
 export function generalControlSummary(review) {
   const m = generalControlModel(review);
-  return `${m.emission.count} recibos · en archivos: ${m.inFiles.count} · sin archivo: ${m.unassigned.count} · con observaciones: ${m.emission.observed} · ${m.profile.currency} ${bankControlMoney(m.emission.cents)}. ${m.reconciled ? 'Concilia con el neto de los cierres originales.' : 'No concilia todavía: mirá la hoja Resumen antes de mandar los archivos.'}`;
+  const c = BigInt(m.emission.cents ?? 0), money = (m.profile.currency === 'ARS' ? '$ ' : m.profile.currency + ' ') + (c / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + (c % 100n).toString().padStart(2, '0');
+  const left = m.unassigned.count, obs = m.emission.observed;
+  return `${m.emission.count} recibos por ${money}. ${m.inFiles.count} ya tienen su archivo del banco${left ? `; a ${left} todavía les falta (abajo dice por qué)` : ''}.${obs ? ` ${obs} con observaciones.` : ''} ${m.reconciled ? 'El total coincide con lo cerrado del mes.' : left ? 'Cuando estén todos, la planilla de control va a cerrar con el total del mes.' : 'No concilia: mirá la hoja Resumen de la planilla antes de mandar los archivos.'}`;
 }

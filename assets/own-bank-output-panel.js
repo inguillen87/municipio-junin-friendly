@@ -138,9 +138,9 @@ export function mountOwnBankOutput(host) {
         const h=node('h4',out.zip?'✔ Listo: se descargó «'+out.zip.name+'» con '+out.files.length+' archivos':'No se pudo armar ningún archivo');box.append(h);
         if(out.summary)box.append(node('p',out.summary));
         const ul=node('ul');for(const f of out.files)ul.append(node('li',f.name+' · '+f.count+(f.count===1?' persona':' personas')));box.append(ul);
-        if(out.notes?.length){const l=node('ul');l.className='bo-pack-notes';for(const n of out.notes)l.append(node('li',n));box.append(l);}
+        if(out.notes?.length){const d=node('details');d.className='bo-pack-notes';d.append(node('summary','Para tu información: personas con más de un legajo (no hay que hacer nada)'));const l=node('ul');for(const n of out.notes)l.append(node('li',n));d.append(l);box.append(d);}
         if(out.empty.length)box.append(node('p','Sin personas este mes: '+out.empty.join(', ')+'.'));
-        if(out.blocked.length){const w=node('div');w.className='bo-pack-blocked';w.append(node('h4','No se armaron (hay algo para corregir antes):'));for(const b of out.blocked){const d=node('details');d.open=true;d.append(node('summary',b.label));const l=node('ul');for(const p of b.problems)l.append(node('li',p));d.append(l);w.append(d);}box.append(w);}
+        if(out.blocked.length){const w=node('div');w.className='bo-pack-blocked';w.append(node('h4',(out.blocked.length===1?'Falta 1 archivo':'Faltan '+out.blocked.length+' archivos')+'. Esto es lo que hay que resolver para armarlos (los que ya se descargaron están bien y se pueden usar):'));for(const b of out.blocked){const d=node('details');d.open=true;d.append(node('summary',b.label));const l=node('ul');for(const p of b.problems)l.append(node('li',p));d.append(l);w.append(d);}box.append(w);}
         for(const f of out.files)f.bytes.fill(0);out.zip?.bytes.fill(0);
         if(out.zip){say('Listo. Los archivos están en tu carpeta de Descargas.','neutral');ackDone('Archivos del banco descargados',out.zip.name+' · '+out.files.length+' archivos');}else say('No se armó ningún archivo. Mirá abajo qué falta corregir.','warning');
         box.scrollIntoView({behavior:'smooth',block:'start'});finished=true;
