@@ -66,7 +66,9 @@ export function bankPackRepeatsSamePerson(rows = []) {
   const by = new Map();
   for (const r of rows) { const cbu = r.account?.cbu; if (!cbu || !(r.issues ?? []).includes('REPEATED_DESTINATION')) continue; const l = by.get(cbu) ?? []; l.push(String(r.cuil ?? '').replace(/\D/g, '')); by.set(cbu, l); }
   let ok = true; for (const l of by.values()) if (!l[0] || l.some(c => c !== l[0])) ok = false;
-  return {ok, groups: by.size};
+  // Para el aviso se cuentan solo las cuentas que entran en ESTE archivo.
+  const mine = new Set(rows.filter(r => r.selected !== false && r.account?.cbu && by.has(r.account.cbu)).map(r => r.account.cbu));
+  return {ok, groups: by.size, inFile: mine.size};
 }
 const OTHER_PERSON = 'Hay una cuenta (CBU) cargada en recibos de personas distintas. Revisá esas cuentas antes de mandar el archivo.';
 // Las observaciones de una salida, contadas y en castellano («3 recibos: sin cuenta aprobada»).
@@ -93,8 +95,8 @@ export async function buildBankPack(parts, accounts, closes, plan, {period, onSt
     // CBU son de la misma persona (mismo CUIL); si una cuenta aparece en recibos de personas distintas, sigue bloqueado.
     if (!review.ready && job.profile.allowRepeatedDestinations === false) {
       const same = bankPackRepeatsSamePerson(review.rows);
-      if (same.ok && same.groups) {
-        try { review = await job.prepare(parts, accounts, {...job.profile, allowRepeatedDestinations: true}, closes); notes.push(job.label + ': ' + same.groups + (same.groups === 1 ? ' persona con más de un legajo cobra' : ' personas con más de un legajo cobran') + ' cada recibo por separado en su misma cuenta, como hace hoy la oficina.'); }
+      if (same.ok && same.groups) {const n = same.inFile;
+        try { review = await job.prepare(parts, accounts, {...job.profile, allowRepeatedDestinations: true}, closes); if (n) notes.push(job.label + ': ' + n + (n === 1 ? ' persona con más de un legajo cobra' : ' personas con más de un legajo cobran') + ' cada recibo por separado en su misma cuenta, como hace hoy la oficina.'); }
         catch (e) { blocked.push({label: job.label, problems: [e.message]}); continue; }
       } else if (!same.ok) review = {...review, issues: [...(review.issues ?? []), 'REPEATED_OTHER_PERSON']};
     }

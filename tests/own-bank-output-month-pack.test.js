@@ -55,7 +55,7 @@ test('el CBU y el convenio salen del encabezado de un GT_PAGOS anterior', async 
 test('CBU repetido: se acepta solo si es la misma persona', async () => {
   const {bankPackRepeatsSamePerson} = await import('../assets/own-bank-output-month-pack.js');
   const row = (cbu, cuil, rep = true) => ({account: {cbu}, cuil, issues: rep ? ['REPEATED_DESTINATION'] : []});
-  assert.deepEqual(bankPackRepeatsSamePerson([row('1', '20-1-3'), row('1', '2013'), row('2', '5', false)]), {ok: true, groups: 1});
+  assert.deepEqual(bankPackRepeatsSamePerson([row('1', '20-1-3'), row('1', '2013'), row('2', '5', false)]), {ok: true, groups: 1, inFile: 1});
   assert.equal(bankPackRepeatsSamePerson([row('1', '201'), row('1', '202')]).ok, false);
-  assert.deepEqual(bankPackRepeatsSamePerson([]), {ok: true, groups: 0});
+  assert.deepEqual(bankPackRepeatsSamePerson([]), {ok: true, groups: 0, inFile: 0});
 });
