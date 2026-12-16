@@ -22,3 +22,8 @@
 
 .own-receipt-month-done{margin:14px 0;padding:14px 16px;border-radius:10px;font-weight:700;line-height:1.45;border:1px solid #9fd3b4;background:#eaf8ef;color:#0d4a2a}
 .own-receipt-month-done[data-state="reviewed"]{border-color:#e0b64a;background:#fff8e6;color:#3d2c00}
+.own-receipt-month-parts,.own-receipt-month-actions{margin:12px 0;border:1px solid #d9e7e3;border-radius:12px;background:#fff}
+.own-receipt-month-parts>summary,.own-receipt-month-actions>summary{cursor:pointer;padding:12px 16px;font-weight:700;color:#134e4a}
+.own-receipt-month-parts>ul{margin:0;padding:4px 12px 12px;max-height:360px;overflow:auto}
+.own-receipt-month-actions>fieldset{border:0;margin:0;padding:4px 16px 16px}
+.own-receipt-history{margin:12px 0;border:1px solid #d9e7e3;border-radius:12px;background:#fff}.own-receipt-history>summary{cursor:pointer;padding:12px 16px;font-weight:700;color:#134e4a}.own-receipt-history>ul{margin:0;padding:4px 12px 12px;max-height:320px;overflow:auto}

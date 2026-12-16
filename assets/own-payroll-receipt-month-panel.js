@@ -40,13 +40,13 @@ export function mountOwnReceiptMonth(section,hooks){
  section.innerHTML=`<h3 id="ownReceiptMonthHeading">Mes entero</h3><p>Un mes completo no entra en un solo conjunto de recibos. Acá se emite <strong>por partes</strong>: cada parte es una emisión como las de siempre (se verifica, se conserva y la aprueba otra persona) y el banco las toma todas juntas. Usa el período, los tipos, la fecha y la leyenda del formulario de arriba; el alcance siempre es «Todos los legajos».</p>
  <div class="own-receipt-actions"><button class="button" type="button" data-month-consult>Consultar el mes entero</button></div>
  <p data-month-status role="status" aria-live="polite"></p><progress data-month-progress hidden max="1" value="0"></progress>
- <div data-month-view hidden><p data-month-summary></p><ul data-month-parts></ul><p data-month-notes></p>
- <p data-month-done class="own-receipt-month-done" role="status" hidden></p><fieldset data-month-decision><legend>Conservar, revisar y aprobar el mes</legend><label for="ownReceiptMonthReason">Motivo (vale para todas las partes)<textarea id="ownReceiptMonthReason" data-month-reason minlength="10" maxlength="1000" rows="2"></textarea></label>
+ <div data-month-view hidden><p data-month-summary></p><details class="own-receipt-month-parts" data-month-partsbox><summary data-month-partssum>Ver las partes</summary><ul data-month-parts></ul></details><p data-month-notes></p>
+ <p data-month-done class="own-receipt-month-done" role="status" hidden></p><details class="own-receipt-month-actions" data-month-actionsbox open><summary data-month-actionssum>Conservar, revisar y aprobar</summary><fieldset data-month-decision><legend>Conservar, revisar y aprobar el mes</legend><label for="ownReceiptMonthReason">Motivo (vale para todas las partes)<textarea id="ownReceiptMonthReason" data-month-reason minlength="10" maxlength="1000" rows="2"></textarea></label>
  <div class="own-receipt-actions"><button class="button primary" type="button" data-month-prepare>Conservar lo que falta del mes</button></div>
  <label><input data-month-pdf type="checkbox">Al revisar, descargar también el PDF de cada parte.</label>
  <div class="own-receipt-actions"><button class="button" type="button" data-month-review>Revisar todas las partes</button></div>
  <p data-month-reviewed></p><label><input data-month-confirm type="checkbox">Revisé todas las partes del mes y los datos declarados.</label>
- <div class="own-receipt-actions"><button class="button primary" type="button" data-month-approve>Aprobar las partes revisadas</button><button class="button" type="button" data-month-withdraw>Retirar las emisiones del mes</button></div></fieldset></div>`;
+ <div class="own-receipt-actions"><button class="button primary" type="button" data-month-approve>Aprobar las partes revisadas</button><button class="button" type="button" data-month-withdraw>Retirar las emisiones del mes</button></div></fieldset></details></div>`;
  section.setAttribute('aria-labelledby','ownReceiptMonthHeading');
  const $=key=>section.querySelector('[data-month-'+key+']');
  let status=null,reviewed=null,reviewedRows=null,running=false;
@@ -75,6 +75,9 @@ export function mountOwnReceiptMonth(section,hooks){
    button.type='button';button.className='button';button.dataset.monthOpen=emission.id;button.addEventListener('click',()=>hooks.open(emission.id));li.append(button);items.push(li);
   }
   $('parts').replaceChildren(...items);
+  // Pantalla corta: las partes quedan plegadas en una línea; con el mes aprobado, las acciones también.
+  {const approved=emissions.filter(e=>e.state==='approved').length;$('partssum').textContent=emissions.length?`Ver las ${howMany(emissions.length,'parte','partes')} (${approved===emissions.length?'todas aprobadas':approved+' aprobadas'})`:'Todavía no hay partes';
+   const settled=!!status.approved&&!status.missing.length;$('actionsbox').open=!settled;$('actionssum').textContent=settled?'Otras acciones (retirar las emisiones del mes)':'Conservar, revisar y aprobar';}
   const notes=[];
   if(status.duplicates.length)notes.push(`Atención: ${howMany(status.duplicates.length,'recibo figura','recibos figuran')} en más de una emisión vigente (por ejemplo, legajo ${status.duplicates[0].employeeNumber}). Abrí la emisión repetida y retirala antes de seguir: el banco no arma el archivo con recibos repetidos.`);
   if(status.stale.length)notes.push(`${howMany(status.stale.length,'emisión anterior quedó','emisiones anteriores quedaron')} sin vigencia porque cambió un cierre del período después de conservarla${status.stale.length===1?'':'s'}. No se usa${status.stale.length===1?'':'n'}: sus recibos figuran como faltantes y se emiten de nuevo.`);
