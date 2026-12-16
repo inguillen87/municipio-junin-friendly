@@ -119,13 +119,13 @@ export function mountMonthNextStep(host, { openTask, onTask } = {}) {
     if (status.net != null && Number(status.net) > 0) host.append(monthBoard(status));
     const actions = node('div', null, 'mc-next-actions');
     if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
-    if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1])); actions.append(b); }
+    if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1], current?.period)); actions.append(b); }
     if (actions.childElementCount) host.append(actions);
   };
   const act = task => {
     if (!current) return;
     if (['calc', 'confirm', 'close'].includes(task)) openTask?.(task, current.period, current.type, '*');
-    else onTask?.(task);
+    else onTask?.(task, current.period);
   };
   async function load() {
     controller?.abort(); controller = new AbortController(); const signal = controller.signal; paint(null);

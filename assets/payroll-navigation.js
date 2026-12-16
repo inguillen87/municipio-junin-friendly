@@ -129,7 +129,9 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
   // «Tu próximo paso» va arriba de todo: el mes en una línea y un solo botón con lo que falta.
   {const nextHost=document.createElement('section');gridHost.before(nextHost);
    const TASK={calc:'calculo',confirm:'decisiones',close:'cierre'};
-   mountMonthNextStep(nextHost,{onTask:id=>{if(workspace.panels.has(id))workspace.activate(id,true);},openTask:(task,period,type,agreement)=>{workspace.activate(TASK[task],true);
+   mountMonthNextStep(nextHost,{onTask:(id,period)=>{if(!workspace.panels.has(id))return;workspace.activate(id,true);
+     // Recibos: abre «Mes entero» del mes que corresponde, ya consultado (sin elegir el período a mano).
+     if(id==='recibos'&&period)openReceiptMonth(period);},openTask:(task,period,type,agreement)=>{workspace.activate(TASK[task],true);
     batch.dispatchEvent(new CustomEvent('mc:open-task',{detail:{task,period,type,agreement}}));batch.scrollIntoView?.({block:'start',behavior:'smooth'});}});}
   const MAIN=[['resumen','Ver cómo va el mes','Lo que falta y lo que espera tu aprobación.'],['calculo','Calcular','El sueldo de un convenio completo o de algunas personas.'],['decisiones','Confirmar y anular','Revisar lo calculado y confirmarlo.'],['cierre','Cerrar el mes','Cerrar lo confirmado para emitir recibos.'],['recibos','Recibos','Emitir y descargar los recibos del mes.'],['reportes','Reportes y planillas','Planillas, informes y totales del mes.'],['banco','Archivo del banco','Acreditar los sueldos del mes cerrado.'],['cuentas','Cuentas bancarias','El CBU de cada persona. Acá se aprueban los cambios.'],['paritaria','Simulador de paritaria','Cuánto cuesta un aumento, al instante.']].filter(([id])=>workspace.panels.has(id));
   const tasks=mountTaskGrid({host:gridHost,items:MAIN.map(([id,label,hint])=>({id,label,hint,controls:'task-'+id})),label:'Tareas principales de Liquidaciones',idPrefix:'mcTask-',onPick:id=>workspace.activate(id,true)});
@@ -200,3 +202,12 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
  /* Volver a la pestaña ya no recarga: lo cargado se conserva. Sólo después de un retiro por privacidad, «Volver a cargar» vuelve a cargar la tarea abierta (page-privacy.js). */document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(!pageWithdrawn()){for(const task of Object.values(periodTasks))task.loaded=false;schedule();}});document.addEventListener('municontrol:capabilities-ready',schedule);schedule();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+
+// Deja «Recibos» → «Mes entero» en el mes pedido y lo consulta solo. Espera a que el panel esté montado.
+function openReceiptMonth(period,tries=0){
+ const input=document.getElementById('ownReceiptPeriod'),consult=document.querySelector('[data-month-consult]');
+ if(!input||!consult||consult.disabled){if(tries<40)setTimeout(()=>openReceiptMonth(period,tries+1),250);return;}
+ if(input.value!==period){input.value=period;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
+ consult.closest('section,div')?.scrollIntoView?.({block:'start',behavior:'smooth'});
+ setTimeout(()=>{if(!consult.disabled)consult.click();},300);
+}
