@@ -44,7 +44,13 @@ export function nextStepFor(status) {
         : 'Ya está todo confirmado. Al cerrar se pueden emitir los recibos y el archivo del banco.' + (openMine ? ' ' + countWords(openMine, 'persona', 'personas') + ' las preparaste vos: esas las cierra otra persona.' : ''),
       action: waiting ? null : 'Cerrar ' + words, task: 'close' };
   }
-  return { step: 'done', tone: 'done', title: '✔ ' + month + ' está cerrado: ' + countWords(closed, 'persona', 'personas'), text: 'Ya podés emitir los recibos y el archivo del banco.', action: 'Emitir recibos', task: 'recibos', second: ['Archivo del banco', 'banco'], list: [] };
+  // Cerrado: el paso siguiente depende de los recibos del mes (si se pudieron leer).
+  const r = status?.receipts, title = '✔ ' + month + ' está cerrado: ' + countWords(closed, 'persona', 'personas');
+  if (r && r.current < closed) return { step: 'receipts', tone: 'todo', title, text: 'Falta emitir los recibos' + (r.current ? ' de ' + countWords(closed - r.current, 'persona', 'personas') : '') + '. Se emiten de una vez desde «Recibos» → «Mes entero».', action: 'Emitir recibos', task: 'recibos', list: [] };
+  if (r && r.approved < r.parts) return r.pendingMine === r.parts - r.approved
+    ? { step: 'receipts', tone: 'wait', title, text: 'Los recibos ya están emitidos (' + r.parts + ' partes). Los preparaste vos: los aprueba otra persona desde «Recibos» → «Mes entero» → «Aprobar las partes revisadas».', action: null, task: 'recibos', list: [] }
+    : { step: 'receipts', tone: 'todo', title, text: 'Falta aprobar los recibos: ' + (r.parts - r.approved) + ' de ' + r.parts + ' partes. Están en «Recibos» → «Mes entero».', action: 'Aprobar los recibos', task: 'recibos', list: [] };
+  return { step: 'done', tone: 'done', title, text: r ? 'Los recibos están aprobados. Ya podés armar los archivos del banco.' : 'Ya podés emitir los recibos y el archivo del banco.', action: r ? 'Armar los archivos del banco' : 'Emitir recibos', task: r ? 'banco' : 'recibos', second: r ? ['Ver los recibos', 'recibos'] : ['Archivo del banco', 'banco'], list: [] };
 }
 
 const ARS = new Intl.NumberFormat('es-AR', {style: 'currency', currency: 'ARS', maximumFractionDigits: 0});
@@ -55,7 +61,7 @@ export function moneyShort(v) {
   if (a >= 1e3) return '$ ' + Math.round(n / 1e3).toLocaleString('es-AR') + ' mil';
   return ARS.format(n);
 }
-const plainAgreement = s => String(s || '').toLowerCase().replace(/(^|[\s.(])([a-záéíóúñ])/g, (m, p, c) => p + c.toUpperCase());
+const plainAgreement = s => String(s || '').toLowerCase().replace(/(^|[\s.(])([a-záéíóúñ])/g, (m, p, c) => p + c.toUpperCase()).replace(/ (De|Del|Y|La|Las|Los|En) /g, w => w.toLowerCase()).replace(/\bH\.c\.d\./i, 'HCD');
 /** Tablero: tres números grandes y una barra por convenio (de mayor a menor neto). */
 export function monthBoard(status) {
   const box = node('section', null, 'mc-board'); box.setAttribute('aria-label', 'El mes en números');
@@ -127,6 +133,14 @@ export function mountMonthNextStep(host, { openTask, onTask } = {}) {
       const boot = await getJson(LIQ + '?resource=bootstrap', signal);
       const period = nextStepPeriod(boot?.runs);
       const status = await getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period, liquidationType: 'monthly' }), signal);
+      // Con el mes cerrado, los recibos dicen cuál es el paso siguiente. Sin permiso o si falla, se sigue sin ese dato.
+      if (Number(status?.people) && Number(status.closed) === Number(status.people)) {
+        try {
+          const rec = await getJson('/api/internal-own-payroll-receipts?' + new URLSearchParams({ resource: 'month', period }), signal);
+          const parts = (rec?.emissions ?? []).filter(e => e.sourceCurrent && (e.params?.types ?? ['monthly']).includes('monthly'));
+          status.receipts = { parts: parts.length, current: parts.reduce((n, e) => n + (Number(e.recordCount) || 0), 0), approved: parts.filter(e => e.state === 'approved').length, pendingMine: parts.filter(e => e.state !== 'approved' && e.permissions && e.permissions.canApprove === false).length };
+        } catch { /* sin recibos: el paso queda como antes */ }
+      }
       if (!signal.aborted) paint(status);
     } catch (e) { if (!signal.aborted) paint(null, e?.status === 401 ? 'La sesión venció. Volvé a ingresar.' : e?.status === 404 || e?.status === 503 ? 'Esta función todavía no está instalada en la base. Usá los botones de abajo.' : e?.message || 'Probá de nuevo con «Actualizar».'); }
   }

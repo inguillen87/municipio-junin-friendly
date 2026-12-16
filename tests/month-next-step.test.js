@@ -49,3 +49,12 @@ test('importes cortos para el tablero', async () => {
   assert.equal(moneyShort('759855925.66'), '$ 759,9 M');
   assert.equal(moneyShort('850000'), '$ 850 mil');
 });
+
+test('mes cerrado: el paso siguiente sale de los recibos', () => {
+  const closed = { ...base, closed: 829 };
+  assert.equal(nextStepFor({ ...closed, receipts: { parts: 0, current: 0, approved: 0, pendingMine: 0 } }).action, 'Emitir recibos');
+  const wait = nextStepFor({ ...closed, receipts: { parts: 18, current: 829, approved: 0, pendingMine: 18 } });
+  assert.equal(wait.tone, 'wait'); assert.equal(wait.action, null);
+  assert.equal(nextStepFor({ ...closed, receipts: { parts: 18, current: 829, approved: 0, pendingMine: 0 } }).action, 'Aprobar los recibos');
+  assert.equal(nextStepFor({ ...closed, receipts: { parts: 18, current: 829, approved: 18, pendingMine: 0 } }).action, 'Armar los archivos del banco');
+});
