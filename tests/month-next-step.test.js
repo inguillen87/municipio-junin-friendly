@@ -65,3 +65,11 @@ test('los pasos del mes: hechos, el que toca y los que faltan', async () => {
   assert.deepEqual(monthSteps('done').map(s => s.state), ['done', 'done', 'done', 'done', 'current']);
   assert.deepEqual(monthSteps('calc').map(s => s.task), ['calc', 'confirm', 'close', 'recibos', 'banco']);
 });
+
+test('comparación con el mes anterior', async () => {
+  const {monthDelta, previousPeriod} = await import('../assets/month-next-step.js');
+  assert.equal(previousPeriod('2027-01'), '2026-12'); assert.equal(previousPeriod('2026-12'), '2026-11');
+  assert.deepEqual(monthDelta(102, 100), {dir: 'up', text: '▲ 2,0 %'});
+  assert.deepEqual(monthDelta(829, 836, {percent: false}), {dir: 'down', text: '▼ 7'});
+  assert.equal(monthDelta(100, 100).dir, 'same'); assert.equal(monthDelta(5, 0), null);
+});

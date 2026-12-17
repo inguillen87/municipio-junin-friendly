@@ -69,3 +69,8 @@
 .mc-board-more summary{cursor:pointer;font-weight:600;color:#14766d;padding:8px 0;font-size:.95rem}
 .mc-board-more[open] summary{margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){.mc-next-skeleton span{animation:none}.mc-step-dot{transition:none}}
+/* Contra el mes anterior: flecha y porcentaje. No es bueno ni malo subir o bajar, así que no usa verde/rojo. */
+.mc-delta{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;background:#e6eef5;color:#27496b;white-space:nowrap}
+.mc-delta.is-same{background:#eceff1;color:#4b5861}
+.mc-board-vs{display:block;margin-top:6px}
+.mc-board-kpi:first-child .mc-delta{background:rgba(255,255,255,.18);color:#fff}

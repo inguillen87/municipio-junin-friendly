@@ -62,14 +62,30 @@ export function moneyShort(v) {
   return ARS.format(n);
 }
 const plainAgreement = s => String(s || '').toLowerCase().replace(/(^|[\s.(])([a-záéíóúñ])/g, (m, p, c) => p + c.toUpperCase()).replace(/ (De|Del|Y|La|Las|Los|En) /g, w => w.toLowerCase()).replace(/\bH\.c\.d\./i, 'HCD');
+/** Mes anterior a «AAAA-MM». */
+export const previousPeriod = p => { const [y, m] = String(p).split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
+/** Diferencia contra el mes anterior: {text:'▲ 2,0 %', dir:'up'|'down'|'same'} o null si no hay con qué comparar. */
+export function monthDelta(now, before, {percent = true} = {}) {
+  const a = Number(now), b = Number(before);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= 0) return null;
+  const d = a - b, dir = Math.abs(d) < (percent ? b * 0.0005 : 0.5) ? 'same' : d > 0 ? 'up' : 'down';
+  if (dir === 'same') return {dir, text: 'igual'};
+  const amount = percent ? Math.abs(d / b * 100).toLocaleString('es-AR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %' : Math.abs(Math.round(d)).toLocaleString('es-AR');
+  return {dir, text: (dir === 'up' ? '▲ ' : '▼ ') + amount};
+}
+const deltaChip = (d, title) => { const c = node('span', d.text, 'mc-delta is-' + d.dir); if (title) c.title = title; return c; };
 /** Tablero: tres números grandes y una barra por convenio (de mayor a menor neto). */
 export function monthBoard(status) {
   const box = node('section', null, 'mc-board'); box.setAttribute('aria-label', 'El mes en números');
   const kpis = node('div', null, 'mc-board-kpis');
-  const kpi = (label, n, format, note) => { const k = node('div', null, 'mc-board-kpi'), strong = node('strong', format(n)); strong.style.fontVariantNumeric = 'tabular-nums'; countUp(strong, n, format); k.append(node('span', label, 'mc-board-label'), strong, ...(note ? [node('small', note)] : [])); kpis.append(k); };
-  kpi('Neto a pagar', Number(status.net), v => ARS.format(v), 'lo que se acredita en las cuentas');
-  kpi('Bruto', Number(status.gross), v => ARS.format(v), 'antes de descuentos');
-  kpi('Personas', Number(status.people), v => Math.round(v).toLocaleString('es-AR'), (status.agreements ?? []).length + ' convenios');
+  const prev = status.previous && Number(status.previous.net) > 0 ? status.previous : null, prevName = prev ? periodName(prev.period) : '';
+  const prevBy = new Map((prev?.agreements ?? []).map(a => [String(a.agreement), a]));
+  const kpi = (label, n, format, note, before, percent = true) => { const k = node('div', null, 'mc-board-kpi'), strong = node('strong', format(n)); strong.style.fontVariantNumeric = 'tabular-nums'; countUp(strong, n, format); k.append(node('span', label, 'mc-board-label'), strong, ...(note ? [node('small', note)] : []));
+    const d = prev ? monthDelta(n, before, {percent}) : null; if (d) { const line = node('small', null, 'mc-board-vs'); line.append(deltaChip(d), ' contra ' + prevName + ' (' + format(Number(before)) + ')'); k.append(line); }
+    kpis.append(k); };
+  kpi('Neto a pagar', Number(status.net), v => ARS.format(v), 'lo que se acredita en las cuentas', prev?.net);
+  kpi('Bruto', Number(status.gross), v => ARS.format(v), 'antes de descuentos', prev?.gross);
+  kpi('Personas', Number(status.people), v => Math.round(v).toLocaleString('es-AR'), (status.agreements ?? []).length + ' convenios', prev?.people, false);
   box.append(kpis);
   const rows = [...(status.agreements ?? [])].filter(a => Number(a.net) > 0).sort((a, b) => Number(b.net) - Number(a.net)), max = Math.max(1, ...rows.map(a => Number(a.net)));
   if (rows.length) {
@@ -77,6 +93,8 @@ export function monthBoard(status) {
     rows.forEach((a, i) => {
       const li = node('li'), bar = node('span', null, 'mc-board-bar'), fill = node('i'); fill.style.setProperty('--w', (Number(a.net) / max * 100).toFixed(1) + '%'); fill.style.setProperty('--d', (i * 60) + 'ms'); bar.append(fill);
       li.append(node('span', plainAgreement(a.agreement), 'mc-board-name'), bar, node('span', moneyShort(a.net) + ' · ' + a.people + (Number(a.people) === 1 ? ' persona' : ' personas'), 'mc-board-val'));
+      const was = prevBy.get(String(a.agreement)), d = was ? monthDelta(a.net, was.net) : null;
+      if (d) li.lastChild.append(' ', deltaChip(d, 'En ' + prevName + ': ' + ARS.format(Number(was.net)) + ', ' + was.people + ' personas'));
       li.title = plainAgreement(a.agreement) + ': ' + ARS.format(Number(a.net)) + ' neto, ' + a.people + ' personas';
       (i < TOP || rows.length <= TOP + 1 ? list : rest).append(li);
     });
@@ -87,8 +105,9 @@ export function monthBoard(status) {
 }
 
 /** Número que sube hasta su valor (600 ms). Sin animación si la persona pidió menos movimiento. */
+let noCount = false;
 function countUp(el, target, format) {
-  if (typeof requestAnimationFrame !== 'function' || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches || !(target > 0)) return;
+  if (noCount || typeof requestAnimationFrame !== 'function' || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches || !(target > 0)) return;
   const t0 = performance.now(), D = 600; el.textContent = format(0);
   const tick = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = format(k === 1 ? target : Math.round(target * e)); if (k < 1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
@@ -168,6 +187,9 @@ export function mountMonthNextStep(host, { openTask, onTask } = {}) {
         } catch { /* sin recibos: el paso queda como antes */ }
       }
       if (!signal.aborted) paint(status);
+      // Comparación con el mes anterior: llega después y sólo agrega las flechas; si falla, el tablero queda como está.
+      if (Number(status?.net) > 0) getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period: previousPeriod(period), liquidationType: 'monthly' }), signal)
+        .then(before => { if (!signal.aborted && Number(before?.net) > 0) { status.previous = before; noCount = true; paint(status); noCount = false; } }).catch(() => {});
     } catch (e) { if (!signal.aborted) paint(null, e?.status === 401 ? 'La sesión venció. Volvé a ingresar.' : e?.status === 404 || e?.status === 503 ? 'Esta función todavía no está instalada en la base. Usá los botones de abajo.' : e?.message || 'Probá de nuevo con «Actualizar».'); }
   }
   // Después de confirmar, anular o cerrar, el estado cambia: se vuelve a leer.
