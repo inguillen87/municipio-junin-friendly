@@ -66,23 +66,49 @@ const plainAgreement = s => String(s || '').toLowerCase().replace(/(^|[\s.(])([a
 export function monthBoard(status) {
   const box = node('section', null, 'mc-board'); box.setAttribute('aria-label', 'El mes en números');
   const kpis = node('div', null, 'mc-board-kpis');
-  const kpi = (label, value, note) => { const k = node('div', null, 'mc-board-kpi'); k.append(node('span', label, 'mc-board-label'), node('strong', value), ...(note ? [node('small', note)] : [])); kpis.append(k); };
-  kpi('Neto a pagar', ARS.format(Number(status.net)), 'lo que se acredita en las cuentas');
-  kpi('Bruto', ARS.format(Number(status.gross)), 'antes de descuentos');
-  kpi('Personas', Number(status.people).toLocaleString('es-AR'), (status.agreements ?? []).length + ' convenios');
+  const kpi = (label, n, format, note) => { const k = node('div', null, 'mc-board-kpi'), strong = node('strong', format(n)); strong.style.fontVariantNumeric = 'tabular-nums'; countUp(strong, n, format); k.append(node('span', label, 'mc-board-label'), strong, ...(note ? [node('small', note)] : [])); kpis.append(k); };
+  kpi('Neto a pagar', Number(status.net), v => ARS.format(v), 'lo que se acredita en las cuentas');
+  kpi('Bruto', Number(status.gross), v => ARS.format(v), 'antes de descuentos');
+  kpi('Personas', Number(status.people), v => Math.round(v).toLocaleString('es-AR'), (status.agreements ?? []).length + ' convenios');
   box.append(kpis);
   const rows = [...(status.agreements ?? [])].filter(a => Number(a.net) > 0).sort((a, b) => Number(b.net) - Number(a.net)), max = Math.max(1, ...rows.map(a => Number(a.net)));
   if (rows.length) {
-    const list = node('ol', null, 'mc-board-bars');
+    const TOP = 5, list = node('ol', null, 'mc-board-bars'), rest = node('ol', null, 'mc-board-bars');
     rows.forEach((a, i) => {
       const li = node('li'), bar = node('span', null, 'mc-board-bar'), fill = node('i'); fill.style.setProperty('--w', (Number(a.net) / max * 100).toFixed(1) + '%'); fill.style.setProperty('--d', (i * 60) + 'ms'); bar.append(fill);
       li.append(node('span', plainAgreement(a.agreement), 'mc-board-name'), bar, node('span', moneyShort(a.net) + ' · ' + a.people + (Number(a.people) === 1 ? ' persona' : ' personas'), 'mc-board-val'));
       li.title = plainAgreement(a.agreement) + ': ' + ARS.format(Number(a.net)) + ' neto, ' + a.people + ' personas';
-      list.append(li);
+      (i < TOP || rows.length <= TOP + 1 ? list : rest).append(li);
     });
     box.append(node('h4', 'Neto por convenio'), list);
+    if (rest.childElementCount) { const more = node('details', null, 'mc-board-more'); more.append(node('summary', 'Ver los otros ' + rest.childElementCount + ' convenios'), rest); box.append(more); }
   }
   return box;
+}
+
+/** Número que sube hasta su valor (600 ms). Sin animación si la persona pidió menos movimiento. */
+function countUp(el, target, format) {
+  if (typeof requestAnimationFrame !== 'function' || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches || !(target > 0)) return;
+  const t0 = performance.now(), D = 600; el.textContent = format(0);
+  const tick = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = format(k === 1 ? target : Math.round(target * e)); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+/** El circuito del mes, de un vistazo: qué pasos están hechos, cuál toca y cuáles faltan. Puro. */
+export const MONTH_STEPS = [['calc', 'Calcular'], ['confirm', 'Confirmar'], ['close', 'Cerrar'], ['receipts', 'Recibos'], ['done', 'Banco']];
+export function monthSteps(step) {
+  const at = Math.max(0, MONTH_STEPS.findIndex(s => s[0] === step));
+  return MONTH_STEPS.map(([key, label], i) => ({ key, label, state: i < at ? 'done' : i === at ? 'current' : 'todo', task: key === 'receipts' ? 'recibos' : key === 'done' ? 'banco' : key }));
+}
+function stepper(step, open) {
+  const list = node('ol', null, 'mc-steps'); list.setAttribute('aria-label', 'Los pasos del mes');
+  for (const [i, s] of monthSteps(step.step).entries()) {
+    const li = node('li', null, 'is-' + s.state), b = node('button', null, 'mc-step'); b.type = 'button';
+    if (s.state === 'current') b.setAttribute('aria-current', 'step');
+    b.append(node('span', s.state === 'done' ? '✓' : String(i + 1), 'mc-step-dot'), node('span', s.label, 'mc-step-label'));
+    b.title = s.state === 'done' ? s.label + ': hecho' : s.state === 'current' ? s.label + ': es lo que toca ahora' : s.label + ': todavía no';
+    b.addEventListener('click', () => open(s.task)); li.append(b); list.append(li);
+  }
+  return list;
 }
 
 export function mountMonthNextStep(host, { openTask, onTask } = {}) {
@@ -97,9 +123,13 @@ export function mountMonthNextStep(host, { openTask, onTask } = {}) {
     const again = node('button', 'Actualizar', 'mc-next-refresh'); again.type = 'button'; again.addEventListener('click', () => load()); head.append(again);
     host.append(head);
     if (error) { host.dataset.tone = 'error'; host.append(node('h3', 'No se pudo leer cómo va el mes'), node('p', error, 'mc-next-text')); return; }
-    if (!status) { host.dataset.tone = 'loading'; host.append(node('h3', 'Mirando cómo va el mes…'), node('p', 'Tarda unos segundos.', 'mc-next-text')); return; }
+    if (!status) { host.dataset.tone = 'loading'; const sk = node('div', null, 'mc-next-skeleton'); sk.setAttribute('aria-hidden', 'true'); for (const w of ['46%', '72%', '100%']) { const l = node('span'); l.style.width = w; sk.append(l); } host.append(node('h3', 'Mirando cómo va el mes…'), sk); return; }
     const step = nextStepFor(status); current = { ...step, period: status.period, type: status.liquidationType }; host.dataset.tone = step.tone;
-    host.append(node('h3', step.title), node('p', step.text, 'mc-next-text'));
+    host.append(stepper(step, task => act(task)), node('h3', step.title), node('p', step.text, 'mc-next-text'));
+    const actions = node('div', null, 'mc-next-actions');
+    if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
+    if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1], current?.period)); actions.append(b); }
+    if (actions.childElementCount) host.append(actions);
     const people = int(status.people);
     if (people) {
       const bar = node('div', null, 'mc-next-bar'); bar.setAttribute('role', 'img');
@@ -117,10 +147,6 @@ export function mountMonthNextStep(host, { openTask, onTask } = {}) {
     }
     // Tablero del mes (331): cuánto se paga, a cuántas personas y por convenio. Sólo lectura, de un vistazo.
     if (status.net != null && Number(status.net) > 0) host.append(monthBoard(status));
-    const actions = node('div', null, 'mc-next-actions');
-    if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
-    if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1], current?.period)); actions.append(b); }
-    if (actions.childElementCount) host.append(actions);
   };
   const act = task => {
     if (!current) return;

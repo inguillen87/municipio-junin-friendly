@@ -45,3 +45,27 @@
 @keyframes mc-board-grow{from{width:0}}
 @media (prefers-reduced-motion:reduce){.mc-board-bar i{animation:none}}
 @media (max-width:720px){.mc-board-bars li{grid-template-columns:1fr;gap:4px}.mc-board-val{text-align:left}}
+/* Los pasos del mes: hechos en verde, el que toca resaltado, los que faltan en gris. Cada uno abre su tarea. */
+.mc-steps{list-style:none;margin:12px 0 16px;padding:0;display:flex;gap:0;align-items:stretch}
+.mc-steps li{flex:1 1 0;min-width:0;position:relative}
+.mc-steps li+li::before{content:"";position:absolute;top:17px;right:calc(50% + 22px);width:calc(100% - 44px);height:3px;border-radius:2px;background:#d5dde0}
+.mc-steps li.is-done+li::before{background:#15803d}
+.mc-step{position:relative;z-index:1;width:100%;display:grid;justify-items:center;gap:6px;padding:0 4px 4px;border:0;background:none;font:inherit;color:#5b6673;cursor:pointer;border-radius:10px}
+.mc-step:focus-visible{outline:3px solid #14766d;outline-offset:2px}
+.mc-step-dot{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;border:2px solid #cfd7db;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;transition:transform .15s ease}
+.mc-step:hover .mc-step-dot{transform:scale(1.08)}
+.mc-step-label{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.is-done .mc-step{color:#166534}.is-done .mc-step-dot{background:#15803d;border-color:#15803d;color:#fff}
+.is-current .mc-step{color:#14232f}.is-current .mc-step-dot{background:#14766d;border-color:#14766d;color:#fff;box-shadow:0 0 0 5px rgba(20,118,109,.18)}
+.mc-next-step[data-tone="todo"] .is-current .mc-step-dot{background:#c2410c;border-color:#c2410c;box-shadow:0 0 0 5px rgba(194,65,12,.18)}
+.mc-next-step[data-tone="wait"] .is-current .mc-step-dot{background:#5b6673;border-color:#5b6673;box-shadow:0 0 0 5px rgba(91,102,115,.18)}
+.is-current .mc-step-label{font-weight:800}
+@media (max-width:560px){.mc-step-label{font-size:12px}.mc-step-dot{width:30px;height:30px}.mc-steps li+li::before{top:14px;right:calc(50% + 19px);width:calc(100% - 38px)}}
+/* Carga: líneas que laten en vez de un texto quieto. */
+.mc-next-skeleton{display:grid;gap:10px;margin-top:12px}
+.mc-next-skeleton span{height:16px;border-radius:8px;background:linear-gradient(90deg,#e3ebe9 25%,#f2f6f5 45%,#e3ebe9 65%);background-size:300% 100%;animation:mc-next-shimmer 1.4s linear infinite}
+@keyframes mc-next-shimmer{from{background-position:100% 0}to{background-position:0 0}}
+.mc-board-more{margin-top:10px}
+.mc-board-more summary{cursor:pointer;font-weight:600;color:#14766d;padding:8px 0;font-size:.95rem}
+.mc-board-more[open] summary{margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){.mc-next-skeleton span{animation:none}.mc-step-dot{transition:none}}

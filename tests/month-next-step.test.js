@@ -58,3 +58,10 @@ test('mes cerrado: el paso siguiente sale de los recibos', () => {
   assert.equal(nextStepFor({ ...closed, receipts: { parts: 18, current: 829, approved: 0, pendingMine: 0 } }).action, 'Aprobar los recibos');
   assert.equal(nextStepFor({ ...closed, receipts: { parts: 18, current: 829, approved: 18, pendingMine: 0 } }).action, 'Armar los archivos del banco');
 });
+
+test('los pasos del mes: hechos, el que toca y los que faltan', async () => {
+  const {monthSteps} = await import('../assets/month-next-step.js');
+  assert.deepEqual(monthSteps('close').map(s => s.state), ['done', 'done', 'current', 'todo', 'todo']);
+  assert.deepEqual(monthSteps('done').map(s => s.state), ['done', 'done', 'done', 'done', 'current']);
+  assert.deepEqual(monthSteps('calc').map(s => s.task), ['calc', 'confirm', 'close', 'recibos', 'banco']);
+});
