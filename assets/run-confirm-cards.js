@@ -29,7 +29,14 @@ export function mountRunConfirmCards(host,{caps,title='Liquidaciones calculadas 
   const mine=++run;
   try{
    const boot=await patientRead(()=>fetchJson(LIQ+'?resource=bootstrap'));if(mine!==run)return [];
-   const runs=runsToInspect(boot?.runs);if(!runs.length){host.hidden=true;return [];}
+   let runs=runsToInspect(boot?.runs);
+   // Un cálculo viejo de gente que ya está cerrada no es un pendiente: el estado del mes (332) no lo cuenta. Si ese
+   // estado no se puede leer, se sigue como antes.
+   const pending=new Map();
+   for(const c of new Set(runs.map(r=>r.period+'|'+r.liquidationType))){const [period,liquidationType]=c.split('|');try{const m=await patientRead(()=>fetchJson(LIQ+'?'+new URLSearchParams({resource:'month',period,liquidationType})));pending.set(c,Number(m?.calculatedPending)>0);}catch{/* sin dato: no se filtra */}}
+   if(mine!==run)return [];
+   runs=runs.filter(r=>pending.get(r.period+'|'+r.liquidationType)!==false);
+   if(!runs.length){host.hidden=true;return [];}
    host.hidden=false;status.textContent='Buscando liquidaciones calculadas sin confirmar…';list.replaceChildren();
    const inspected=[];
    for(const [i,r] of runs.entries()){
