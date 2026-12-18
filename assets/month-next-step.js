@@ -75,7 +75,7 @@ export function monthDelta(now, before, {percent = true} = {}) {
 }
 const deltaChip = (d, title) => { const c = node('span', d.text, 'mc-delta is-' + d.dir); if (title) c.title = title; return c; };
 /** Tablero: tres números grandes y una barra por convenio (de mayor a menor neto). */
-export function monthBoard(status) {
+export function monthBoard(status, {compact = false} = {}) {
   const box = node('section', null, 'mc-board'); box.setAttribute('aria-label', 'El mes en números');
   const kpis = node('div', null, 'mc-board-kpis');
   const prev = status.previous && Number(status.previous.net) > 0 ? status.previous : null, prevName = prev ? periodName(prev.period) : '';
@@ -96,10 +96,10 @@ export function monthBoard(status) {
       const was = prevBy.get(String(a.agreement)), d = was ? monthDelta(a.net, was.net) : null;
       if (d) li.lastChild.append(' ', deltaChip(d, 'En ' + prevName + ': ' + ARS.format(Number(was.net)) + ', ' + was.people + ' personas'));
       li.title = plainAgreement(a.agreement) + ': ' + ARS.format(Number(a.net)) + ' neto, ' + a.people + ' personas';
-      (i < TOP || rows.length <= TOP + 1 ? list : rest).append(li);
+      (compact ? rest : i < TOP || rows.length <= TOP + 1 ? list : rest).append(li);
     });
-    box.append(node('h4', 'Neto por convenio'), list);
-    if (rest.childElementCount) { const more = node('details', null, 'mc-board-more'); more.append(node('summary', 'Ver los otros ' + rest.childElementCount + ' convenios'), rest); box.append(more); }
+    if (!compact) box.append(node('h4', 'Neto por convenio'), list);
+    if (rest.childElementCount) { const more = node('details', null, 'mc-board-more'); more.append(node('summary', compact ? 'Ver el neto por convenio (' + rest.childElementCount + ')' : 'Ver los otros ' + rest.childElementCount + ' convenios'), rest); box.append(more); }
   }
   return box;
 }
@@ -130,7 +130,7 @@ function stepper(step, open) {
   return list;
 }
 
-export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false } = {}) {
+export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false, compact = false } = {}) {
   const href = new URL('month-next-step.css', import.meta.url).href;
   if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
   host.className = 'mc-next-step';
@@ -166,7 +166,7 @@ export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false
       host.append(list);
     }
     // Tablero del mes (331): cuánto se paga, a cuántas personas y por convenio. Sólo lectura, de un vistazo.
-    if (status.net != null && Number(status.net) > 0) host.append(monthBoard(status));
+    if (status.net != null && Number(status.net) > 0) host.append(monthBoard(status, {compact}));
   };
   const act = task => {
     if (!current) return;

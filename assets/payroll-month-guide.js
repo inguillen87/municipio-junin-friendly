@@ -85,9 +85,9 @@
   function liveMonth(doc, fold) {
     if (!HERE || doc.querySelector('.mc-home-month')) return;
     const host = doc.createElement('section'), wrap = doc.createElement('div'); wrap.className = 'mc-home-month'; wrap.append(host);
-    const anchor = doc.querySelector('.mc-run-confirm') || fold; anchor.before(wrap);
+    const anchor = doc.querySelector('#inicioRunConfirm, .mc-run-confirm, .mc-quickbar') || fold; anchor.before(wrap);
     const go = task => { if (TASK_HREF[task]) location.href = TASK_HREF[task]; };
-    import(new URL('month-next-step.js', HERE).href).then(m => m.mountMonthNextStep(host, {openTask: go, onTask: go, hideOnError: true})).catch(() => wrap.remove());
+    import(new URL('month-next-step.js', HERE).href).then(m => m.mountMonthNextStep(host, {openTask: go, onTask: go, hideOnError: true, compact: true})).catch(() => wrap.remove());
   }
   function start() {
     mount(document);
