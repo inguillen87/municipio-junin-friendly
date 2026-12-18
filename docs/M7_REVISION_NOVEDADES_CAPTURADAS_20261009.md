@@ -1,5 +1,7 @@
 # Revisión de novedades del cálculo propio
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En **Nómina → Calcular**, consultá el intento conservado y elegí **Revisar incidencias de la captura**. La revisión incluye todas sus novedades mensuales y fijas del alcance elegido. Legajo, convenio, concepto, lote y fila permiten localizar la corrección; las fijas se identifican expresamente sin fila de archivo.
 
 La pantalla identifica novedades sin entrada utilizada por una regla vigente, importe o unidades requeridos ausentes, varias fuentes donde la regla exige una sola, ajustes de otro período, modo forzado y vigencias parciales. No ejecuta expresiones, convierte unidades ni calcula importes. No comprueba los valores de escalas/parámetros, su norma municipal, todas las condiciones del motor o la elegibilidad fiscal. Una revisión sin observaciones no significa que el cálculo completo esté homologado.

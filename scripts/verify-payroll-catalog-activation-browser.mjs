@@ -27,7 +27,7 @@ function preview(p=state.proposal){return {...envelope,preview:{proposalId:p.id,
 function receipt(){const p=state.proposal,a={id:uid(6),revision:8,proposalId:p.id,proposalVersion:p.version,validFrom:p.draft.validFrom,activatedAt:'2026-10-01T12:00:00.123456Z'};return {ok:true,...envelope,currentRevision:8,replayed:false,activation:a,catalog:{period:a.validFrom,revision:8,rows:p.draft.rows.map(row=>({...row,activationId:a.id,activationRevision:8,proposalId:p.id,proposalVersion:p.version,validFrom:a.validFrom,sourceReference:p.draft.sourceReference,ruleId:p.draft.ruleId,sourceSha256:PARAMETER_SOURCE_SHA,activatedAt:a.activatedAt}))}};}
 const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});
 try{
- const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'es-AR',serviceWorkers:'block',acceptDownloads:true});
+ const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'es-AR',serviceWorkers:'block',acceptDownloads:true});/* Parámetros con sus secciones juntas: este recorrido usa el ayudante 88/90 y el catálogo a la vez. */await context.addInitScript(()=>{try{localStorage.setItem('mc.parametros.vista','todo');}catch{}});
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();
   if(u.pathname.startsWith('/api/')){
@@ -80,7 +80,7 @@ try{
  });
  const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  const w=page.locator('[data-parameter-workspace]'),c=page.locator('[data-payroll-catalog]'),d=c.locator('dialog');
- async function load(){reset();await page.goto(origin+'/nomina?qa-catalog-case='+(++scenario)+'#resumen');await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'parametros'});await w.getByText('Parámetros disponibles.',{exact:false}).waitFor();await w.locator('.pp-record').first().click();await c.getByRole('button',{name:'Revisar impacto de activación'}).waitFor();}
+ async function load(){reset();await page.goto(origin+'/nomina?qa-catalog-case='+(++scenario)+'#resumen');await openQaPayrollSidebarTask(page,{profile:'payroll-sidebar',task:'parametros'});{const fold=w.locator('details.pp-fold');await fold.waitFor({state:'attached'});if(!await fold.evaluate(e=>e.open))await fold.locator('> summary').click();}await w.getByText('Parámetros disponibles.',{exact:false}).waitFor();await w.locator('.pp-record').first().click();await c.getByRole('button',{name:'Revisar impacto de activación'}).waitFor();}
  async function review(){await c.getByRole('button',{name:'Revisar impacto de activación'}).click();await c.getByRole('button',{name:'Activar valores desde 2026-10'}).click();await d.getByRole('heading',{name:'Confirmar activación de auxiliares'}).waitFor();}
  async function confirm(){await d.getByLabel('Revisé todos los convenios, valores y la vigencia').check();await d.getByRole('button',{name:'Confirmar activación',exact:true}).click();}
  async function pending(){await c.getByRole('heading',{name:'Activación sin confirmación'}).waitFor();await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-payroll-catalog] button')).some(el=>el.textContent==='Consultar activación pendiente'&&!el.disabled));}
@@ -107,10 +107,13 @@ try{
  await load();await review();const hiddenBefore=writes.length;await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await d.waitFor({state:'hidden'});assert.equal(writes.length,hiddenBefore);assert.equal(await c.locator('.pc-impact-row').count(),0);checks.push('pagehide invalidates reviewed confirmation without a mutation');
  await load();await review();state.holdPost=true;await confirm();await page.waitForFunction(()=>!!document.querySelector('[data-payroll-catalog] .pc-impact h4')||!!document.querySelector('[data-payroll-catalog] .pc-impact h4'));
  for(let i=0;i<100&&!releasePost;i++)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(releasePost);
- await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
- releasePost();releasePost=null;await c.getByRole('button',{name:'Comprobar acceso al catálogo'}).waitFor();await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
- await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-payroll-catalog] button')).some(el=>el.textContent==='Comprobar acceso al catálogo'&&!el.disabled));
- await c.getByRole('button',{name:'Comprobar acceso al catálogo'}).click();await c.getByRole('button',{name:'Consultar activación pendiente'}).click();await success();checks.push('hidden page rejects a late POST receipt; original attempt remains recoverable after explicit access check');
+ const hiddenWrites=writes.length;await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.busy()&&!window.MuniControlPagePrivacy.withdrawn()),true);
+ // Pestaña oculta (decisión 03/12): ocultar no corta la activación en curso; termina una sola vez y el retiro llega vencido el plazo.
+ releasePost();releasePost=null;await success();assert.equal(writes.length,hiddenWrites);assert.equal(await page.evaluate(()=>window.MuniControlPagePrivacy.withdrawn()),false);
+ await page.evaluate(()=>window.MuniControlPagePrivacy.configure({hiddenMs:0}));await page.waitForFunction(()=>window.MuniControlPagePrivacy.withdrawn());await page.waitForTimeout(80);assert.equal(await c.locator('.pc-value').count(),0);
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));const p=window.MuniControlPagePrivacy;p.reload();p.configure({hiddenMs:900000});});
+ assert.equal(writes.length,hiddenWrites);
+ checks.push('hiding the tab lets the activation in flight finish once; the catalog view is withdrawn only once the hidden-tab deadline passes');
  assert.deepEqual(errors,[]);
  const result={ok:true,checksPassed:checks.length,checks,errors,uiSource:published?'Vercel production static assets':'compiled local files',browserApiMode:'synthetic-only',privateRequestsForwarded:0,actualWritesSent:0,municipalSessionTested:false};
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));await context.close();

@@ -13,7 +13,7 @@ export async function verifyConditionsProgramBrowser({handlers,env,actors,setAct
  let driverName;
  try{
   ({browser,driverName}=await launchOwnSyntheticBrowser());
-  const context=await browser.newContext({viewport:{width:1440,height:1100},locale:'es-AR',serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width:1440,height:1100},locale:'es-AR',serviceWorkers:'block'});/* Reglas: formulario completo a la vista («Ver todo junto»); el paso a paso se verifica aparte. */await context.addInitScript(()=>{try{localStorage.setItem('mc.nomina.reglas.paso','todo')}catch{}});
   await context.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();
    if(u.pathname==='/api/internal-own-payroll-program'){
@@ -68,9 +68,9 @@ export async function verifyConditionsProgramBrowser({handlers,env,actors,setAct
   assert.equal(writes.length,1);assert.deepEqual(writes[0].body.program,expectedDefinition);assert.equal(writes[0].status,201,JSON.stringify(writes[0].error));
   const pending=structuredClone(writes[0]);assert.ok(await $('recover').isVisible());
   check(true,'voluntary built review sends one whole genuinely modified typed programme and freezes its exact body/key after a lost receipt');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   assert.ok(await $('content').isHidden());assert.equal(await $('rule-editor').innerText(),'');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   allowed=false;await revoke();if(revokedRead)await revokedRead();await $('refresh').click();await idle();assert.ok(await $('recover').isDisabled());assert.equal(writes.length,1);
   allowed=true;await restore();await $('refresh').click();await idle();await $('recover').click();await idle();
   assert.ok(await $('receipt').isVisible());assert.equal(writes.length,1);assert.deepEqual(writes[0],pending);

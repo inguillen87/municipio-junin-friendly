@@ -1,5 +1,7 @@
 # Corrección conjunta de novedades fijas
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Módulo5, apartado5.5: corregir conceptos, tipos, unidades/importes, respaldo y fechas de varias novedades fijas propias o históricas verificadas. Se conservan el contrato, el registro original y su historia. Complementa la anulación conjunta117; no reemplaza ni reabre los escritores masivos/resolvedores o evaluadores rechazados.
 
 El operador selecciona filas entre páginas y búsquedas, abre Corregir seleccionadas y marca los campos que cambiará. Los campos restantes conservan el valor particular de cada novedad. Vacío en un campo opcional elegido significa sin informar; cero es un valor declarado. No hay operaciones aritméticas, conversión de horas a porcentajes ni fórmulas inferidas. Cambiar el modo forzado muestra sus requisitos y los efectos sobre su fundamento.

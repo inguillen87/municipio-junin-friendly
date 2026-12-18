@@ -42,7 +42,7 @@ test('inclusive account validity uses the expressly declared credit day, without
 });
 test('no currency conversion, inferred loan class, automatic calendar, sequence or truncation',async()=>{
  const f=bankOutputFixture(1);f.accounts.configuration.definition.accounts[0].currency='USD';assert.ok((await prepare(f)).rows[0].issues.includes('CURRENCY_CHANGED'));f.profile.currency='USD';f.profile.loanIdentifier='0003';const r=await prepare(f),lines=decode(createBankOutputTxt(r).bytes).split('\r\n');assert.equal(lines[0][30],'1');assert.equal(lines[1].slice(100,104),'0003');
- for(const patch of [{calendarConfirmed:false},{compensationDate:'2026-10-09'},{creditDate:'2026-02-30'},{agreementCode:'123456789'},{sendNumber:'000000'},{loanIdentifier:'monthly'},{information:'ÁREA nómina'},{extra:true}])assert.throws(()=>bankOutputProfile({...f.profile,...patch}));
+ for(const patch of [{calendarConfirmed:false},{compensationDate:'2026-10-09'},{creditDate:'2026-02-30'},{agreementCode:'12345678901'},{sendNumber:'000000'},{loanIdentifier:'monthly'},{information:'ÁREA nómina'},{extra:true}])assert.throws(()=>bankOutputProfile({...f.profile,...patch}));
 });
 test('shared destinations are never silently combined; independent original rows require express review',async()=>{
  const f=bankOutputFixture(2);f.accounts.configuration.definition.accounts[1].cbu=f.accounts.configuration.definition.accounts[0].cbu;let r=await prepare(f);assert.equal(r.repeatedDestinationCount,1);assert.ok(r.rows.every(x=>x.issues.includes('REPEATED_DESTINATION')));assert.throws(()=>createBankOutputTxt(r));f.profile.allowRepeatedDestinations=true;r=await prepare(f);assert.equal(r.ready,true);assert.equal(r.rows.length,2);assert.equal(decode(createBankOutputTxt(r).bytes).split('\r\n').length,5);
@@ -73,4 +73,34 @@ test('all source groups must be authentic, matching and complete; current direct
  const f=bankOutputFixture(1);await assert.rejects(prepareBankOutput(f.batch,f.accounts,f.profile,[]),/cierres originales/);
  const g=bankOutputFixture(1);g.closes[0].snapshot.employees[0].jurisdiction.code='55';await assert.rejects(prepare(g),/integridad/);
  const h=bankOutputFixture(1);h.batch.snapshot.records[0].runId='aaaaaaaa-0000-4000-8000-000000000003';h.batch.snapshotSha256=ownRunHash(h.batch.snapshot);await assert.rejects(prepare(h),/participación original/);
+});
+
+// ── Diseño «igual al que manda hoy la oficina» ──
+const office=(count=6)=>{const f=bankOutputFixture(count);f.profile={...f.profile,detailLayout:'oficina',agreementCode:'0012340000',information:''};return f;};
+test('office GT_PAGOS: legajo+mes+año+letra, 296 and DNI in every payment, credit date in the header, ordered by legajo',async()=>{
+ const {BNA_GT_LAYOUTS,bnaGtRead,byEmployeeNumber}=await import('../assets/own-bank-output-layouts.js');
+ const f=office(),r=await prepare(f),out=createBankOutputTxt(r),lines=decode(out.bytes).split('\r\n');assert.equal(r.ready,true);assert.equal(out.layoutId,BNA_GT_LAYOUTS.oficina.id);assert.match(out.filename,/^GT_PAGOS-2026-10-j42-/);
+ assert.equal(lines.length,9);assert.equal(lines[0].slice(31,39),'20261009');assert.equal(lines[0].slice(63,73),'0012340000');
+ const expected=r.rows.filter(x=>x.selected).sort((a,b)=>byEmployeeNumber(a.employeeNumber,b.employeeNumber));
+ for(const [i,row]of expected.entries()){const l=lines[i+1];assert.equal(l.slice(2,24),row.account.cbu);assert.equal(l.slice(34,49),(row.employeeNumber+'102026M').padEnd(15,'0'));assert.equal(l.slice(49,71),row.cuil.padEnd(22));assert.equal(l.slice(71,74),'296');assert.equal(l.slice(74,85),'000'+row.cuil.slice(2,10));}
+ const read=bnaGtRead(out.bytes,BNA_GT_LAYOUTS.oficina,{period:'2026-10'});assert.equal(read.totalCents,r.totalCents);assert.equal(read.count,6);assert.deepEqual(read.details.map(d=>d.employeeNumber),expected.map(x=>x.employeeNumber));
+ // El diseño del instructivo sigue saliendo byte a byte como antes para la misma emisión.
+ const g=bankOutputFixture(6),before=createBankOutputTxt(await prepare(g));g.profile.detailLayout='instructivo';assert.deepEqual(createBankOutputTxt(await prepare(g)).bytes,before.bytes);assert.match(before.filename,/^haberes-propios-bna-/);
+});
+test('office GT_PAGOS: agreement keeps ten literal digits; an unknown layout or an eleven-digit agreement is refused',async()=>{
+ const f=office(1);assert.equal(decode(createBankOutputTxt(await prepare(f)).bytes).slice(63,73),'0012340000');
+ assert.throws(()=>bankOutputProfile({...f.profile,detailLayout:'otro'}));assert.throws(()=>bankOutputProfile({...f.profile,agreementCode:'12345678901'}));assert.throws(()=>bankOutputProfile({...f.profile,agreementCode:'0000000000'}));assert.equal(bankOutputProfile({...f.profile,agreementCode:'1234567890'}).agreementCode,'1234567890');
+ const a=await prepare(f),b=await prepare({...f,profile:{...f.profile,detailLayout:'instructivo'}});assert.equal(sameBankOutput(a,b),false);
+});
+test('office GT_PAGOS: a liquidation type without a letter or a non-numeric legajo blocks the file instead of inventing a reference',async()=>{
+ const retype=(f,type)=>{const c=f.closes[0];c.snapshot.liquidationType=type;c.body.liquidationType=type;c.bodySha256=ownRunHash(c.body);f.batch.snapshot.params.types=[type];f.batch.snapshot.sources[0].type=type;reseal(f);return f;};
+ const f=retype(office(2),'supplementary');
+ const r=await prepare(f);assert.ok(r.issues.includes('BNA_TYPE_LETTER'));assert.equal(r.ready,false);assert.throws(()=>createBankOutputTxt(r),/parcial/);
+ f.profile.detailLayout='instructivo';assert.equal((await prepare(f)).ready,true);
+ const v=retype(office(1),'vacation'),rv=await prepare(v);assert.equal(decode(createBankOutputTxt(rv).bytes).split('\r\n')[1].slice(34,49),(rv.rows[0].employeeNumber+'102026V').padEnd(15,'0'));
+});
+test('office GT_PAGOS: the control workbook says which constants are observed and what is still unconfirmed',async()=>{
+ const {createBankOutputXlsx}=await import('../assets/own-bank-output-export.js'),{unzipSync,strFromU8}=await import('fflate');
+ const r=await prepare(office(2)),control=strFromU8(unzipSync(createBankOutputXlsx(r).bytes)['xl/worksheets/sheet3.xml']);
+ for(const text of ['Diseño del detalle','bna-gt-pagos.oficina-junin.202608.v1','296','significado no está confirmado','000 + los ocho dígitos del medio del CUIL','fecha de acreditación','Por legajo','GT_PAGOS.txt'])assert.ok(control.includes(text),text);
 });

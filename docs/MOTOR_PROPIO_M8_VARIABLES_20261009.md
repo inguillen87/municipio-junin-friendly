@@ -1,5 +1,7 @@
 # M8 · Variables originales de cada liquidación propia
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Pedido M8-01 de Noelia: consultar por mes y legajo las variables de la liquidación, con prioridad para antigüedad. Se contrastó la página 1 del módulo 8 original, SHA-256 `3eafe9bf6f3190a8aebf2cadab77b2507c285c6c08035d5c1e360aa6b9951ec2`. El PDF y su captura permanecen privados.
 
 En **Nómina → Reportes → Consultar liquidaciones propias**, elegir meses y tipos, consultar y seleccionar:

@@ -144,14 +144,18 @@
           </div>
 
           <div class="mfa-panel" id="mfaStep" hidden>
-            <h3>Verificación en dos pasos</h3>
-            <div class="email-mfa-card">
+            <h3 id="mfaStepTitle">Verificación en dos pasos</h3>
+            <div class="totp-mfa-guide" id="totpMfaGuide" hidden>
+              <strong>Abrí la aplicación autenticadora en tu celular</strong>
+              <span>Buscá «MuniControl» en Authy, Google Authenticator o la que uses, y escribí abajo los 6 números que muestra. Cambian cada 30 segundos.</span>
+            </div>
+            <div class="email-mfa-card" id="emailMfaCard">
               <strong>Acceso por correo</strong>
               <span>Solicitá un código nuevo para este intento. Los códigos de correos anteriores no sirven en otra sesión.</span>
               <button type="button" class="button button-secondary" id="requestEmailMfaButton" aria-describedby="emailMfaStatus">Recibir un código nuevo por correo</button>
               <p class="email-mfa-status" id="emailMfaStatus" role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
-            <p class="mfa-method-separator">O usá otro método</p>
+            <p class="mfa-method-separator" id="mfaMethodSeparator">O usá otro método</p>
             <p id="mfaHelp">Ingresá el código vigente de tu aplicación autenticadora. No pegues aquí un código recibido por correo.</p>
             <div class="form-group">
               <label class="form-label" for="mfaInput" id="mfaInputLabel">Código de la aplicación autenticadora</label>
@@ -330,7 +334,7 @@
     function allowedDestination(contextKind) {
       var next = new URLSearchParams(window.location.search).get('next') || '';
       var platformSafeNext = ['administracion-plataforma.html', 'seguridad-cuenta.html'];
-      var tenantSafeNext = ['juridica-registro.html', 'internal-dashboard.html', 'centro-acciones.html', 'fuentes-tiempo.html', 'relojes-marcaciones.html', 'seguridad-cuenta.html', 'estructura.html', 'integracion-datos.html', 'nomina-control.html', 'gestion-comparativa.html', 'presupuesto-control.html', 'ausentismo-control.html', 'licencias-control.html', 'calidad-operativa.html', 'asistente.html', 'centro-ayuda.html'];
+      var tenantSafeNext = ['juridica-registro.html', 'internal-dashboard.html', 'centro-acciones.html', 'fuentes-tiempo.html', 'relojes-marcaciones.html', 'asistencia-dispositivos.html', 'seguridad-cuenta.html', 'estructura.html', 'integracion-datos.html', 'nomina-control.html', 'gestion-comparativa.html', 'presupuesto-control.html', 'ausentismo-control.html', 'licencias-control.html', 'calidad-operativa.html', 'asistente.html', 'centro-ayuda.html'];
       var platform = contextKind === 'platform';
       var fallback = platform ? 'administracion-plataforma.html' : 'internal-dashboard.html';
       var allowedNext = platform ? platformSafeNext : tenantSafeNext;
@@ -463,10 +467,19 @@
       } else if (usingEmailMfa && emailMfaChallenge) {
         document.getElementById('mfaInputLabel').textContent = 'Código de seis dígitos por correo';
         document.getElementById('mfaHelp').textContent = 'Cuando llegue, ingresá el código dirigido a ' + emailMfaChallenge.maskedDestination + '. El desafío vence a las ' + new Intl.DateTimeFormat('es-AR', { timeStyle: 'short' }).format(new Date(emailMfaChallenge.expiresAt)) + '.';
+      } else if (document.getElementById('mfaStep').getAttribute('data-primary') === 'email') {
+        document.getElementById('mfaInputLabel').textContent = 'Código de seis dígitos por correo';
+        document.getElementById('mfaHelp').textContent = 'Tocá «Recibir un código nuevo por correo» y escribí acá los 6 números que te lleguen.';
       } else {
         document.getElementById('mfaInputLabel').textContent = 'Código de la aplicación autenticadora';
-        document.getElementById('mfaHelp').textContent = 'Ingresá el código vigente de tu aplicación autenticadora. No pegues aquí un código recibido por correo. El desafío vence a las ' + new Intl.DateTimeFormat('es-AR', { timeStyle: 'short' }).format(new Date(loginFlow.expiresAt)) + '.';
+        document.getElementById('mfaHelp').textContent = 'Ingresá el código vigente de tu aplicación autenticadora. No pegues aquí un código recibido por correo. Este intento vence a las ' + new Intl.DateTimeFormat('es-AR', { timeStyle: 'short' }).format(new Date(loginFlow.expiresAt)).replace(/\.$/, '') + '.';
       }
+      var primary = document.getElementById('mfaStep').getAttribute('data-primary');
+      document.getElementById('mfaStepTitle').textContent = usingRecovery ? 'Ingresá con un código de recuperación'
+        : usingEmailMfa || primary === 'email' ? 'Escribí el código que te mandamos por correo' : 'Escribí el código de tu aplicación';
+      document.getElementById('totpMfaGuide').hidden = usingRecovery || usingEmailMfa || primary !== 'totp';
+      input.classList.toggle('mfa-code-input', !usingRecovery);
+      input.placeholder = usingRecovery ? '' : '000000';
       renderEmailMfaControls();
       hideError();
       input.focus();
@@ -499,8 +512,14 @@
       usingRecovery = false;
       document.getElementById('credentialStep').hidden = true;
       document.getElementById('mfaStep').hidden = false;
+      // Quien tiene aplicación autenticadora ve sólo eso, grande y primero: el correo no es su método y arriba confundía.
+      var emailPrimary = challenge.emailMfaAvailable === true;
+      document.getElementById('mfaStep').setAttribute('data-primary', emailPrimary ? 'email' : 'totp');
+      document.getElementById('emailMfaCard').hidden = !emailPrimary;
+      document.getElementById('mfaMethodSeparator').hidden = true;
+      document.getElementById('mfaAccessHelp').hidden = !emailPrimary;
       selectMfaMethod('totp');
-      document.getElementById('requestEmailMfaButton').focus();
+      if (emailPrimary) document.getElementById('requestEmailMfaButton').focus();
     }
 
     function openLoginEnrollment(response, email) {

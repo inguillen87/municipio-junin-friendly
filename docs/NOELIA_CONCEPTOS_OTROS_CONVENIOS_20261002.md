@@ -1,5 +1,7 @@
 # Preparar conceptos en otros convenios · módulo6/C1
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En Nómina → Parámetros → Maestro propio, consultá el catálogo y elegí **Preparar nueva versión**. Abrí **Preparar conceptos en otros convenios**; elegí un convenio de origen, uno o más destinos y los conceptos habilitados. La selección se acumula entre páginas y búsquedas. Los auxiliares y escalas dependientes se incluyen en la comparación completa.
 
 **Comparar preparación completa** muestra cada origen, definición existente y propuesta, con código, naturaleza, unidad, decimales, valor exacto, vigencias, documento y referencias. Conserva todas las definiciones anteriores. Un destino idéntico se reutiliza; si todos coinciden, informa que no hay cambios. Las escalas necesarias deben existir exactamente iguales y con una clase inequívoca en el catálogo aprobado del destino. No crea escalas, equipara clases ni convierte valores.

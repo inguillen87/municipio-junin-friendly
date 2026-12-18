@@ -1,5 +1,7 @@
 # Noelia · M8: jurisdicción histórica de liquidaciones propias
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento implementado para pruebas locales. Su instalación en las bases municipales, publicación y aceptación se comprueban por separado en `verification/CODEX_OWN_JURISDICTION_RESULT_20261007.md`. No declara cerrado M8, los diez módulos ni la autonomía integral.
 
 ## Necesidad y recorrido

@@ -1,0 +1,885 @@
+{
+ "_nota": "Respuestas reales de la migración 315 en el laboratorio PG17 con datos SINTÉTICOS (perf/grh-indep/lab). full = con corte 2008-07, archivo 314 aprobado y datos propios; empty = recién instalada.",
+ "full": {
+  "leave": {
+   "own": {
+    "year": 2008,
+    "label": "Fuente: MuniControl",
+    "source": "municontrol",
+    "contracts": 6,
+    "consumption": {
+     "days": 12,
+     "from": "2008-07",
+     "people": 2,
+     "byReason": [
+      {
+       "days": 7,
+       "reason": "reservada",
+       "requests": 1
+      },
+      {
+       "days": 5,
+       "reason": "19",
+       "requests": 1
+      }
+     ],
+     "requests": 2
+    },
+    "withStartDate": 6,
+    "approvedProfiles": 1
+   },
+   "asOf": "2026-12-03",
+   "frame": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "source": "grh_archive",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T20:41:08.558337+00:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T20:41:00.715382+00:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "sourceCompletedOn": "2026-11-29"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T21:16:52.546487+00:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "ownLabel": "Fuente: MuniControl",
+    "ownPeriods": [
+     "2008-07",
+     "2008-08",
+     "2008-09",
+     "2008-10",
+     "2008-11",
+     "2008-12"
+    ],
+    "archiveLabel": "Fuente: GRH (histórico)",
+    "archivePeriods": [
+     "2008-01",
+     "2008-02",
+     "2008-03",
+     "2008-04",
+     "2008-05",
+     "2008-06"
+    ]
+   },
+   "archive": {
+    "text": "El archivo histórico de GRH trae la fecha de ingreso de cada legajo, no los consumos de licencia: los días tomados antes del corte no están (no es cero).",
+    "label": "Fuente: GRH (histórico)",
+    "source": "grh_archive",
+    "legajos": 31,
+    "periods": [
+     "2008-01",
+     "2008-02",
+     "2008-03",
+     "2008-04",
+     "2008-05",
+     "2008-06"
+    ],
+    "available": true,
+    "withEntryDate": 31,
+    "consumptionDetail": false
+   },
+   "missing": [],
+   "version": "own-source-leave.v1"
+  },
+  "roster": {
+   "gap": 3,
+   "asOf": "2026-12-03",
+   "label": "Fuente: MuniControl",
+   "active": 5,
+   "source": "municontrol",
+   "missing": [],
+   "version": "own-source-roster-status.v1",
+   "contracts": 6,
+   "lastClose": {
+    "label": "Fuente: MuniControl (cierres propios)",
+    "groups": 1,
+    "period": "2008-08",
+    "source": "municontrol",
+    "closedAt": "2026-12-03T21:16:52.555462+00:00",
+    "contracts": 3,
+    "liquidationType": "monthly"
+   },
+   "lastClosed": 3,
+   "liquidable": 2
+  },
+  "absence": {
+   "own": {
+    "label": "Fuente: MuniControl",
+    "source": "municontrol",
+    "monthly": [
+     {
+      "leaves": {
+       "days": 0,
+       "people": 0,
+       "byReason": [],
+       "requests": 0
+      },
+      "period": "2008-07",
+      "timeExceptions": 0
+     },
+     {
+      "leaves": {
+       "days": 9,
+       "people": 2,
+       "byReason": [
+        {
+         "days": 5,
+         "reason": "19",
+         "requests": 1
+        },
+        {
+         "days": 4,
+         "reason": "reservada",
+         "requests": 1
+        }
+       ],
+       "requests": 2
+      },
+      "period": "2008-08",
+      "timeExceptions": 1
+     },
+     {
+      "leaves": {
+       "days": 3,
+       "people": 1,
+       "byReason": [
+        {
+         "days": 3,
+         "reason": "reservada",
+         "requests": 1
+        }
+       ],
+       "requests": 1
+      },
+      "period": "2008-09",
+      "timeExceptions": 1
+     },
+     {
+      "leaves": {
+       "days": 0,
+       "people": 0,
+       "byReason": [],
+       "requests": 0
+      },
+      "period": "2008-10",
+      "timeExceptions": 1
+     }
+    ],
+    "preparte": {
+     "contracts": 5,
+     "approvedAt": "2026-12-03T21:16:52.555144+00:00",
+     "effectiveFrom": "2008-07-01"
+    }
+   },
+   "frame": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "source": "grh_archive",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T20:41:08.558337+00:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T20:41:00.715382+00:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "sourceCompletedOn": "2026-11-29"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T21:16:52.546487+00:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "ownLabel": "Fuente: MuniControl",
+    "ownPeriods": [
+     "2008-07",
+     "2008-08",
+     "2008-09",
+     "2008-10"
+    ],
+    "archiveLabel": "Fuente: GRH (histórico)",
+    "archivePeriods": [
+     "2008-05",
+     "2008-06"
+    ]
+   },
+   "archive": {
+    "text": "El archivo histórico de GRH guarda recibos e historia del legajo, no las novedades de ausencia: para estos meses no hay detalle de ausentismo (no es cero).",
+    "label": "Fuente: GRH (histórico)",
+    "source": "grh_archive",
+    "monthly": [
+     {
+      "period": "2008-05",
+      "legajos": null,
+      "receipts": null
+     },
+     {
+      "period": "2008-06",
+      "legajos": 30,
+      "receipts": 30
+     }
+    ],
+    "available": true,
+    "absenceDetail": false
+   },
+   "missing": [
+    {
+     "key": "clockAbsence",
+     "text": "Las jornadas sin marcación de los relojes se revisan en Relojes y marcaciones: Personal decide cuáles son ausencias; acá no se cuentan como ausencia."
+    }
+   ],
+   "version": "own-source-absence.v1"
+  },
+  "cutover": {
+   "leave": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T18:16:52.546487-03:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": "2008-08"
+   },
+   "roster": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T18:16:52.546487-03:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": "2008-08"
+   },
+   "absence": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T18:16:52.546487-03:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": "2008-08"
+   },
+   "structure": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T18:16:52.546487-03:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": "2008-08"
+   }
+  },
+  "structure": {
+   "own": {
+    "asOf": "2026-12-03",
+    "label": "Fuente: MuniControl",
+    "budget": {
+     "rows": 3,
+     "year": 2008,
+     "revision": 1,
+     "positions": 6,
+     "teachingHours": 12.5,
+     "contractedStaff": 0,
+     "assignedContracts": 2
+    },
+    "roster": {
+     "active": 5,
+     "bySector": [
+      {
+       "code": "11",
+       "count": 3,
+       "label": "Código 11 (sin catálogo propio)"
+      },
+      {
+       "code": "10",
+       "count": 2,
+       "label": "Sector diez sintético"
+      }
+     ],
+     "contracts": 6,
+     "byAgreement": [
+      {
+       "code": "1",
+       "count": 3,
+       "label": "Convenio uno sintético"
+      },
+      {
+       "code": "2",
+       "count": 2,
+       "label": "Código 2 (sin catálogo propio)"
+      }
+     ],
+     "byOrganization": [
+      {
+       "code": "100",
+       "count": 5,
+       "label": "Repartición cien sintética"
+      }
+     ]
+    },
+    "source": "municontrol",
+    "catalog": {
+     "items": 4,
+     "revision": 1,
+     "approvedAt": "2026-12-03T21:16:52.552517+00:00"
+    },
+    "monthly": [
+     {
+      "active": 5,
+      "period": "2008-07",
+      "assigned": 1
+     },
+     {
+      "active": 5,
+      "period": "2008-08",
+      "assigned": 1
+     },
+     {
+      "active": 5,
+      "period": "2008-09",
+      "assigned": 2
+     },
+     {
+      "active": 5,
+      "period": "2008-10",
+      "assigned": 2
+     },
+     {
+      "active": 5,
+      "period": "2008-11",
+      "assigned": 2
+     },
+     {
+      "active": 5,
+      "period": "2008-12",
+      "assigned": 2
+     }
+    ]
+   },
+   "frame": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "source": "grh_archive",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T20:41:08.558337+00:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T20:41:00.715382+00:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "sourceCompletedOn": "2026-11-29"
+    },
+    "cutover": {
+     "period": "2008-07",
+     "reason": "Inicio de la nómina propia sintética",
+     "cutoverOn": "2008-07-01",
+     "declaredAt": "2026-12-03T21:16:52.546487+00:00",
+     "declaredBy": "Personal sintética",
+     "declarations": 1
+    },
+    "ownLabel": "Fuente: MuniControl",
+    "ownPeriods": [
+     "2008-07",
+     "2008-08",
+     "2008-09",
+     "2008-10",
+     "2008-11",
+     "2008-12"
+    ],
+    "archiveLabel": "Fuente: GRH (histórico)",
+    "archivePeriods": [
+     "2008-01",
+     "2008-02",
+     "2008-03",
+     "2008-04",
+     "2008-05",
+     "2008-06"
+    ]
+   },
+   "archive": {
+    "label": "Fuente: GRH (histórico)",
+    "source": "grh_archive",
+    "monthly": [
+     {
+      "byArea": [],
+      "period": "2008-01",
+      "legajos": null,
+      "byAgreement": []
+     },
+     {
+      "byArea": [],
+      "period": "2008-02",
+      "legajos": null,
+      "byAgreement": []
+     },
+     {
+      "byArea": [
+       {
+        "count": 1,
+        "label": "AREA SINTETICA"
+       }
+      ],
+      "period": "2008-03",
+      "legajos": 1,
+      "byAgreement": [
+       {
+        "count": 1,
+        "label": "CONVENIO SINTETICO"
+       }
+      ]
+     },
+     {
+      "byArea": [],
+      "period": "2008-04",
+      "legajos": null,
+      "byAgreement": []
+     },
+     {
+      "byArea": [],
+      "period": "2008-05",
+      "legajos": null,
+      "byAgreement": []
+     },
+     {
+      "byArea": [
+       {
+        "count": 1,
+        "label": "AREA SINTETICA"
+       }
+      ],
+      "period": "2008-06",
+      "legajos": 1,
+      "byAgreement": [
+       {
+        "count": 1,
+        "label": "CONVENIO SINTETICO"
+       }
+      ]
+     }
+    ],
+    "available": true
+   },
+   "missing": [],
+   "version": "own-source-structure.v1"
+  }
+ },
+ "empty": {
+  "leave": {
+   "own": {
+    "year": 2008,
+    "label": "Fuente: MuniControl",
+    "source": "municontrol",
+    "contracts": null,
+    "consumption": null,
+    "withStartDate": null,
+    "approvedProfiles": null
+   },
+   "asOf": "2026-12-03",
+   "frame": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "source": "grh_archive",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T20:41:08.558337+00:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T20:41:00.715382+00:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "sourceCompletedOn": "2026-11-29"
+    },
+    "cutover": null,
+    "ownLabel": "Fuente: MuniControl",
+    "ownPeriods": [
+     "2008-01",
+     "2008-02",
+     "2008-03",
+     "2008-04",
+     "2008-05",
+     "2008-06",
+     "2008-07",
+     "2008-08",
+     "2008-09",
+     "2008-10",
+     "2008-11",
+     "2008-12"
+    ],
+    "archiveLabel": "Fuente: GRH (histórico)",
+    "archivePeriods": []
+   },
+   "archive": null,
+   "missing": [
+    {
+     "key": "roster",
+     "text": "Sin datos propios todavía: cargá los legajos con su fecha de ingreso en Personas (padrón propio)."
+    },
+    {
+     "key": "profiles",
+     "text": "Sin datos propios todavía: cargá y aprobá los saldos de licencia 2008 (Licencias → Saldos declarados)."
+    },
+    {
+     "key": "leaves",
+     "text": "Sin datos propios todavía: cargá y aprobá las licencias en Licencias → Solicitudes (licencias propias)."
+    },
+    {
+     "key": "cutover",
+     "text": "Sin corte declarado: todo lo que ves es MuniControl. Declará la fecha de corte para consultar los meses anteriores en el archivo histórico de GRH."
+    }
+   ],
+   "version": "own-source-leave.v1"
+  },
+  "roster": {
+   "gap": null,
+   "asOf": "2026-12-03",
+   "label": "Fuente: MuniControl",
+   "active": null,
+   "source": "municontrol",
+   "missing": [
+    {
+     "key": "roster",
+     "text": "Sin datos propios todavía: cargá los legajos en Personas → Alta de legajo (padrón propio)."
+    },
+    {
+     "key": "close",
+     "text": "Sin datos propios todavía: cerrá una liquidación mensual propia (Liquidaciones → Cierre) para saber quién es liquidable, la brecha y el último cierre."
+    }
+   ],
+   "version": "own-source-roster-status.v1",
+   "contracts": null,
+   "lastClose": null,
+   "lastClosed": null,
+   "liquidable": null
+  },
+  "absence": {
+   "own": {
+    "label": "Fuente: MuniControl",
+    "source": "municontrol",
+    "monthly": [
+     {
+      "leaves": null,
+      "period": "2008-05",
+      "timeExceptions": null
+     },
+     {
+      "leaves": null,
+      "period": "2008-06",
+      "timeExceptions": null
+     },
+     {
+      "leaves": null,
+      "period": "2008-07",
+      "timeExceptions": null
+     },
+     {
+      "leaves": null,
+      "period": "2008-08",
+      "timeExceptions": null
+     },
+     {
+      "leaves": null,
+      "period": "2008-09",
+      "timeExceptions": null
+     },
+     {
+      "leaves": null,
+      "period": "2008-10",
+      "timeExceptions": null
+     }
+    ],
+    "preparte": null
+   },
+   "frame": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "source": "grh_archive",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T20:41:08.558337+00:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T20:41:00.715382+00:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "sourceCompletedOn": "2026-11-29"
+    },
+    "cutover": null,
+    "ownLabel": "Fuente: MuniControl",
+    "ownPeriods": [
+     "2008-05",
+     "2008-06",
+     "2008-07",
+     "2008-08",
+     "2008-09",
+     "2008-10"
+    ],
+    "archiveLabel": "Fuente: GRH (histórico)",
+    "archivePeriods": []
+   },
+   "archive": null,
+   "missing": [
+    {
+     "key": "leaves",
+     "text": "Sin datos propios todavía: cargá y aprobá las licencias en Licencias → Solicitudes (licencias propias)."
+    },
+    {
+     "key": "preparte",
+     "text": "Sin datos propios todavía: declará y aprobá las áreas del preparte (Relojes → Preparte) para leer las ausencias de reloj por área."
+    },
+    {
+     "key": "clockAbsence",
+     "text": "Las jornadas sin marcación de los relojes se revisan en Relojes y marcaciones: Personal decide cuáles son ausencias; acá no se cuentan como ausencia."
+    },
+    {
+     "key": "cutover",
+     "text": "Sin corte declarado: todo lo que ves es MuniControl. Declará la fecha de corte para consultar los meses anteriores en el archivo histórico de GRH."
+    }
+   ],
+   "version": "own-source-absence.v1"
+  },
+  "cutover": {
+   "leave": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": null,
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": null
+   },
+   "roster": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": null,
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": null
+   },
+   "absence": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": null,
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": null
+   },
+   "structure": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T17:41:08.558337-03:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T17:41:00.715382-03:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "regularLastPeriod": "2008-06",
+     "sourceCompletedOn": "2026-11-29",
+     "regularFirstPeriod": "2008-03"
+    },
+    "cutover": null,
+    "version": "own-source-cutover.v1",
+    "canDeclare": true,
+    "suggestedPeriod": null
+   }
+  },
+  "structure": {
+   "own": {
+    "asOf": "2026-12-03",
+    "label": "Fuente: MuniControl",
+    "budget": null,
+    "roster": null,
+    "source": "municontrol",
+    "catalog": null,
+    "monthly": []
+   },
+   "frame": {
+    "archive": {
+     "label": "Fuente: GRH (histórico)",
+     "source": "grh_archive",
+     "company": "1",
+     "approved": true,
+     "importId": "df4c7073-3da0-4dff-a8f5-7c5680eb76d0",
+     "approvedAt": "2026-12-03T20:41:08.558337+00:00",
+     "approvedBy": "Revisora sintética",
+     "importedAt": "2026-12-03T20:41:00.715382+00:00",
+     "importedBy": "Preparadora sintética",
+     "sourceName": "sint.sql.gz",
+     "sourceSha256": "4b4511d6334fec995b155069a206f98f54f80069f23d3bc48b003cdb60a7d649",
+     "sourceCompletedOn": "2026-11-29"
+    },
+    "cutover": null,
+    "ownLabel": "Fuente: MuniControl",
+    "ownPeriods": [
+     "2008-01",
+     "2008-02",
+     "2008-03",
+     "2008-04",
+     "2008-05",
+     "2008-06",
+     "2008-07",
+     "2008-08",
+     "2008-09",
+     "2008-10",
+     "2008-11",
+     "2008-12"
+    ],
+    "archiveLabel": "Fuente: GRH (histórico)",
+    "archivePeriods": []
+   },
+   "archive": null,
+   "missing": [
+    {
+     "key": "roster",
+     "text": "Sin datos propios todavía: cargá los legajos en Personas → Alta de legajo (padrón propio)."
+    },
+    {
+     "key": "catalog",
+     "text": "Sin datos propios todavía: cargá y aprobá el catálogo de empleo (convenios, categorías, reparticiones y sectores)."
+    },
+    {
+     "key": "budget",
+     "text": "Sin datos propios todavía: cargá y aprobá la planta presupuestaria 2008 en Estructura → Planta anual."
+    },
+    {
+     "key": "cutover",
+     "text": "Sin corte declarado: todo lo que ves es MuniControl. Declará la fecha de corte para consultar los meses anteriores en el archivo histórico de GRH."
+    }
+   ],
+   "version": "own-source-structure.v1"
+  }
+ }
+}

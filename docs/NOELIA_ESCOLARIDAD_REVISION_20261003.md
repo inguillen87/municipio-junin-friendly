@@ -1,5 +1,7 @@
 # Noelia · revisión de ciclo y vencimientos escolares
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento de ESC-IA-05 sobre el registro propio ya existente. En Reportes → Legajos activos con hijos, consultar el reporte y abrir «Revisar ciclo lectivo y próximos vencimientos». Elegir ciclo, día de comparación y fecha final de avisos; revisar el conjunto y abrir la ficha exacta del hijo para registrar o consultar escolaridad por el circuito existente.
 
 La revisión conserva todos los registros consultados aunque haya otra búsqueda en el listado principal. Su búsqueda y filtros propios abarcan todas las páginas. Distingue coincidencias familiares, falta de registro aquí, fechas históricas por revisar, otro ciclo o ciclo sin informar, presentación posterior al día elegido, vencimiento informado superado y vencimientos dentro de la ventana inclusiva. Un registro puede tener varios avisos; los conteos de registros, contratos y coincidencias permanecen separados.

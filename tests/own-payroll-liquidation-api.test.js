@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOwnLiquidationHandler} from '../api/internal-own-payroll-liquidation.js';
-import {OWN_LIQ_REVIEW,OWN_LIQ_CANCEL,OWN_LIQ_READ} from '../assets/own-payroll-liquidation-model.js';
+import {OWN_LIQ_REVIEW,OWN_LIQ_CANCEL,OWN_LIQ_READ,OWN_LIQ_NOMINAL} from '../assets/own-payroll-liquidation-model.js';
 import {detail,command,receipt} from './fixtures/own-payroll-liquidation-synthetic.js';
 import {uid,hash} from './fixtures/own-payroll-program-synthetic.js';
 const p={user:{email:'qa@example.invalid'},tenant:{source:'membership',id:uid(50),membershipId:uid(51),effectiveCapabilities:OWN_LIQ_REVIEW}},session={email:'qa@example.invalid',id:uid(52),version:1,releaseSha:'d'.repeat(40)};
@@ -13,3 +13,21 @@ test('preparador puede cancelar pero no confirmar ni anular',async()=>{const a=s
 for(const[label,change]of [['otro origen',r=>r.headers.origin='https://evil.invalid'],['JSON ambiguo',r=>r.body='{"operation":"command","operati\\u006fn":"command"}'],['importe cliente',r=>r.body=JSON.stringify({operation:'command',payload:{...command(),amount:'1'}})],['filtro cliente',r=>r.body=JSON.stringify({operation:'command',payload:{...command(),search:'1001'}})],['sin revisión',r=>r.body=JSON.stringify({operation:'command',payload:command({reviewConfirmed:false})})],['tipo de medio',r=>r.headers['content-type']='text/plain'],['sin clave',r=>delete r.headers['idempotency-key']],['UTF8 inválido',r=>r.body=Buffer.from([255])],['método',r=>r.method='DELETE'],['consulta duplicada',r=>{r.method='GET';r.query={resource:'bootstrap'};r.url+='?resource=bootstrap&resource=bootstrap';}]])test('rechaza '+label+' antes de una decisión SQL',async()=>{const a=setup(),request=req(),r=res();change(request);await a.handler(request,r);assert.ok(r.statusCode>=400);assert.equal(a.calls.length,0);});
 test('GET de resultado ajeno exige permiso nominal; bootstrap conserva metadatos completos sin identidad',async()=>{const data={version:'own-liquidation-bootstrap.v1',scopeVersion:hash('a'),runs:[],complete:true};for(const resource of ['bootstrap','detail']){const a=setup(OWN_LIQ_READ,resource==='bootstrap'?data:detail()),r=res(),request=req();request.method='GET';request.query=resource==='bootstrap'?{resource}:{resource,id:detail().id};request.url+='?'+new URLSearchParams(request.query);await a.handler(request,r);assert.equal(r.statusCode,resource==='bootstrap'?200:403);}});
 test('replay autenticado devuelve 200 y el recibo íntegro',async()=>{const a=setup(OWN_LIQ_REVIEW,receipt({replayed:true})),r=res();await a.handler(req(),r);assert.equal(r.statusCode,200);assert.equal(r.headers['Idempotency-Replayed'],'true');assert.equal(r.value.data.affected.length,2);});
+test('OWN_NOVELTY_NOT_CURRENT al confirmar devuelve 409 con código y mensaje propio',async()=>{
+ const a={stats:{connect:0},handler:createOwnLiquidationHandler({env:{INTERNAL_APP_ORIGIN:'https://municipio.example'},requireAccess:async()=>({mode:'managed',principal:p}),sessionFor:()=>session,getSql:async()=>{a.stats.connect++;return {query:async()=>{throw Error('ERROR:  OWN_NOVELTY_NOT_CURRENT');}};}})};
+ const r=res();await a.handler(req(),r);
+ assert.equal(a.stats.connect,1);assert.equal(r.statusCode,409);assert.equal(r.value.ok,false);assert.equal(r.value.code,'OWN_LIQ_NOVELTY_NOT_CURRENT');assert.match(r.value.error,/lote de novedades que se canceló/);
+});
+function busySetup({persistent=false,afterAuth,nextSession,caps=OWN_LIQ_REVIEW}={}){
+ const stats={auth:0,sql:0,connect:0};
+ const handler=createOwnLiquidationHandler({env:{INTERNAL_APP_ORIGIN:'https://municipio.example'},requireAccess:async()=>{stats.auth++;const base={mode:'managed',principal:structuredClone({...p,tenant:{...p.tenant,effectiveCapabilities:caps}})};return stats.auth>1&&afterAuth?afterAuth(base):base;},sessionFor:()=>stats.auth>1&&nextSession?nextSession(structuredClone(session)):session,getSql:async()=>{stats.connect++;return {query:async()=>{stats.sql++;if(stats.sql===1||persistent)throw Error('OWN_RUN_BUSY');return [{result:detail()}];}};}});
+ return {stats,handler};
+}
+const detailGet=()=>{const r=req();r.method='GET';r.query={resource:'detail',id:detail().id};r.url+='?'+new URLSearchParams(r.query);return r;};
+test('GET detail con OWN_RUN_BUSY transitorio espera, reautoriza y responde 200',async()=>{const a=busySetup(),r=res();await a.handler(detailGet(),r);assert.equal(r.statusCode,200);assert.equal(a.stats.auth,2);assert.equal(a.stats.sql,2);assert.equal(a.stats.connect,1);assert.equal(r.value.data.id,detail().id);});
+test('revocación de permisos durante espera BUSY detiene segunda lectura SQL',async()=>{const a=busySetup({afterAuth:base=>{base.principal.tenant.effectiveCapabilities=[];return base;}}),r=res();await a.handler(detailGet(),r);assert.equal(r.statusCode,403);assert.equal(a.stats.auth,2);assert.equal(a.stats.sql,1);});
+test('cambio de sesión o ámbito durante espera BUSY falla con OWN_LIQ_SCOPE_CHANGED',async()=>{const a=busySetup({nextSession:s=>({...s,id:uid(99)})}),r=res();await a.handler(detailGet(),r);assert.equal(r.statusCode,409);assert.equal(r.value.code,'OWN_LIQ_SCOPE_CHANGED');assert.equal(a.stats.sql,1);});
+test('BUSY persistente en GET hace 2 lecturas y POST nunca reintenta escritura',async()=>{
+ const g=busySetup({persistent:true}),gr=res();await g.handler(detailGet(),gr);assert.equal(gr.statusCode,409);assert.equal(gr.value.code,'OWN_LIQ_BUSY');assert.equal(g.stats.sql,2);
+ const w=busySetup({persistent:true,caps:OWN_LIQ_REVIEW}),wr=res();await w.handler(req(),wr);assert.equal(wr.statusCode,409);assert.equal(wr.value.code,'OWN_LIQ_BUSY');assert.equal(w.stats.auth,1);assert.equal(w.stats.sql,1);
+});

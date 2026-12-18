@@ -1,6 +1,7 @@
 import {schoolingReview,schoolingReviewSelection,schoolingReviewEnd,SCHOOLING_REVIEW_FILTERS} from './family-schooling-review-model.js';
 import {schoolingReviewXlsx} from './family-schooling-review-export.js';
 import {currentCivilDay,schoolingDate,schoolingRevision} from './family-schooling-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const button=text=>{const e=node('button',text,'fs-button');e.type='button';return e;};
 const PAGE=25;
@@ -27,7 +28,7 @@ export function mountSchoolingReview(host,{data,queriedAt,available,fresh,save,o
  const nav=node('nav',undefined,'fs-pagination');nav.setAttribute('aria-label','Páginas de revisión escolar');const previous=button('Anterior'),next=button('Siguiente'),range=node('span');previous.dataset.fsReviewPrevious='';next.dataset.fsReviewNext='';nav.append(previous,range,next);
  output.append(counts,filters,list,nav);details.append(summary,help,criteria,note,status,output);host.replaceChildren(details);
  let review=null,selection=null,page=1,seq=0,controller=null,closed=false,busy=false,parentBusy=false;
- const valid=token=>!closed&&token===seq&&host.isConnected&&!document.hidden&&available();
+ const valid=token=>!closed&&token===seq&&host.isConnected&&!pageWithdrawn()&&available();
  function controls(){
   for(const input of details.querySelectorAll('input,select,button'))input.disabled=closed||busy||parentBusy;
   download.disabled=closed||busy||parentBusy||!selection?.rows.length;
@@ -71,7 +72,7 @@ export function mountSchoolingReview(host,{data,queriedAt,available,fresh,save,o
   }catch(error){if(!valid(token))return;withdraw(error.status===401||error.status===403?'Cambió el acceso. Se retiró la revisión escolar.':error.message||'No se pudo comprobar el registro. Consultá nuevamente.');onInvalidated(status.textContent);}
   finally{if(valid(token)){busy=false;controls();}}
  });
- function hidden(){if(document.hidden)withdraw('Se retiró la revisión al ocultar la página. Consultá el reporte nuevamente para continuar.');}
- document.addEventListener('visibilitychange',hidden);
- return {setBusy(value){parentBusy=Boolean(value);if(value&&busy)withdraw('Hay otra consulta en curso. Revisá nuevamente antes de descargar.');controls();},close(){if(closed)return;withdraw('');closed=true;data=null;queriedAt=null;document.removeEventListener('visibilitychange',hidden);host.replaceChildren();}};
+ function hidden(){if(pageWithdrawn())withdraw(pageWithdrawnMessage('Consultá el reporte nuevamente para continuar.'));}
+ document.addEventListener(PAGE_PRIVACY_EVENT,hidden);
+ return {setBusy(value){parentBusy=Boolean(value);if(value&&busy)withdraw('Hay otra consulta en curso. Revisá nuevamente antes de descargar.');controls();},close(){if(closed)return;withdraw('');closed=true;data=null;queriedAt=null;document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);host.replaceChildren();}};
 }

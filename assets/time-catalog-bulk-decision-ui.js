@@ -1,6 +1,7 @@
 import {TimeCatalogReviewSession,catalogCivilDate,CATALOG_STATUS_LABELS,CATALOG_KIND_LABELS,CATALOG_REASON_LABELS} from './time-catalog-review-model.js';
 import {TIME_CATALOG_REASONS} from './time-catalog-contract.js';
 import {assignmentDecisionPlan,assignmentDecisionSnapshot,ASSIGNMENT_DECISION_LIMIT} from './time-catalog-bulk-decision.js';
+import {pageWithdrawn} from './page-privacy.js';
 const make=(tag,text,className)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n;};
 const actions={submit:'Enviar a revisión',approve:'Aprobar asignaciones',reject:'Rechazar asignaciones'};
 const weekday=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
@@ -85,7 +86,7 @@ export class TimeCatalogBulkDecisionUi{
   for(const row of states){const item=make('div',undefined,'assignment-result');item.append(make('strong',`${row.entry.assignment.target.legajo} · ${row.entry.assignment.target.name||'Nombre no informado'}`),make('span',row.status));out.append(item);}
  }
  async compareOrSend(){
-  if(this.isLocked()||document.hidden)return;const generation=this.model.generation;this.lock(true);const n=this.nodes;
+  if(this.isLocked()||pageWithdrawn())return;const generation=this.model.generation;this.lock(true);const n=this.nodes;
   try{
    this.model.bootstrap(await this.request({resource:'bootstrap'}));
    if(!this.review){const details=[];for(const id of this.selected.keys())details.push(await this.read(id));const plan=assignmentDecisionPlan({details,scope:this.model.scope,permissions:this.model.permissions,action:n.assignmentDecisionAction.value,reasonCode:n.assignmentDecisionReasonCode.value,reason:n.assignmentDecisionReason.value});this.review=plan;this.render(plan);this.message('');return;}
@@ -98,7 +99,7 @@ export class TimeCatalogBulkDecisionUi{
   try{
    for(const row of states){
     if(this.stop)throw Error('Se detuvieron las próximas decisiones. Las ya registradas se conservan; revisá el resultado completo.');
-    if(generation!==this.model.generation||document.hidden)return;
+    if(generation!==this.model.generation||pageWithdrawn())return;
     this.model.bootstrap(await this.request({resource:'bootstrap'}));const data=await this.read(row.entry.record.id);
     const fresh=assignmentDecisionPlan({details:[data],scope:this.model.scope,permissions:this.model.permissions,action:plan.action,reasonCode:plan.reasonCode,reason:plan.reason});
     if(fresh.scope!==plan.scope||assignmentDecisionSnapshot(fresh.entries[0])!==assignmentDecisionSnapshot(row.entry))throw Error('Una asignación o configuración cambió desde la comparación. Se detuvieron las siguientes; revisá el resultado.');

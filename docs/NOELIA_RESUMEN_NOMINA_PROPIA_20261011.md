@@ -1,5 +1,7 @@
 # Resumen de nómina propia
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En **Nómina → Resumen**, elegir **Consultar corridas propias**. La consulta muestra todos los cálculos guardados que devuelve la fachada municipal existente. Período y tipo filtran el conjunto completo; la paginación no cambia su cantidad ni su alcance.
 
 Cada tarjeta describe una corrida y cuántos legajos contiene. Un legajo puede figurar en más de una corrida. Estos números no son personas distintas, haberes confirmados, cierres, contabilizaciones ni pagos. Si todavía no hay cálculos propios, la pantalla lo informa y orienta a revisar padrón, reglas aprobadas y novedades antes de calcular.

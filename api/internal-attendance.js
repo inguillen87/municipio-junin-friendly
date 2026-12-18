@@ -1,5 +1,6 @@
 import { getPm10Status } from '../lib/internal-pm10-status.js';
-import { getAttendanceWorkdays, getAttendanceWorkdaysV2, getAttendancePreparte } from '../lib/internal-attendance-workdays.js';
+import { getAttendanceDedication } from '../lib/attendance-dedication.js';
+import { getAttendanceWorkdays, getAttendanceWorkdaysV2, getAttendanceWorkdaysV3, normalizeContinuousWorkdayQueryV3, getAttendancePreparte } from '../lib/internal-attendance-workdays.js';
 import { getAttendanceClockDashboard } from '../lib/internal-attendance-clock-dashboard.js';
 import { getAttendanceClockOperations } from '../lib/internal-attendance-clock-operations.js';
 import { requireCompatibleInternalAccess } from '../lib/internal-access-gateway.js';
@@ -10,6 +11,7 @@ import {
   listAttendanceResources,
 } from '../lib/internal-attendance-gateway.js';
 import { getReportedAttendanceInventory } from '../lib/internal-attendance-reported-inventory.js';
+import { applyAttendanceTimeException, listAttendanceTimeExceptions } from '../lib/internal-attendance-time-exceptions.js';
 import { hasEffectivePlatformOwnerAuthority } from '../lib/internal-platform-owner-policy.js';
 import { actionMutationSession, getActionCenterSql } from './internal-actions.js';
 
@@ -91,7 +93,7 @@ function trustedOrigin(env) {
   return '';
 }
 
-function assertSameOrigin(req, env) {
+export function assertSameOrigin(req, env) {
   const origin = firstHeader(req, 'origin').trim();
   const fetchSite = firstHeader(req, 'sec-fetch-site').trim().toLowerCase();
   if (fetchSite && !['same-origin', 'none'].includes(fetchSite)) {
@@ -113,7 +115,7 @@ function assertSameOrigin(req, env) {
   }
 }
 
-function assertJsonContentType(req) {
+export function assertJsonContentType(req) {
   const mediaType = firstHeader(req, 'content-type').split(';', 1)[0].trim().toLowerCase();
   if (mediaType !== 'application/json') {
     fail('ATTENDANCE_CONTENT_TYPE_REQUIRED', 415, 'Content-Type debe ser application/json');
@@ -186,9 +188,13 @@ export function createInternalAttendanceHandler(dependencies = {}) {
   const clockDashboard = dependencies.getAttendanceClockDashboard ?? getAttendanceClockDashboard;
   const clockWorkdays = dependencies.getAttendanceWorkdays ?? getAttendanceWorkdays;
   const clockWorkdaysV2 = dependencies.getAttendanceWorkdaysV2 ?? getAttendanceWorkdaysV2;
+  const clockWorkdaysV3 = dependencies.getAttendanceWorkdaysV3 ?? getAttendanceWorkdaysV3;
   const clockPreparte = dependencies.getAttendancePreparte ?? getAttendancePreparte;
+  const dedicationHistory = dependencies.getAttendanceDedication ?? getAttendanceDedication;
   const reportedInventory = dependencies.getReportedAttendanceInventory
     ?? getReportedAttendanceInventory;
+  const timeExceptions = dependencies.listAttendanceTimeExceptions ?? listAttendanceTimeExceptions;
+  const timeExceptionCommand = dependencies.applyAttendanceTimeException ?? applyAttendanceTimeException;
 
   return async function internalAttendanceHandler(req, res) {
     const method = String(req?.method || 'GET').toUpperCase();
@@ -206,10 +212,15 @@ export function createInternalAttendanceHandler(dependencies = {}) {
       const requestedResource = method === 'GET'
         ? queryValue(req, 'resource', 'bootstrap').trim().toLowerCase()
         : '';
+      // Per-legajo time exceptions (221) use their own body key, never the gateway `command`.
+      const timeExceptionAction = method === 'POST' && typeof body?.action === 'string'
+        && body.action.startsWith('time-exception.');
 
       const access = await requireAccess(req, res, {
         env,
-        requiredCapabilities: requestedResource === 'clock-preparte' ? ['attendance.read','workforce.employee.read','payroll.novelty.prepare'] : [requestedResource === 'audit'
+        requiredCapabilities: requestedResource === 'clock-preparte' || requestedResource === 'dedication' ? ['attendance.read','workforce.employee.read','payroll.novelty.prepare']
+          : requestedResource === 'time-exceptions' ? ['attendance.read','workforce.employee.read']
+          : timeExceptionAction ? ['attendance.review','workforce.employee.read'] : [requestedResource === 'audit'
           ? 'attendance.audit.read'
           : 'attendance.read'],
         capabilityMode: 'all',
@@ -253,6 +264,22 @@ export function createInternalAttendanceHandler(dependencies = {}) {
         return send(res, 200, { ok: true, ...result });
       }
 
+      if (method === 'GET' && requestedResource === 'clock-workdays-v3') {
+        assertQueryKeys(req,new Set(['resource','source','site','day','page','pageSize','search','status','snapshot','cause']));
+        if (Object.values(req.query).some(value=>typeof value!=='string')) fail('ATTENDANCE_QUERY_AMBIGUOUS',400,'La consulta v3 requiere parámetros de texto únicos');
+        const options={
+          source:queryValue(req,'source'),site:queryValue(req,'site'),day:queryValue(req,'day'),
+          page:queryValue(req,'page','1'),pageSize:queryValue(req,'pageSize','25'),
+          search:queryValue(req,'search'),status:queryValue(req,'status','all'),snapshot:queryValue(req,'snapshot'),
+          cause:req.query.cause===undefined?undefined:queryValue(req,'cause'),
+        };
+        // Reject an implicit/latest or broadened cut before constructing a SQL client.
+        normalizeContinuousWorkdayQueryV3(options);
+        const session=actionMutationSession(access,env),client=await getSql(env);
+        const result=await clockWorkdaysV3(client,access.principal,options,session);
+        return send(res,200,{ok:true,...result});
+      }
+
       const tenantSession = actionMutationSession(access, env);
       const sql = await getSql(env);
 
@@ -261,6 +288,19 @@ export function createInternalAttendanceHandler(dependencies = {}) {
         if (resource === 'pm10-reception') {
           assertQueryKeys(req,new Set(['resource']));
           const result=await (dependencies.getPm10Status ?? getPm10Status)(sql,access.principal,tenantSession);
+          return send(res,200,{ok:true,...result});
+        }
+        if (resource === 'time-exceptions') {
+          assertQueryKeys(req,new Set(['resource','legajo','from','to']));
+          const optional=name=>req?.query?.[name]===undefined?undefined:queryValue(req,name);
+          const result=await timeExceptions(sql,access.principal,{
+            legajo:optional('legajo'),from:optional('from'),to:optional('to'),
+          },tenantSession);
+          return send(res,200,{ok:true,...result});
+        }
+        if (resource === 'dedication') {
+          assertQueryKeys(req,new Set(['resource','period']));
+          const result=await dedicationHistory(sql,access.principal,{period:queryValue(req,'period')},tenantSession);
           return send(res,200,{ok:true,...result});
         }
         if (resource === 'clock-preparte') {
@@ -327,6 +367,11 @@ export function createInternalAttendanceHandler(dependencies = {}) {
       }
 
       assertQueryKeys(req, new Set());
+      if (timeExceptionAction) {
+        const result = await timeExceptionCommand(sql, access.principal, tenantSession, body);
+        if (result.replayed) res.setHeader('Idempotency-Replayed', 'true');
+        return send(res, 200, { ok: true, item: result.item });
+      }
       const result = await apply(
         sql,
         access.principal,

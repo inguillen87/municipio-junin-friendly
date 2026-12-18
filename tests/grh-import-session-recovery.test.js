@@ -1,3 +1,4 @@
+import {elapseHiddenLimit} from './helpers/page-privacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {panel} from './helpers/grh-import-panel-harness.js';
@@ -56,14 +57,18 @@ for(const cause of ['visibility','pagehide','revocation'])test('late recovery re
  const h=await panel(t);await h.review();h.hide();h.show();const release=h.hold(),before=h.requests.length,recovery=h.recheck();
  assert.equal(h.q('recheckAccess').disabled,true);await h.recheck();assert.equal(h.requests.length,before+1);
  if(cause==='visibility')h.hide();if(cause==='pagehide')h.dispose();if(cause==='revocation')h.event('municontrol:capabilities-ready',{tenantCapabilities:[]});
- release();await recovery;withdrawn(h);assert.equal(h.q('entryFields').disabled,true);assert.equal(h.q('accessRecovery').hidden,false);assert.equal(prepares(h).length,0);
+ // Con la pestaña oculta, la comprobación en curso termina; recién después vence el plazo y se retira el acceso.
+ release();await recovery;if(cause==='visibility')elapseHiddenLimit(h.document);withdrawn(h);assert.equal(h.q('entryFields').disabled,true);assert.equal(h.q('accessRecovery').hidden,false);assert.equal(prepares(h).length,0);
 });
 
-test('hiding after synthetic commit but before response does not erase the retry or expose a late receipt',async t=>{
+test('hiding the tab during a save does not cut it: the receipt arrives and is shown; only after the limit is the view withdrawn',async t=>{
  const h=await panel(t);await h.review();let release,started;const held=new Promise(resolve=>{release=resolve;}),committed=new Promise(resolve=>{started=resolve;});
  h.state.afterWrite=async()=>{started();await held;};const saving=h.q('saveButton').onclick();await committed;assert.equal(h.f.state.writes,1);
- h.hide();h.show();h.state.afterWrite=null;release();await saving;withdrawn(h);assert.equal(h.q('savedBatchLink').href,undefined);assert.equal(h.q('writeMessage').textContent,'');
- await h.recheck();assert.equal(prepares(h).length,1);await h.q('retryButton').onclick();assert.equal(h.f.state.writes,1);assert.deepEqual(prepares(h)[1],prepares(h)[0]);assert.match(h.q('writeMessage').textContent,/Se recuperó el recibo/);
+ // Oculta más que el plazo con el guardado en curso: se espera a que termine.
+ assert.equal(h.hide(),false);h.state.afterWrite=null;release();await saving;
+ assert.equal(h.f.state.writes,1);assert.equal(prepares(h).length,1);assert.equal(h.q('savedBatchReview').hidden,false,'el recibo del guardado se muestra');
+ elapseHiddenLimit(h.document);withdrawn(h);assert.equal(h.q('savedBatchLink').href,undefined);
+ h.show();await h.recheck();assert.equal(h.f.state.writes,1,'volver a cargar no repite el guardado');
 });
 
 for(const status of [409,422])test('HTTP '+status+' on a later uncertain retry never releases its original body/key',async t=>{
@@ -91,6 +96,7 @@ test('an unreachable bootstrap keeps access blocked and permits a voluntary retr
 
 for(const response of ['success','denial'])test('late initial bootstrap '+response+' does not replace an explicitly recovered session',async t=>{
  let release,started;const hold=new Promise(resolve=>{release=resolve;}),bootstrapStarted=new Promise(resolve=>{started=resolve;});const h=await panel(t,12,{deferredMount:true,state:{hold},onBootstrap:started});await bootstrapStarted;assert.equal(h.requests.length,1);
- h.hide();h.show();h.state.hold=null;await h.recheck();assert.equal(h.q('entryFields').disabled,false);
+ // Ocultar la pestaña ya no retira mientras la comprobación inicial está en curso; el retiro llega por permisos.
+ assert.equal(h.hideBriefly(),false);h.event('municontrol:capabilities-ready',{tenantCapabilities:[]});h.state.hold=null;await h.recheck();assert.equal(h.q('entryFields').disabled,false);
  h.state.deny=response==='denial';release();await h.mounted;assert.equal(h.q('entryFields').disabled,false);assert.equal(h.q('accessRecovery').hidden,true);assert.equal(prepares(h).length,0);
 });

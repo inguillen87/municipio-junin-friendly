@@ -1,3 +1,4 @@
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const API_URL = '/api/internal-grh-source-preview';
 const LOGIN_URL = 'login.html?next=nomina-control.html';
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -252,7 +253,7 @@ export function mountGrhSourcePreview(root = document, {
     }
   });
   on(owner, 'municontrol:capabilities-ready', () => { if (active || fileInput.files?.length || !resultHost.hidden) clearSelection('Cambió el contexto de acceso. Se retiraron el archivo y el resultado; una nueva revisión volverá a comprobar los permisos.'); });
-  on(owner, 'visibilitychange', () => { if (owner.hidden) clearSelection('La revisión se retiró al ocultar la página. Seleccioná nuevamente el archivo.'); });
+  on(owner, PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn(owner)) clearSelection(pageWithdrawnMessage('Seleccioná nuevamente el archivo.', owner)); });
   let observer;
   function destroy(event) {
     if (disposed) return; clearSelection('Revisión finalizada.'); disposed = true; listeners.splice(0).forEach(remove => remove());

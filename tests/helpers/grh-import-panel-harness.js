@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as model from '../../assets/payroll-grh-import-model.js';
+import * as pagePrivacyModule from '../../assets/page-privacy.js';
+import {hidePageBeyondLimit,hidePageBriefly,returnAndReload} from './page-privacy.js';
 import {reviewGrhImport,prepareGrhImport} from '../../lib/internal-grh-import.js';
 import {GRH_GUARDED_PREPARE_SQL} from '../../lib/grh-import-prepare-sql.js';
 import {fixture,caps,id,principal,session} from '../fixtures/grh-import-synthetic.js';
@@ -52,12 +54,15 @@ export async function panel(t,count=12,setup={}){
  const source=fs.readFileSync('assets/payroll-grh-import-panel.js','utf8');
  assert.match(source,/^import \{[^\n]+\} from '\.\/payroll-grh-import-model\.js';/);
  const executable=source.replace(/^import (\{[^\n]+\}) from '\.\/payroll-grh-import-model\.js';/,'const $1 = model;');
- const mounted=vm.runInNewContext('(async()=>{'+executable+'\n})()',{model,document,window,fetch,Uint8Array,Map,Set,AbortController,AbortSignal,TextDecoder,Blob,crypto,structuredClone,setTimeout,clearTimeout,URL:{createObjectURL:blob=>{const url='blob:test-'+(++urlId);urls.set(url,blob);return url;},revokeObjectURL:url=>urls.delete(url)},Option:class extends Element{constructor(text,value){super('option');this.textContent=text;this.value=value;}}});
+ // La privacidad de la pestaña oculta se inyecta ligada al documento falso de la prueba.
+ const privacy={PAGE_PRIVACY_EVENT:pagePrivacyModule.PAGE_PRIVACY_EVENT,pageWithdrawn:()=>pagePrivacyModule.pageWithdrawn(document),pageWithdrawnMessage:(extra='')=>pagePrivacyModule.pageWithdrawnMessage(extra,document)};
+ const runnable=executable.replace(/^import (\{[^\n]+\}) from '\.\/page-privacy\.js';/m,'const $1 = privacy;');
+ const mounted=vm.runInNewContext('(async()=>{'+runnable+'\n})()',{model,privacy,document,window,fetch:(...args)=>pagePrivacyModule.pagePrivacy(document).track(fetch(...args)),Uint8Array,Map,Set,AbortController,AbortSignal,TextDecoder,Blob,crypto,structuredClone,setTimeout,clearTimeout,URL:{createObjectURL:blob=>{const url='blob:test-'+(++urlId);urls.set(url,blob);return url;},revokeObjectURL:url=>urls.delete(url)},Option:class extends Element{constructor(text,value){super('option');this.textContent=text;this.value=value;}}});
  if(!setup.deferredMount)await mounted;
  q('concept').value='614';q('period').value='2026-08';
  const bytes=Uint8Array.from(Buffer.from(f.payload.contentBase64,'base64'));
  q('file').files=[{name:'synthetic.txt',size:bytes.length,arrayBuffer:async()=>bytes.slice().buffer}];
  const event=(type,detail)=>listeners.get(type)?.({detail});
  const dispose=()=>windowListeners.get('pagehide')?.();t.after(dispose);
- return {mounted,f,q,state,requests,downloads,urls,document,event,dispose,recheck:()=>q('recheckAccess').onclick(),hide:()=>{document.hidden=true;event('visibilitychange');},show:()=>{document.hidden=false;event('visibilitychange');},review:()=>q('importForm').onsubmit({preventDefault(){}}),download:()=>q('downloadIncidents').onclick(),hold:()=>{let release;state.hold=new Promise(resolve=>{release=resolve;});return()=>{state.hold=null;release();};}};
+ return {mounted,f,q,state,requests,downloads,urls,document,event,dispose,recheck:()=>q('recheckAccess').onclick(),hide:()=>hidePageBeyondLimit(document,event),hideBriefly:()=>hidePageBriefly(document,event),show:()=>returnAndReload(document,event),review:()=>q('importForm').onsubmit({preventDefault(){}}),download:()=>q('downloadIncidents').onclick(),hold:()=>{let release;state.hold=new Promise(resolve=>{release=resolve;});return()=>{state.hold=null;release();};}};
 }

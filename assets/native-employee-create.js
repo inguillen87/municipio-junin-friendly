@@ -1,5 +1,6 @@
 import { employeeDraft, EMPLOYEE_FIELDS } from './native-employee-contract.js';
 import {employeeCreationBootstrap,employeeScopeKey,employeeCatalogEqual,employeeReceipt,employeeCreationFinalRefusal,employeeRegistrationOptions} from './native-employee-confirmation-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 const URL_API='/api/internal-native-employees';
 const catalogOrder=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,12 +48,12 @@ export function mountEmployeeCreate(button){
  let context=null,prepared=null,pending=null,busy=false,blocked=false,generation=0,controller=null;
  const message=(text,error=false)=>{feedback.textContent=text;feedback.dataset.error=String(error);};
  const toggleBusy=value=>{busy=value;dialog.querySelectorAll('button').forEach(b=>b.disabled=value);fields.disabled=value||blocked||context?.canCreate!==true;
-  for(const selector of ['[data-ne-confirm]','[data-ne-recover]','[data-ne-resend]'])$(selector).disabled=value||blocked||document.hidden;
-  $('[data-ne-access-panel]').hidden=!blocked;$('[data-ne-access]').disabled=value||document.hidden;
+  for(const selector of ['[data-ne-confirm]','[data-ne-recover]','[data-ne-resend]'])$(selector).disabled=value||blocked||pageWithdrawn();
+  $('[data-ne-access-panel]').hidden=!blocked;$('[data-ne-access]').disabled=value||pageWithdrawn();
   dialog.querySelectorAll('[data-ne-cancel],[data-ne-close]').forEach(b=>b.disabled=false);
  };
  const show=part=>{form.hidden=part!=='form';for(const name of ['review','pending','success'])$(`[data-ne-${name}]`).hidden=part!==name;};
- const live=token=>token===generation&&dialog.open&&!document.hidden;
+ const live=token=>token===generation&&dialog.open&&!pageWithdrawn();
  const begin=()=>{controller?.abort();controller=new AbortController();return ++generation;};
  function clearVisible(){form.reset();$('.ne-review').replaceChildren();$('[data-ne-receipt]').textContent='';for(const name of ['open','family','monthly','fixed'])$('[data-ne-'+name+']').removeAttribute('href');}
  function withdraw(text='Tu sesión o permiso cambió. Se retiraron los datos visibles. Comprobá el acceso para continuar.'){
@@ -110,18 +111,18 @@ export function mountEmployeeCreate(button){
   if(employeeScopeKey(fresh.scope)!==scopeKey){withdraw('Este intento corresponde a otro municipio o membresía. Volvé al acceso que lo inició; no se enviaron datos.');return null;}
   if(!fresh.canCreate){withdraw('El acceso vigente no permite confirmar el alta. Se conserva cualquier intento pendiente.');return null;}return fresh;
  }
- async function send(recovery=false){if(busy||blocked||!pending||document.hidden)return;const attempt=pending,token=begin();toggleBusy(true);message(recovery?'Consultando el resultado del mismo intento…':'Reenviando exactamente el mismo intento…');
+ async function send(recovery=false){if(busy||blocked||!pending||pageWithdrawn())return;const attempt=pending,token=begin();toggleBusy(true);message(recovery?'Consultando el resultado del mismo intento…':'Reenviando exactamente el mismo intento…');
   try{const fresh=await checkedBootstrap(token,attempt.scopeKey);if(!fresh||pending!==attempt)return;context=fresh;await dispatch(attempt,recovery,token);}
   catch(e){if(live(token)&&!denied(e))message(e.message,true);}finally{if(token===generation)toggleBusy(false);}
  }
- $('[data-ne-confirm]').addEventListener('click',async()=>{if(busy||blocked||document.hidden||!prepared||pending||!context)return;const candidate=prepared,old=context,token=begin();toggleBusy(true);message('Comprobando el acceso y el catálogo antes de crear…');
+ $('[data-ne-confirm]').addEventListener('click',async()=>{if(busy||blocked||pageWithdrawn()||!prepared||pending||!context)return;const candidate=prepared,old=context,token=begin();toggleBusy(true);message('Comprobando el acceso y el catálogo antes de crear…');
   try{const fresh=await checkedBootstrap(token,employeeScopeKey(old.scope));if(!fresh||prepared!==candidate)return;
    context=fresh;if(!employeeCatalogEqual(old.catalog,fresh.catalog)){prepared=null;fillCatalog(true);show('form');message('El catálogo cambió. Tus datos se conservan; revisá nuevamente el encuadre antes de confirmar.',true);return;}
    employeeDraft(candidate.draft,fresh.today,{requireJurisdiction:true});pending={key:crypto.randomUUID(),body:Object.freeze({draft:Object.freeze({...candidate.draft}),catalogVersion:candidate.catalogVersion}),scopeKey:employeeScopeKey(fresh.scope),uncertain:false};$('[data-ne-key]').textContent='Referencia del intento: '+pending.key;show('pending');await dispatch(pending,false,token);
   }catch(e){if(live(token)&&!denied(e))message(e.message,true);}finally{if(token===generation)toggleBusy(false);}
  });
  $('[data-ne-recover]').addEventListener('click',()=>send(true));$('[data-ne-resend]').addEventListener('click',()=>send(false));
- $('[data-ne-access]').addEventListener('click',async()=>{if(busy||document.hidden)return;const token=begin();toggleBusy(true);message('Comprobando el acceso sin crear ni reenviar…');
+ $('[data-ne-access]').addEventListener('click',async()=>{if(busy||pageWithdrawn())return;const token=begin();toggleBusy(true);message('Comprobando el acceso sin crear ni reenviar…');
   try{const fresh=employeeCreationBootstrap(await request({resource:'bootstrap'},null,null,controller.signal));if(!live(token))return;
    if(pending&&employeeScopeKey(fresh.scope)!==pending.scopeKey){withdraw('Este intento corresponde a otro municipio o membresía. Volvé al acceso que lo inició; no se enviaron datos.');return;}
    context=fresh;blocked=!fresh.canCreate;if(blocked){message('Tu cuenta no tiene habilitada la creación de legajos. El intento pendiente se conserva.',true);return;}
@@ -129,7 +130,7 @@ export function mountEmployeeCreate(button){
   }catch(e){if(live(token)&&!denied(e))message(e.message,true);}finally{if(token===generation)toggleBusy(false);}
  });
  window.addEventListener('beforeunload',e=>{if(busy||pending){e.preventDefault();e.returnValue='';}});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)withdraw('Se retiraron los datos visibles al ocultar la pantalla. Comprobá el acceso para continuar.');else toggleBusy(busy);});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())withdraw(pageWithdrawnMessage('Comprobá el acceso para continuar.'));else toggleBusy(busy);});
  window.addEventListener('pagehide',()=>withdraw());
  document.addEventListener('municontrol:capabilities-ready',event=>{const caps=event.detail?.tenantCapabilities;if(caps instanceof Set&&(!caps.has('workforce.employee.read')||!caps.has('employee.record.create')))withdraw();});
  document.getElementById('logoutButton')?.addEventListener('click',()=>{withdraw();dialog.close();button.textContent=pending?'Resolver alta pendiente':'Nuevo legajo';});

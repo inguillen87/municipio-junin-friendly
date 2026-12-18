@@ -62,7 +62,11 @@ test('centro de seguridad expone acceso efectivo, MFA y revocación versionada',
   assert.match(html, /login\.html\?next=seguridad-cuenta\.html/);
   assert.doesNotMatch(html, /location\.(?:search|hash)|localStorage|console\./);
   assert.doesNotMatch(html, /innerHTML|insertAdjacentHTML|document\.write/);
-  assert.doesNotMatch(html, /otpauthUri/);
+  // El QR de inscripción usa otpauthUri sólo en memoria para dibujar el código en un <canvas>.
+  // Nunca se guarda ni se coloca en una URL o enlace (localStorage ya está prohibido globalmente arriba).
+  assert.match(html, /renderMfaQr\(result\.mfaEnrollment\.otpauthUri\)/);
+  assert.match(html, /getContext\('2d'\)/);
+  assert.doesNotMatch(html, /href[^\n]*otpauth/i);
   assert.doesNotMatch(html, /navigator\.userAgent|document\.cookie/);
 });
 
@@ -130,7 +134,7 @@ test('login conserva deep links internos y rechaza destinos externos', () => {
 
 test('login permite solicitar y verificar email MFA sin reemplazar TOTP ni recovery', () => {
   const html = parseInlineScripts('login.html');
-  assert.match(html, /<div class="email-mfa-card">[\s\S]+id="requestEmailMfaButton"[^>]*>Recibir un código nuevo por correo<\/button>/);
+  assert.match(html, /<div class="email-mfa-card" id="emailMfaCard">[\s\S]+id="requestEmailMfaButton"[^>]*>Recibir un código nuevo por correo<\/button>/);
   assert.match(html, /Los códigos de correos anteriores no sirven en otra sesión/);
   assert.match(html, /id="mfaInputLabel">Código de la aplicación autenticadora<\/label>/);
   assert.match(html, /No pegues aquí un código recibido por correo/);

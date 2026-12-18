@@ -4,6 +4,7 @@ import { curatedReviewData,coordinatedReviewData,isCuratedReview,isCoordinatedRe
 import { renderCuratedSourceReview } from './grh-curated-review-ui.js';
 import { backupReviewData, backupReviewTotals, backupReviewCutoff, BackupReviewError, BACKUP_REVIEW_LABELS, BACKUP_REVIEW_ISSUES, MAX_BACKUP_REVIEW_BYTES } from './grh-backup-review-model.js';
 import { coreReviewData, coreReviewTotals, coreReviewCutoff, CoreReviewError, CORE_REVIEW_VERSION, CORE_REVIEW_DOMAINS, CORE_REVIEW_LABELS } from './grh-core-review-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 const node = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const shown = n => n.toLocaleString('es-AR');
@@ -57,7 +58,7 @@ export function mountBackupReview(host) {
   const $ = s => host.querySelector(s), fileInput = $('[data-br-file]'), status = $('[data-br-status]'), result = $('[data-br-result]');
   const accessNotice = document.getElementById('backupReviewAccessNotice');
   let allowed = false, busy = false, generation = 0, controller = null, suspended = false;
-  const available = () => allowed && !suspended && host.isConnected && !host.hidden && document.visibilityState !== 'hidden';
+  const available = () => allowed && !suspended && host.isConnected && !host.hidden && !pageWithdrawn();
   function controls() { host.setAttribute('aria-busy', String(busy)); $('[data-br-open]').disabled = busy || !allowed || !fileInput.files?.length; }
   function clearResult() { result.hidden = true; const curated = $('[data-br-curated]'); if(curated){curated.hidden=true;curated.replaceChildren();} const extra = $('[data-br-successor]'); if (extra) { extra.hidden = true; extra.replaceChildren(); } $('[data-br-domains]').replaceChildren(); $('[data-br-issues]').replaceChildren(); $('[data-br-trace]').replaceChildren(); $('[data-br-core-corrections]').textContent = ''; $('[data-br-core-corrections]').hidden = true; }
   function cancel() { generation++; controller?.abort(); controller = null; busy = false; }
@@ -152,7 +153,7 @@ export function mountBackupReview(host) {
   }
   document.addEventListener('municontrol:capabilities-ready', event => acceptGate(event.detail));
   Promise.resolve(window.MuniControlCapabilityGate?.ready).then(access => { if (!suspended) acceptGate(access); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { cancel(); clearResult(); status.textContent = 'Volvé a abrir el informe para verificar el acceso y continuar.'; controls(); } });
+  document.addEventListener(PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn()) { cancel(); clearResult(); status.textContent = pageWithdrawnMessage('Volvé a abrir el informe para verificar el acceso y continuar.'); controls(); } });
   window.addEventListener('pagehide', () => { suspended = true; cancel(); clearResult(); fileInput.value = ''; controls(); });
   window.addEventListener('pageshow', e => { if (e.persisted) window.location.reload(); });
   controls();

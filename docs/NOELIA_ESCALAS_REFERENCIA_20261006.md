@@ -1,5 +1,7 @@
 # Módulo 6.2 — escalas explícitas de referencia
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Una entrada `scale_reference` permite usar una clase salarial distinta de la clase del empleado. Declara el convenio, código y clase de la escala de origen; el convenio de la regla sigue siendo explícito y puede ser diferente. La pantalla ofrece únicamente las escalas del catálogo propio aprobado, sin seleccionar una por defecto o convertir una etiqueta como «6-D» en un código supuesto.
 
 El módulo 6 de Noelia describe 88 con 6-D y 90 con 3-A para convenios1/4/6, y88 con13-I×1,50 para2/7/11. Es evidencia del procedimiento; las imágenes históricas no certifican importes, vigencias o redondeos actuales. Este incremento habilita la fuente requerida. No instala fórmulas o importes municipales, no homologa todos los códigos y no declara el módulo completo aceptado.

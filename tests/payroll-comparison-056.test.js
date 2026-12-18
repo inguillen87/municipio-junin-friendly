@@ -129,5 +129,5 @@ test('both task shells publish comparison and no new write route', () => {
   for(const file of ['assets/payroll-navigation.js','assets/report-centre.js'])assert.match(fs.readFileSync(file,'utf8'),/mountPayrollComparison/);
   const ui=fs.readFileSync('assets/payroll-comparison.js','utf8');assert.match(ui,/resource: 'payrollsourcereport'/);
   assert.doesNotMatch(ui,/localStorage|sessionStorage|method:\s*['"](?:POST|PUT|DELETE)/);
-  assert.match(ui,/comparisonSourcesUnchanged/);assert.match(ui,/visibilitychange/);assert.match(ui,/taskchange/);
+  assert.match(ui,/comparisonSourcesUnchanged/);assert.match(ui,/PAGE_PRIVACY_EVENT/);assert.doesNotMatch(ui,/visibilitychange/);assert.match(ui,/taskchange/);
 });

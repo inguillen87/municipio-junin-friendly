@@ -1,5 +1,7 @@
 # Noelia · revisión completa y decisiones sobre lotes guardados
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento local de los módulos 3 y 5. El detalle del lote guardado mostraba una tabla sin los controles de revisión disponibles en la previa. Las decisiones usaban la consulta anterior, y una lectura tardía podía reemplazar el detalle elegido más recientemente.
 
 ## Comportamiento implementado

@@ -29,7 +29,7 @@ export async function verifySalaryAdministrativeIdentity({major,transport='local
  let current=qa.actors.maker;
  const caps=['workforce.employee.read','payroll.parameter.read','payroll.parameter.prepare','payroll.parameter.approve'];
  const adapter={query:async(query,values)=>{
-  assert.match(query,/^SELECT public\.(?:native_salary|own_program)_(?:bootstrap|command|attempt|stream)_v1\([\s\S]+\) AS result$/);
+  assert.match(query,/^SELECT public\.(?:native_salary|own_program)_(?:bootstrap(?:_recent|_shared)?|pending|command|attempt|stream)_v[12]\([\s\S]+\) AS result$/);
   return [{result:await db.run(query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,k)=>{assert.ok(Number(k)>0&&Number(k)<=values.length);return values[Number(k)-1]===null?'NULL':q(values[Number(k)-1]);}),true)}];
  }};
  const env={INTERNAL_APP_ORIGIN:'https://salary-identity-qa.example'},deps={env,requireAccess:()=>({mode:'managed',principal:{user:{email:current.actorEmail},tenant:{source:'membership',id:current.tenantId,membershipId:current.membershipId,effectiveCapabilities:caps}}}),sessionFor:()=>({email:current.actorEmail,id:current.actorSessionId,version:current.actorSessionVersion,releaseSha:current.releaseSha}),getSql:()=>adapter};
