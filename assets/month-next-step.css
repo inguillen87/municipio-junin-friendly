@@ -74,3 +74,5 @@
 .mc-delta.is-same{background:#eceff1;color:#4b5861}
 .mc-board-vs{display:block;margin-top:6px}
 .mc-board-kpi:first-child .mc-delta{background:rgba(255,255,255,.18);color:#fff}
+/* Con los pasos del mes arriba, las seis tarjetas fijas de «Ciclo del mes» repiten lo mismo: se ocultan (siguen en «¿Qué querés hacer?»). */
+body:has(.mc-next-step .mc-steps) .own-summary-cycle{display:none}
