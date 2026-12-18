@@ -326,6 +326,7 @@
       '.mc-guide-button{min-height:44px;padding:8px 12px;border:1px solid #9fb1c1;border-radius:8px;background:#fff;color:#0b2940;font:750 12px/1.1 system-ui,sans-serif;cursor:pointer}',
       '.mc-guide-button:hover{border-color:#0f766e}.mc-guide-button:focus-visible{border-color:#0f766e;outline:3px solid #0f766e;outline-offset:2px}',
       '@media(min-width:521px){.mc-guide-button{white-space:nowrap}}',
+      '.mc-guide-button.is-fresh{border-color:#0f766e;box-shadow:0 0 0 0 rgba(15,118,110,.45);animation:mc-guide-fresh 1.6s ease-out 3}@keyframes mc-guide-fresh{to{box-shadow:0 0 0 12px rgba(15,118,110,0)}}@media(prefers-reduced-motion:reduce){.mc-guide-button.is-fresh{animation:none}}',
       '.mc-guide-banner{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:18px 0;padding:14px 16px;border:1px solid #b9d8d3;border-left:4px solid #0f766e;border-radius:10px;background:#f3faf8;color:#102f3f;font:500 13px/1.45 system-ui,sans-serif}',
       '.mc-guide-banner strong{display:block;margin-bottom:2px;color:#082b3d;font-size:14px}.mc-guide-banner-actions{display:flex;gap:8px;flex:0 0 auto}.mc-guide-banner button{min-height:44px;padding:8px 14px;border:1px solid #8ca8a4;border-radius:7px;background:#fff;color:#0b2940;font-weight:750;cursor:pointer}.mc-guide-banner button:first-child{border-color:#0f766e;background:#0f766e;color:#fff}',
       '.mc-guide-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(5,22,34,.42)}',
@@ -368,6 +369,14 @@
     state.seen = state.seen || {};
     // «Ahora no» on any screen silences the first-visit banner for the rest of the session; the header help stays.
     if (state.seen[PAGE_KEY] || state.bannersMuted) return;
+    // Con el botón «Ayuda de esta pantalla» a la vista, el cartel grande no hace falta: el botón late un momento la
+    // primera vez y la pantalla gana 90 px para lo importante. Sin ese botón, se muestra el cartel como antes.
+    var help = document.querySelector('[data-mc-open-guide]');
+    if (help) {
+      help.classList.add('is-fresh'); help.title = '¿Primera vez en esta pantalla? Acá está el recorrido y la explicación.';
+      help.addEventListener('click', function () { help.classList.remove('is-fresh'); acknowledgePage(); }, { once: true });
+      return;
+    }
     var main = document.querySelector('main');
     if (!main) return;
     var banner = document.createElement('section');
