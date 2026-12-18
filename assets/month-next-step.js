@@ -130,7 +130,7 @@ function stepper(step, open) {
   return list;
 }
 
-export function mountMonthNextStep(host, { openTask, onTask } = {}) {
+export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false } = {}) {
   const href = new URL('month-next-step.css', import.meta.url).href;
   if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
   host.className = 'mc-next-step';
@@ -141,6 +141,7 @@ export function mountMonthNextStep(host, { openTask, onTask } = {}) {
     const head = node('div', null, 'mc-next-head'); head.append(node('p', 'Tu próximo paso', 'mc-next-eyebrow'));
     const again = node('button', 'Actualizar', 'mc-next-refresh'); again.type = 'button'; again.addEventListener('click', () => load()); head.append(again);
     host.append(head);
+    host.hidden = Boolean(error && hideOnError); if (host.hidden) return;
     if (error) { host.dataset.tone = 'error'; host.append(node('h3', 'No se pudo leer cómo va el mes'), node('p', error, 'mc-next-text')); return; }
     if (!status) { host.dataset.tone = 'loading'; const sk = node('div', null, 'mc-next-skeleton'); sk.setAttribute('aria-hidden', 'true'); for (const w of ['46%', '72%', '100%']) { const l = node('span'); l.style.width = w; sk.append(l); } host.append(node('h3', 'Mirando cómo va el mes…'), sk); return; }
     const step = nextStepFor(status); current = { ...step, period: status.period, type: status.liquidationType }; host.dataset.tone = step.tone;

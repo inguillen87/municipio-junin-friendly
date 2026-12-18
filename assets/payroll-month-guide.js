@@ -2,6 +2,7 @@
 // Sólo navega a las pantallas existentes; no lee ni escribe datos. Aparece cuando la sesión ya tiene acceso a Novedades.
 (function () {
   'use strict';
+  const HERE = document.currentScript && document.currentScript.src;
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const STEPS = [
     {title: 'Cargar novedades', text: 'Horas, ausencias, descuentos y todo lo variable del mes, por legajo o por planilla.', href: 'novedades-nomina.html', action: 'Abrir Novedades', tour: 'Todo lo variable del mes se carga acá. Si el mes es nuevo, antes usá «Preparar el mes siguiente» (enlace de abajo) para copiar antigüedad, jornada y condiciones de cada contrato.'},
@@ -30,6 +31,7 @@
   .mc-month-more a{color:var(--blue,#126b79);font-weight:750}
   .mc-month-extra{margin:14px 0 0;color:#4f6470;font-size:.86rem}
   .mc-month-extra a{color:var(--blue,#126b79);font-weight:750}
+  .mc-month-fold{margin:0 0 22px}.mc-month-fold>summary{cursor:pointer;font-weight:750;color:var(--blue,#126b79);padding:10px 2px}.mc-month-fold[open]>summary{margin-bottom:8px}.mc-month-fold .mc-month{margin:0}
   @media (max-width:980px){.mc-month-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media (max-width:560px){.mc-month-steps{grid-template-columns:1fr}.mc-month{padding:18px}}`;
   function build(doc) {
@@ -72,7 +74,20 @@
     const work = doc.querySelector('.work-today');
     if (!work || !work.querySelector('a[href*="novedades"]')) return;
     const style = doc.createElement('style'); style.textContent = css; doc.head.append(style);
-    work.before(build(doc));
+    // La guía fija queda plegada: arriba va el estado real del mes (mismos pasos, con lo que falta y un solo botón).
+    const guide = build(doc), fold = doc.createElement('details'); fold.className = 'mc-month-fold';
+    const sum = doc.createElement('summary'); sum.textContent = 'Cómo se liquida un mes, paso a paso'; fold.append(sum, guide);
+    work.before(fold);
+    liveMonth(doc, fold);
+  }
+  // Estado real del mes en Inicio: el mismo bloque «Tu próximo paso» de Liquidaciones. Si la cuenta no lo puede leer, no aparece.
+  const TASK_HREF = {calc: 'nomina-control.html#calculo', confirm: 'nomina-control.html#calculo', close: 'nomina-control.html#cierre', recibos: 'nomina-control.html#recibos', banco: 'nomina-control.html#banco'};
+  function liveMonth(doc, fold) {
+    if (!HERE || doc.querySelector('.mc-home-month')) return;
+    const host = doc.createElement('section'), wrap = doc.createElement('div'); wrap.className = 'mc-home-month'; wrap.append(host);
+    const anchor = doc.querySelector('.mc-run-confirm') || fold; anchor.before(wrap);
+    const go = task => { if (TASK_HREF[task]) location.href = TASK_HREF[task]; };
+    import(new URL('month-next-step.js', HERE).href).then(m => m.mountMonthNextStep(host, {openTask: go, onTask: go, hideOnError: true})).catch(() => wrap.remove());
   }
   function start() {
     mount(document);

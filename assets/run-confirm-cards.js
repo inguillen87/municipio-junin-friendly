@@ -37,7 +37,8 @@ export function mountRunConfirmCards(host,{caps,title='Liquidaciones calculadas 
    if(mine!==run)return [];
    runs=runs.filter(r=>pending.get(r.period+'|'+r.liquidationType)!==false);
    if(!runs.length){host.hidden=true;return [];}
-   host.hidden=false;status.textContent='Buscando liquidaciones calculadas sin confirmar…';list.replaceChildren();
+   // La búsqueda va por detrás: la sección aparece recién cuando hay algo para mostrar (antes mostraba un minuto de «Buscando…» y muchas veces desaparecía).
+   list.replaceChildren();
    const inspected=[];
    for(const [i,r] of runs.entries()){
     status.textContent='Buscando liquidaciones calculadas sin confirmar: corrida '+(i+1)+' de '+runs.length+'…';
@@ -56,7 +57,7 @@ export function mountRunConfirmCards(host,{caps,title='Liquidaciones calculadas 
     if(g.mine){const p=document.createElement('p');p.className='mc-run-confirm-note';p.textContent=(g.confirmable?g.mine+(g.mine===1?' persona la calculaste vos':' personas las calculaste vos')+': esas las':'Lo calculaste vos: lo')+' confirma otra persona con permiso para aprobar.';a.append(p);}
     return {g,a,h};
    });
-   list.replaceChildren(...cards.map(c=>c.a));
+   list.replaceChildren(...cards.map(c=>c.a));host.hidden=false;
    const ready=groups.filter(g=>g.confirmable).length;
    status.textContent=ready?(ready===1?'1 convenio espera tu confirmación.':ready+' convenios esperan tu confirmación.'):'Lo calculado lo confirma otra persona.';
    // El neto: de a una corrida, de lo guardado en cada cálculo (lectura del mismo intento).
