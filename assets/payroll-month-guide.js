@@ -81,7 +81,7 @@
     liveMonth(doc, fold);
   }
   // Estado real del mes en Inicio: el mismo bloque «Tu próximo paso» de Liquidaciones. Si la cuenta no lo puede leer, no aparece.
-  const TASK_HREF = {calc: 'nomina-control.html#calculo', confirm: 'nomina-control.html#calculo', close: 'nomina-control.html#cierre', recibos: 'nomina-control.html#recibos', banco: 'nomina-control.html#banco'};
+  const TASK_HREF = {calc: 'nomina-control.html#calculo', confirm: 'nomina-control.html#calculo', close: 'nomina-control.html#cierre', recibos: 'nomina-control.html#recibos', banco: 'nomina-control.html#banco', prepare: 'nomina-control.html#resumen'};
   function liveMonth(doc, fold) {
     if (!HERE || doc.querySelector('.mc-home-month')) return;
     const host = doc.createElement('section'), wrap = doc.createElement('div'); wrap.className = 'mc-home-month'; wrap.append(host);

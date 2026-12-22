@@ -622,7 +622,7 @@
       <main id="mainContent" hidden data-requires-any-capability="payroll.read">
         <section class="page-head" aria-labelledby="pageTitle">
           <div><p class="eyebrow">Sueldos · cálculo, cierre y recibos</p><h1 id="pageTitle">Liquidaciones</h1><p class="lead">Calculá, revisá y cerrá las liquidaciones de sueldos, y emití reportes y recibos.</p></div>
-          <aside class="status-panel" id="overallPanel"><strong id="overallTitle">Estado del control</strong><p id="overallDetail">Esperando respuesta del backend.</p></aside>
+          <aside class="status-panel" id="overallPanel"><strong id="overallTitle">Datos de GRH</strong><p id="overallDetail">Cargando…</p></aside>
         </section>
 
         <details class="notice" aria-labelledby="publicationRuleTitle"><summary><span class="notice-mark" aria-hidden="true">Nota</span> <strong id="publicationRuleTitle">La fecha más reciente no siempre es un cierre</strong></summary><p>Una preliquidación sirve para control operativo, pero no para comunicar gasto, costo ni evolución financiera. La API debe autorizar expresamente la publicación ejecutiva.</p></details>
@@ -1943,8 +1943,8 @@
         var ready = payload.status === 'ready' && closedPublishable && openCorrectlyBlocked;
         setBadge('runsBadge', ready ? 'closed' : 'warning', ready ? 'Control vigente' : 'Con pendientes');
         byId('overallPanel').dataset.state = ready ? 'ready' : 'warning';
-        setText('overallTitle', ready ? 'Liquidación incorporada como referencia' : 'Referencia incorporada con pendientes');
-        setText('overallDetail', ready ? 'Este cierre corresponde a la información incorporada. Las corridas propias se consultan, confirman y cierran en las tareas de MuniControl; los importes abiertos permanecen bloqueados para uso financiero.' : 'Revisá los controles de esta referencia. Los importes abiertos permanecen bloqueados hasta verificar su cierre, conciliación y publicación.');
+        setText('overallTitle', ready ? 'Datos de GRH al día' : 'Datos de GRH con pendientes');
+        setText('overallDetail', ready ? 'La referencia del sistema anterior está cargada y sin pendientes. Sirve para comparar: lo que calculás y cerrás acá es de MuniControl.' : 'La referencia del sistema anterior tiene controles sin resolver. No frena lo que calculás acá; sus importes abiertos no se usan hasta que esté cerrada y conciliada.');
 
         byId('loading').hidden = true;
         byId('errorHost').hidden = true;
@@ -1971,8 +1971,8 @@
         setBadge('runsBadge', 'warning', 'Fuente no disponible');
         setBadge('reconciliationBadge', 'warning', 'Sin datos');
         byId('overallPanel').dataset.state = 'warning';
-        setText('overallTitle', 'Datos de corrida no disponibles');
-        setText('overallDetail', 'No se publican importes ni indicadores. Las herramientas estructurales independientes permanecen visibles y conservan sus propios controles de acceso.');
+        setText('overallTitle', 'No se pudieron cargar los datos de GRH');
+        setText('overallDetail', 'No se muestran importes de referencia. Las tareas de MuniControl siguen disponibles con sus propios permisos.');
         setText('sourceChip', 'Fuente de nómina no disponible');
         var host = byId('errorHost');
         host.hidden = false;

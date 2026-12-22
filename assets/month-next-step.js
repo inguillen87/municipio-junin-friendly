@@ -62,6 +62,8 @@ export function moneyShort(v) {
   return ARS.format(n);
 }
 const plainAgreement = s => String(s || '').toLowerCase().replace(/(^|[\s.(])([a-záéíóúñ])/g, (m, p, c) => p + c.toUpperCase()).replace(/ (De|Del|Y|La|Las|Los|En) /g, w => w.toLowerCase()).replace(/\bH\.c\.d\./i, 'HCD');
+/** Mes siguiente a «AAAA-MM». */
+export const nextPeriod = p => { const [y, m] = String(p).split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); };
 /** Mes anterior a «AAAA-MM». */
 export const previousPeriod = p => { const [y, m] = String(p).split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
 /** Diferencia contra el mes anterior: {text:'▲ 2,0 %', dir:'up'|'down'|'same'} o null si no hay con qué comparar. */
@@ -149,6 +151,8 @@ export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false
     const actions = node('div', null, 'mc-next-actions');
     if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
     if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1], current?.period)); actions.append(b); }
+    // Mes cerrado con recibos aprobados: lo que sigue después del banco es dejar listo el mes que viene.
+    if (step.step === 'done' && step.task === 'banco') { const next = nextPeriod(status.period), b = node('button', 'Preparar ' + periodName(next), 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.('prepare', next)); actions.append(b); }
     if (actions.childElementCount) host.append(actions);
     const people = int(status.people);
     if (people) {

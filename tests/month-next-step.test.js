@@ -73,3 +73,8 @@ test('comparación con el mes anterior', async () => {
   assert.deepEqual(monthDelta(829, 836, {percent: false}), {dir: 'down', text: '▼ 7'});
   assert.equal(monthDelta(100, 100).dir, 'same'); assert.equal(monthDelta(5, 0), null);
 });
+
+test('mes siguiente', async () => {
+  const {nextPeriod} = await import('../assets/month-next-step.js');
+  assert.equal(nextPeriod('2026-12'), '2027-01'); assert.equal(nextPeriod('2027-01'), '2027-02');
+});

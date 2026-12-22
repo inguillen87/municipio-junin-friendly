@@ -129,7 +129,10 @@ function start(){const host=document.getElementById('mainContent');if(!host||hos
   // «Tu próximo paso» va arriba de todo: el mes en una línea y un solo botón con lo que falta.
   {const nextHost=document.createElement('section');gridHost.before(nextHost);
    const TASK={calc:'calculo',confirm:'decisiones',close:'cierre'};
-   mountMonthNextStep(nextHost,{onTask:(id,period)=>{if(!workspace.panels.has(id))return;workspace.activate(id,true);
+   mountMonthNextStep(nextHost,{onTask:(id,period)=>{
+     // «Preparar enero»: abre «Ver cómo va el mes», deja el mes elegido en la tarjeta y la trae a la vista.
+     if(id==='prepare'){workspace.activate('resumen',true);const card=document.querySelector('.mc-month-prepare'),input=card?.querySelector('[data-mp-period]');if(input&&period){input.value=period;input.dispatchEvent(new Event('change',{bubbles:true}));}card?.scrollIntoView({behavior:'smooth',block:'start'});card?.querySelector('[data-mp-go]')?.focus({preventScroll:true});return;}
+     if(!workspace.panels.has(id))return;workspace.activate(id,true);
      // Recibos: abre «Mes entero» del mes que corresponde, ya consultado (sin elegir el período a mano).
      if(id==='recibos'&&period)openReceiptMonth(period);},openTask:(task,period,type,agreement)=>{workspace.activate(TASK[task],true);
     batch.dispatchEvent(new CustomEvent('mc:open-task',{detail:{task,period,type,agreement}}));batch.scrollIntoView?.({block:'start',behavior:'smooth'});}});}
