@@ -6,7 +6,9 @@ const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), '
 const config = JSON.parse(read('vercel.json'));
 const rewrites = new Map(config.rewrites.map(({ source, destination }) => [source, destination]));
 
-assert.equal(rewrites.get('/'), '/friendly-dashboard.html');
+assert.equal(rewrites.get('/'), '/producto.html', 'la portada es la landing pública');
+assert.equal(rewrites.get('/junin'), '/friendly-dashboard.html', 'el tablero municipal conserva su lugar');
+assert.doesNotMatch(read('producto.html'), /jun[ií]n|mendoza/i, 'la landing no nombra a ningún organismo');
 assert.equal(rewrites.get('/rrhh-data/:path*'), '/api/friendly-policy');
 assert.equal(rewrites.get('/internal'), '/internal-dashboard.html');
 assert.equal(rewrites.get('/activar-cuenta'), '/activar-cuenta.html');

@@ -312,8 +312,8 @@
       "destination": "/administracion-plataforma.html"
     },
     {
-      "source": "/producto",
-      "destination": "/producto.html"
+      "source": "/junin",
+      "destination": "/friendly-dashboard.html"
     },
     {
       "source": "/modulos",
@@ -433,15 +433,7 @@
     },
     {
       "source": "/",
-      "destination": "/friendly-dashboard.html"
-    },
-    {
-      "source": "/dashboard",
-      "destination": "/friendly-dashboard.html"
-    },
-    {
-      "source": "/inicio",
-      "destination": "/friendly-dashboard.html"
+      "destination": "/producto.html"
     },
     {
       "source": "/index-loaded",
@@ -1456,6 +1448,21 @@
   ],
   "redirects": [
     {
+      "source": "/producto.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/producto",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/inicio",
+      "destination": "/junin",
+      "permanent": false
+    },
+    {
       "source": "/registro-normativo",
       "destination": "/juridica",
       "permanent": false
@@ -1502,17 +1509,17 @@
     },
     {
       "source": "/friendly-dashboard.html",
-      "destination": "/inicio",
+      "destination": "/junin",
       "permanent": false
     },
     {
       "source": "/friendly-dashboard",
-      "destination": "/inicio",
+      "destination": "/junin",
       "permanent": false
     },
     {
       "source": "/dashboard",
-      "destination": "/inicio",
+      "destination": "/junin",
       "permanent": false
     },
     {

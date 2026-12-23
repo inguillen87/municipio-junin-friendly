@@ -50,7 +50,7 @@ try {
         if (body.command === 'begin_activation') return reply({ flowToken: 'qa-invite-only', expectedVersion: 1, expiresAt: expiry(), requiresMfa: true, mfaEnrollment: { manualKey: 'QA-INVITATION-KEY' } });
         throw Error('Unexpected identity command: ' + body.command);
       }
-      if (['/', '/relojes', '/relojes-marcaciones.html'].includes(url.pathname)) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Destino local de prueba</title><h1>Destino local de prueba</h1>' });
+      if (['/', '/junin', '/relojes', '/relojes-marcaciones.html'].includes(url.pathname)) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Destino local de prueba</title><h1>Destino local de prueba</h1>' });
       if (url.pathname.startsWith('/api/')) throw Error('Unexpected API: ' + url.pathname);
       const routeInfo = globalThis.MuniControlRoutes.resolve(url.href, origin);
       const file = path.resolve(root, routeInfo ? routeInfo.file : '.' + decodeURIComponent(url.pathname));
@@ -165,7 +165,7 @@ try {
     await page.locator('#invitationCode').fill('QA-INVITATION-ONLY'); await page.locator('#verifyCodeButton').click(); await page.locator('#credentialsForm').waitFor({ state: 'visible' });
     await page.locator('#cancelActivationButton').click(); await page.waitForURL(url => ['/acceso', '/login.html'].includes(url.pathname)); assert.equal(await page.locator('#passInput').inputValue(), '');
     await page.goto(loginUrl); await page.locator('a[href="/acceso?next=centro-ayuda.html"]').click(); await page.waitForURL(origin + '/acceso?next=centro-ayuda.html');
-    await page.locator('#publicAccessBtn').click(); await page.waitForURL(origin + '/');
+    await page.locator('#publicAccessBtn').click(); await page.waitForURL(origin + '/junin');
     assert.deepEqual(errors, []); assert.deepEqual(missing, []);
     await context.close();
     console.log(`Access portal ${width}px passed: layout, blank fields, approved brand, keyboard, password toggle, errors, explicit context, MFA/email retry, enrollment/recovery, next route and invitation.`);

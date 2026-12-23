@@ -18,6 +18,7 @@ MuniControl_Codex_Handoff*/
 *.txt
 !assets/vendor/fflate-0.8.3-LICENSE.txt
 !assets/fonts/inter-LICENSE.txt
+!assets/landing/bricolage-LICENSE.txt
 lookups.json
 transcripts_audios.json
 backend/

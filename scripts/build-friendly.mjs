@@ -157,7 +157,6 @@ const shellFiles = [
   'seguridad-cuenta.html',
   'friendly-dashboard.html',
   'modulos.html',
-  'producto.html',
   'reportes-rrhh.html',
   'calidad-datos.html',
   'internal-dashboard.html',
@@ -833,6 +832,12 @@ const normalizeTextForHash = (value) => value.replace(/\r\n?/g, '\n');
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 for (const file of [...shellFiles, ...pwaFiles]) {
+  const destination = path.join(output, file);
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.copyFileSync(path.join(root, file), destination);
+}
+// La landing pública se copia tal cual: no lleva la identidad ni las herramientas del portal.
+for (const file of ['producto.html', ...fs.readdirSync(path.join(root, 'assets/landing')).map(name => 'assets/landing/' + name)]) {
   const destination = path.join(output, file);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.copyFileSync(path.join(root, file), destination);

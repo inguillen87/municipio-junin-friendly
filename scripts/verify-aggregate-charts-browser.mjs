@@ -42,7 +42,7 @@ try{
   }
   if(u.pathname==='/own-qa')return route.fulfill({status:200,contentType:'text/html',body:ownHtml});
   if(u.pathname==='/race-qa')return route.fulfill({status:200,contentType:'text/html',body:raceHtml});
-  const relative=u.pathname==='/inicio'?'friendly-dashboard.html':u.pathname==='/comparativa'?'gestion-comparativa.html':u.pathname.slice(1);
+  const relative=['/inicio','/junin'].includes(u.pathname)?'friendly-dashboard.html':u.pathname==='/comparativa'?'gestion-comparativa.html':u.pathname.slice(1);
   let file=path.resolve(root,relative);
   if(!file.startsWith(root+path.sep))return route.abort();
   if(!fs.existsSync(file))file=path.join(root,'public',relative);

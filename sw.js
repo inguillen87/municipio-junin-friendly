@@ -39,7 +39,7 @@ const PRECACHE_URLS = Object.freeze([
 ]);
 
 const PUBLIC_NAVIGATION_FALLBACKS = new Map([
-  ['/', '/friendly-dashboard.html'],
+  ['/junin', '/friendly-dashboard.html'],
   ['/dashboard', '/friendly-dashboard.html'],
   ['/inicio', '/friendly-dashboard.html'],
   ['/friendly-dashboard.html', '/friendly-dashboard.html'],
