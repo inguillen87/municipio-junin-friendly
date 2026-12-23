@@ -140,7 +140,7 @@
   },
   "rewrites": [
     {
-      "source": "/manuales",
+      "source": "/guias",
       "destination": "/manuales.html"
     },
     {

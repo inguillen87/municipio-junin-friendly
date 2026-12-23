@@ -52,8 +52,8 @@ const html = `<!doctype html>
   <meta name="theme-color" content="#07202B">
   <title>Manuales de MuniControl | Guías por función</title>
   <meta name="description" content="Seis guías cortas para usar MuniControl: liquidación, personal, aprobaciones, conducción, jurídica y primeros pasos. En la web y en PDF.">
-  <link rel="canonical" href="https://municontrol.com/manuales">
-  <meta property="og:type" content="website"><meta property="og:url" content="https://municontrol.com/manuales"><meta property="og:title" content="Manuales de MuniControl"><meta property="og:description" content="Guías cortas por función, en la web y en PDF."><meta property="og:image" content="https://municontrol.com/assets/landing/compartir.jpg"><meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://municontrol.com/guias">
+  <meta property="og:type" content="website"><meta property="og:url" content="https://municontrol.com/guias"><meta property="og:title" content="Manuales de MuniControl"><meta property="og:description" content="Guías cortas por función, en la web y en PDF."><meta property="og:image" content="https://municontrol.com/assets/landing/compartir.jpg"><meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/brand/municontrol-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/landing/landing.css"><link rel="stylesheet" href="assets/landing/manuales.css">
 </head>
@@ -84,7 +84,7 @@ if (process.argv.includes('--pdf')) {
   await hoja.goto(`http://127.0.0.1:${servidor.address().port}/manuales.html`); await hoja.evaluate(() => document.fonts.ready.then(() => true));
   for (const g of GUIAS) {
     await hoja.evaluate(id => { document.querySelectorAll('.guia-manual').forEach(s => { s.hidden = s.id !== id; }); document.querySelectorAll('details').forEach(d => { d.open = true; }); }, g.id);
-    await hoja.pdf({ path: path.join(raiz, `assets/landing/manual-${g.id}.pdf`), format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="width:100%;font:9px sans-serif;color:#53656d;padding:0 16mm;display:flex;justify-content:space-between"><span>MuniControl, una creación de Inmovar. municontrol.com/manuales</span><span class="pageNumber"></span></div>', margin: { top: '16mm', bottom: '18mm', left: '16mm', right: '16mm' } });
+    await hoja.pdf({ path: path.join(raiz, `assets/landing/manual-${g.id}.pdf`), format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="width:100%;font:9px sans-serif;color:#53656d;padding:0 16mm;display:flex;justify-content:space-between"><span>MuniControl, una creación de Inmovar. municontrol.com/guias</span><span class="pageNumber"></span></div>', margin: { top: '16mm', bottom: '18mm', left: '16mm', right: '16mm' } });
   }
   await nav.close(); servidor.close(); console.log('PDF listos');
 }

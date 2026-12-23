@@ -844,7 +844,7 @@ for (const file of ['producto.html', 'demo.html', 'manuales.html', ...fs.readdir
 }
 // Para los buscadores: sólo las páginas públicas del producto. El tablero municipal lleva noindex en vercel.json.
 fs.writeFileSync(path.join(output, 'robots.txt'), 'User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://municontrol.com/sitemap.xml\n');
-fs.writeFileSync(path.join(output, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://municontrol.com/</loc></url><url><loc>https://municontrol.com/demo</loc></url><url><loc>https://municontrol.com/manuales</loc></url></urlset>\n');
+fs.writeFileSync(path.join(output, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://municontrol.com/</loc></url><url><loc>https://municontrol.com/demo</loc></url><url><loc>https://municontrol.com/guias</loc></url></urlset>\n');
 for (const file of vendorFiles) {
   const destination = path.join(output, file.destination);
   fs.mkdirSync(path.dirname(destination), { recursive: true });

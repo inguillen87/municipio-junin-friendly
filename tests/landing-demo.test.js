@@ -23,3 +23,9 @@ test('páginas públicas: no nombran organismos ni envían datos', () => {
   for (const f of ['producto.html', 'demo.html', 'manuales.html', 'scripts/portada/manuales.mjs', 'assets/landing/demo.js', 'assets/landing/landing.js']) assert.doesNotMatch(read(f), /jun[ií]n|mendoza|\bGRH\b|\bGAF\b/i, f);
   assert.doesNotMatch(read('assets/landing/demo.js'), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|innerHTML\s*=.*nombre/);
 });
+test('páginas públicas: ninguna dirección está repetida en vercel.json', () => {
+  const { rewrites, redirects } = JSON.parse(read('vercel.json')), vistas = new Map();
+  for (const { source, destination } of [...redirects, ...rewrites]) vistas.set(source, [...(vistas.get(source) || []), destination]);
+  for (const r of ['/', '/demo', '/guias', '/junin', '/manuales']) assert.equal(vistas.get(r)?.length, 1, r);
+  assert.deepEqual(vistas.get('/manuales'), ['/modulos.html']);
+});
