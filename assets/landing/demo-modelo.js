@@ -23,5 +23,3 @@ export function liquidar(horasVos = 0) {
   return { filas, neto: filas.reduce((s, f) => s + f.actual.neto, 0), bruto: filas.reduce((s, f) => s + f.actual.bruto, 0) };
 }
 export const pesos = centavos => { const [e, d] = (Math.abs(centavos) / 100).toFixed(2).split('.'); return (centavos < 0 ? '-' : '') + '$ ' + e.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + d; };
-/** Archivo de ejemplo. No es el formato de ningún banco. */
-export function archivoEjemplo(filas) { return ['EJEMPLO SIN VALIDEZ;Persona;Importe', ...filas.map((f, i) => `${String(i + 1).padStart(4, '0')};${f.nombre};${(f.actual.neto / 100).toFixed(2).replace('.', ',')}`), `TOTAL;${filas.length};${(filas.reduce((s, f) => s + f.actual.neto, 0) / 100).toFixed(2).replace('.', ',')}`].join('\r\n') + '\r\n'; }

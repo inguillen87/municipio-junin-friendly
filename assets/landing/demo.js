@@ -1,5 +1,5 @@
 // Demo pública: un mes en cinco pasos. Todo pasa en el navegador: no guarda ni envía nada.
-import { archivoEjemplo, liquidar, pesos } from './demo-modelo.js';
+import { liquidar, pesos } from './demo-modelo.js';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = s => document.querySelector(s);
 const espera = ms => new Promise(r => setTimeout(r, quieto ? 0 : ms));
 const ahora = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -13,12 +13,25 @@ const inicial = () => ({ paso: 0, nombre: '', marca: '', salida: null, calculado
 let e = inicial(), vuelta = 0;
 const vos = () => e.nombre || 'Vos', mes = () => liquidar(e.salida === '17:00' ? 3 : 0), nombreDe = f => (f.id === 'vos' ? vos() : f.nombre);
 
+/** Botón que arma un archivo en el momento. La librería se baja recién al tocarlo. */
+function descarga(texto, archivo, armar) {
+  const boton = el('button', { type: 'button', clase: 'boton chico oscuro', onclick: async () => {
+    boton.disabled = true; boton.textContent = 'Armando…';
+    try {
+      const url = URL.createObjectURL(new Blob([await armar(await import('./demo-informes.js'))], { type: archivo.endsWith('pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      el('a', { href: url, download: archivo }).click(); setTimeout(() => URL.revokeObjectURL(url), 2000); $('#estado').textContent = 'Listo, se bajó el archivo.'; boton.textContent = 'Listo, se bajó'; await new Promise(r => setTimeout(r, 1800)); boton.textContent = texto;
+    } catch { boton.textContent = 'No se pudo. Probá de nuevo'; }
+    boton.disabled = false;
+  } }, texto);
+  return boton;
+}
+
 const PASOS = [
   { corto: 'Marcar', color: '#12806F', titulo: 'Marcá tu entrada', texto: 'Hacé de cuenta que llegás a trabajar. Apoyá el dedo en el reloj.', dato: 'El programa lee sólo quién marcó y a qué hora. La huella no sale del reloj.', listo: () => e.marca },
   { corto: 'Horas', color: '#3F6BE4', titulo: 'Falta una salida', texto: 'El miércoles te olvidaste de marcar al irte. Personal lo resuelve: ¿a qué hora saliste?', dato: 'La plataforma señala lo que falta, pero nunca descuenta sola. Tu respuesta va a cambiar tu recibo.', listo: () => e.salida },
   { corto: 'Calcular', color: '#7452E8', titulo: 'Calculá el mes', texto: 'Un botón liquida a todo el equipo. Si algo se sale de lo normal, te lo marca antes de seguir.', dato: 'Cada importe se compara con el del mes anterior, persona por persona.', listo: () => e.calculado && e.visto },
   { corto: 'Aprobar', color: '#D9502F', titulo: 'Ahora le toca a otra persona', texto: 'Vos preparaste la liquidación, así que no podés aprobarla. Cambiá de usuario y aprobá como Sofía.', dato: 'Quien prepara no aprueba lo propio. Queda registrado quién aprobó y cuándo.', listo: () => e.aprobado },
-  { corto: 'Cobrar', color: '#0B2935', titulo: 'Listo: recibos y banco', texto: 'De una huella a un sueldo, sin volver a escribir un dato. Mirá tu recibo y el archivo para el banco.', dato: 'En una implementación real cada banco recibe el formato que exige.', listo: () => true },
+  { corto: 'Cobrar', color: '#0B2935', titulo: 'Listo: recibos y banco', texto: 'De una huella a un sueldo, sin volver a escribir un dato. Bajate tu recibo en PDF y la planilla del banco en Excel.', dato: 'En una implementación real cada banco recibe el formato que exige.', listo: () => true },
 ];
 
 const pantallas = [
@@ -57,9 +70,9 @@ const pantallas = [
   },
   function cobrar() {
     const l = mes(), r = l.filas[0].actual, linea = (t, v, c) => el('div', { clase: 'renglon ' + (c || '') }, el('span', {}, t), el('b', {}, v));
-    const recibo = [linea('Sueldo básico', pesos(r.basico)), linea('Antigüedad, 4 años', pesos(r.antiguedad)), r.horasExtra ? linea(`Horas extra, ${r.horasExtra}`, pesos(r.extras), 'gana') : null, linea('Jubilación, 11 %', '- ' + pesos(r.jubilacion)), linea('Obra social, 3 %', '- ' + pesos(r.obraSocial)), linea('Cobrás', pesos(r.neto), 'total')];
+    const recibo = [linea('Sueldo básico', pesos(r.basico)), linea('Antigüedad, 4 años', pesos(r.antiguedad)), r.horasExtra ? linea(`Horas extra, ${r.horasExtra}`, pesos(r.extras), 'gana') : null, linea('Jubilación, 11 %', '- ' + pesos(r.jubilacion)), linea('Obra social, 3 %', '- ' + pesos(r.obraSocial)), linea('Cobrás', pesos(r.neto), 'total'), descarga('Bajar en PDF', 'recibo-ejemplo.pdf', m => m.reciboPdf({ nombre: vos(), r, anios: l.filas[0].anios, aprobado: e.aprobado }))];
     const banco = [...l.filas.map(f => linea(nombreDe(f), pesos(f.actual.neto))), linea('Total del archivo', pesos(l.neto), 'total'), el('p', { clase: 'sello' }, 'Coincide con la liquidación aprobada'),
-      el('button', { type: 'button', clase: 'boton chico oscuro', onclick: () => { const url = URL.createObjectURL(new Blob(['\uFEFF' + archivoEjemplo(l.filas.map(f => ({ ...f, nombre: nombreDe(f).replace(/[;\r\n]/g, ' ').replace(/^[=+@-]+/, '') })))], { type: 'text/csv;charset=utf-8' })); el('a', { href: url, download: 'ejemplo-municontrol.csv' }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } }, 'Bajar el archivo de ejemplo')];
+      descarga('Bajar en Excel', 'acreditacion-ejemplo.xlsx', m => m.acreditacionExcel(l.filas.map(f => ({ ...f, nombre: nombreDe(f) }))))];
     return [el('div', { clase: 'pestanas', role: 'group', 'aria-label': 'Qué ver' }, [['recibo', 'Tu recibo'], ['banco', 'Archivo del banco']].map(([id, t], i) => el('button', { type: 'button', 'aria-pressed': String(e.papel === id), onclick: () => { e.papel = id; pintar(`.pestanas button:nth-child(${i + 1})`); } }, t))),
       el('div', { clase: 'papel' }, el('div', { clase: 'membrete' }, el('b', {}, e.papel === 'recibo' ? `Recibo de ${vos()}` : 'Acreditación de sueldos'), el('span', {}, 'Ejemplo sin validez')), e.papel === 'recibo' ? recibo : banco)];
   },
