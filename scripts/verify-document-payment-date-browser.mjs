@@ -70,7 +70,7 @@ try{
   await prepare();await kind.selectOption('payment');await date.fill('2026-09-04');
   if(action==='range'){await page.locator('[name=toNumber]').fill('2');assert.equal(await field.count(),0);await page.getByRole('button',{name:'Aplicar selección'}).click();await field.waitFor();assert.equal(await kind.inputValue(),'not_informed');assert.equal(await date.inputValue(),'');}
   if(action==='permissions')await page.evaluate(()=>document.dispatchEvent(new CustomEvent('municontrol:capabilities-ready',{detail:{tenantCapabilities:[]}})));
-  if(action==='hide')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
+  if(action==='hide')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   if(action==='destroy')await page.evaluate(()=>ui.destroy());
   if(action!=='range')assert.equal(await field.count(),0);checks.push('Cambio de '+action+' retira la declaración; no se traslada a otro contexto.');
  }
@@ -80,7 +80,7 @@ try{
  await box.screenshot({path:path.join(out,'desktop.png')});
  for(const width of [390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));for(const el of [kind,date,field.getByRole('button',{name:'Quitar fecha declarada'})])assert.ok((await el.boundingBox()).height>=44);await box.screenshot({path:path.join(out,'mobile-'+width+'.png')});}
  checks.push('Fecha, tipo, procedencia y acciones legibles a 320/390px; controles de al menos 44px.');
- assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+ assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>!k.startsWith('mc.work.usage.v1:')).length+sessionStorage.length),0);
  const report={ok:true,commit,mode:published?'public_assets_loopback_synthetic_reader':'compiled_panel_loopback_synthetic_reader',publicFiles:[...bytes.keys()],checksPassed:checks.length,checks,errors,municipalSessionTested:false,paymentDataWritten:false,businessWrites:0};
  fs.writeFileSync(path.join(out,published?'published.json':'result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{await browser.close();await new Promise(r=>server.close(r));}

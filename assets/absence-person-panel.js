@@ -1,6 +1,7 @@
 import {absenceWindowRelation} from './absence-window-model.js';
 import {personUuid,personDate} from './absence-person-model.js';
 import {readAbsencePerson} from './absence-person-reader.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const make=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined) node.textContent=String(text);
@@ -26,13 +27,13 @@ export function openAbsencePerson(detail){
  function stop(){generation++;controller?.abort();controller=null;busy=false;}
  function close(){
   if(closed)return;closed=true;stop();hideReport();model=null;
-  document.removeEventListener('visibilitychange',onVisibility);
+  document.removeEventListener(PAGE_PRIVACY_EVENT,onVisibility);
   window.removeEventListener('pagehide',close);
   document.removeEventListener('mc:absence-cleared',close);
   if(dialog.open)dialog.close();dialog.replaceChildren();dialog.remove();
   if(trigger?.isConnected)trigger.focus();if(activePanel?.dialog===dialog)activePanel=null;
  }
- function onVisibility(){if(document.hidden)close();}
+ function onVisibility(){if(pageWithdrawn())close();}
  button(header,'Cerrar historial',close);
  dialog.addEventListener('cancel',event=>{event.preventDefault();if(reportView){stop();hideReport();controls();}else close();});
  dialog.addEventListener('close',close);
@@ -162,7 +163,7 @@ export function openAbsencePerson(detail){
  });
  from.addEventListener('input',controls);to.addEventListener('input',controls);
  mode.addEventListener('change',()=>{if(!busy&&scope){model=null;results.replaceChildren();status.textContent='Criterio cambiado: verificá las fechas para consultar.';controls();form.requestSubmit();}});
- document.addEventListener('visibilitychange',onVisibility);
+ document.addEventListener(PAGE_PRIVACY_EVENT,onVisibility);
  window.addEventListener('pagehide',close);
  document.addEventListener('mc:absence-cleared',close);
  document.body.append(dialog);activePanel={dialog,close};

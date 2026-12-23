@@ -53,7 +53,7 @@ test('el conjunto copiado se calcula exactamente para empleados sintéticos de c
  assert.equal(result.rows.length,15);for(const code of ['606','607','612','550'])assert.ok(result.rows.filter(r=>r.conceptCode===code).every(r=>r.amount===code+'.12'));assert.ok(result.employeeTotals.every(t=>t.deduction==='2375.48'&&t.net==='7624.52'));
 });
 test('el límite de reglas es global: no devuelve un programa parcial',()=>{
- const f=fixture(Array.from({length:248},(_,i)=>String(i+2)));f.draft.rules.push({...structuredClone(f.draft.rules[0]),liquidationTypes:['sac']});f.boot.program.definition=structuredClone(f.draft);f.intent.sourceKeys=f.draft.rules.map(ownProgramRuleKey);const before=structuredClone(f.draft);assert.throws(()=>prepareProgramCopies(f.boot,f.draft,f.intent),{code:'QUANTITY_LIMIT'});assert.deepEqual(f.draft,before);
+ const f=fixture(Array.from({length:998},(_,i)=>String(i+2)));f.draft.rules.push({...structuredClone(f.draft.rules[0]),liquidationTypes:['sac']});f.boot.program.definition=structuredClone(f.draft);f.intent.sourceKeys=f.draft.rules.map(ownProgramRuleKey);const before=structuredClone(f.draft);assert.throws(()=>prepareProgramCopies(f.boot,f.draft,f.intent),{code:'QUANTITY_LIMIT'});assert.deepEqual(f.draft,before);
 });
 test('editar la selección o el resultado, cambiar catálogo o revocar preparación invalida el plan completo',()=>{
  const f=fixture(),plan=prepareProgramCopies(f.boot,f.draft,f.intent);

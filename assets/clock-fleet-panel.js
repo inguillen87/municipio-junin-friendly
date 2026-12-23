@@ -1,6 +1,7 @@
 import {assertClockFleet,clockFleetStatus,clockFleetRows,clockFleetSummary,clockFleetCsv,clockFleetSites} from './clock-fleet-model.js';
 import {mountClockWorkspace} from './clock-fleet-workspace-panel.js';
 import {attendancePointLabel} from './attendance-point-label.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 // Common fleet overview supplements (does not replace) the existing PM10 nominal view.
 const fleetRoot=document.getElementById('clockFleetReception');
 if(fleetRoot){if(fleetRoot.dataset.clockWorkspace==='v1')mountClockWorkspace(fleetRoot);else mountClockFleet(fleetRoot);}
@@ -60,7 +61,7 @@ export function mountClockFleet(panel){
   const x=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(x?.ok!==true)throw Error('RESPUESTA');const {ok,...data}=x;return assertClockFleet(data);
  }
  async function read({exporting=false}={}){
-  if(!state.active||state.denied||state.busy||document.hidden)return null;
+  if(!state.active||state.denied||state.busy||document.hidden||pageWithdrawn())return null;
   if(Date.now()-state.lastAttempt<3000){exported.textContent='Esperá unos segundos entre consultas.';return null;}
   state.lastAttempt=Date.now();state.busy=true;error.hidden=true;exported.textContent='';const gen=++state.generation,filterVersion=state.appliedVersion;state.controller?.abort();const c=new AbortController();state.controller=c;controls();
   try{const data=await fetchData(c.signal);if(gen!==state.generation||!state.active||c.signal.aborted)return null;state.data=data;render();publishedMap();return !exporting||filterVersion===state.appliedVersion?data:null;}
@@ -68,12 +69,14 @@ export function mountClockFleet(panel){
   finally{if(gen===state.generation){state.busy=false;controls();schedule();}}
  }
  async function exportControl(){const opts={search:state.search,filter:state.filter},version=state.appliedVersion;const data=await read({exporting:true});if(!data||version!==state.appliedVersion||!state.active||state.denied)return;const csv=clockFleetCsv(data,opts),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='control-recepcion-relojes-'+data.checkedAt.slice(0,10)+'.csv';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exported.textContent='Control exportado: '+fmt(clockFleetRows(data,opts).length)+' equipos. Corte '+date(data.checkedAt)+'.';}
- function schedule(){clearTimeout(state.timer);if(state.active&&!state.denied&&auto.checked&&!document.hidden)state.timer=setTimeout(()=>void read(),60000);}
+ function schedule(){clearTimeout(state.timer);if(state.active&&!state.denied&&auto.checked&&!document.hidden&&!pageWithdrawn())state.timer=setTimeout(()=>void read(),60000);}
  auto.addEventListener('change',()=>{schedule();if(state.data)checked.textContent='Consulta a la base: '+date(state.data.checkedAt)+(auto.checked?'. Seguimiento cada minuto.':'. Actualización manual.');});
  function stop(){state.active=false;state.generation++;state.controller?.abort();clearTimeout(state.timer);state.busy=false;state.data=null;search.value='';state.search='';state.filter='all';filter.value='all';auto.checked=false;error.hidden=true;exported.textContent='';render();panel.hidden=true;publishedMap();}
  function start(){if(state.active||state.denied)return;state.active=true;panel.hidden=false;void read();}
  document.addEventListener('mc:attendance-ready',start);document.getElementById('logoutButton')?.addEventListener('click',stop);window.addEventListener('pagehide',stop);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){state.generation++;state.controller?.abort();state.busy=false;clearTimeout(state.timer);controls();}else{schedule();}});
+ /* Pestaña oculta: sólo se pausa el seguimiento automático; no se corta ni se borra nada. El retiro por privacidad llega por PAGE_PRIVACY_EVENT (page-privacy.js). */
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn()){state.generation++;state.controller?.abort();state.busy=false;clearTimeout(state.timer);controls();}else{schedule();}});
  document.addEventListener('municontrol:capabilities-ready',e=>{const caps=e.detail?.tenantCapabilities;if(caps&&!new Set(caps).has('attendance.read')){state.denied=true;stop();}});
  new MutationObserver(()=>{if(['denied','checking'].includes(document.documentElement.dataset.mcCapabilityState)){state.denied=true;stop();}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-mc-capability-state']});
  render();if(document.getElementById('appShell')?.hidden===false)start();

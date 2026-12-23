@@ -1,5 +1,7 @@
 # Módulo 6: copia conjunta de fórmulas propias
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El módulo 6 pide actualizar varios conceptos y convenios en conjunto. La copia propia anterior permitía una fórmula por vez. Esta entrega permite elegir varias fórmulas y preparar todos los destinos en una sola propuesta completa, con el programa propio y su revisión independiente existentes.
 
 ## Recorrido del operador

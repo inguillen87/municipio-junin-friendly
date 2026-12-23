@@ -1,5 +1,7 @@
 # M7 · Histórico propio de grupos confirmados
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El punto 7.3 del módulo de Noelia exige conservar el histórico de cada liquidación para su consulta y posterior imputación. Este incremento continúa el cálculo propio de C2 y las decisiones publicadas en #103. La pestaña **Nómina → Cerrar liquidación** reúne las versiones actualmente confirmadas de un período y tipo, aunque provengan de distintas corridas.
 
 ## Recorrido

@@ -1,6 +1,7 @@
 import {createOwnerAdoptionWorkspace,OWNER_SOURCE_MODES} from './municipal-owner-adoption-workspace-model.js';
 import {appendAdoptionChanges} from './employment-adoption-changes-ui.js';
 import {MIXED_ADOPTION_COHORT} from './employment-adoption-mixed-cohort.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 
 // Separate from independent review: neither client roles nor this button grant authority.
 export function mountMunicipalOwnerAdoption(host,{isLive=()=>true,onApplied=()=>{}}={}){
@@ -19,14 +20,14 @@ export function mountMunicipalOwnerAdoption(host,{isLive=()=>true,onApplied=()=>
  <form data-moa-form><label>Fundamento de la aprobación<textarea rows="3" minlength="10" maxlength="1000" required data-moa-reason></textarea></label><label class="ap-confirm"><input type="checkbox" required data-moa-confirm>Revisé todos los contratos y el respaldo; apruebo como propietario y confirmo la aplicación completa del padrón. Esta decisión no es una revisión independiente.</label><button type="submit" class="button primary" data-moa-send disabled>Aprobar como propietario y aplicar padrón</button></form></section>
  <section data-moa-result hidden><h5>Comprobante confirmado</h5><p data-moa-receipt></p><a class="button" href="/personal#legajos">Consultar el padrón propio</a><p>La adopción no aprueba reglas salariales ni calcula, confirma o paga haberes.</p></section></section>`;
  const $=key=>host.querySelector('[data-moa-'+key+']');let allowed=false,visibleReview=null,page=1,rendered=null,lastReceipt=null,lastPermissions=null;
- const live=()=>allowed&&!document.hidden&&!$('panel').hidden&&host.isConnected&&isLive();
+ const live=()=>allowed&&!pageWithdrawn()&&!$('panel').hidden&&host.isConnected&&isLive();
  const machine=createOwnerAdoptionWorkspace({isLive:live,onChange:paint});
  for(const[value,label]of OWNER_SOURCE_MODES){const n=document.createElement('option');n.value=value;n.textContent=label;$('mode').append(n);}
  const act=async fn=>{try{await fn();}catch{/* The state machine publishes a safe actionable message. */}};
  const filtered=state=>state.preview?.review.rows.filter(r=>[r.name,r.legajo].some(v=>(v??'').toLocaleLowerCase('es').includes($('search').value.toLocaleLowerCase('es'))))??[];
  function controls(state=machine.getState()){
   const ready=live()&&!state.busy,free=ready&&!state.pending;
-  $('open').disabled=!allowed||state.busy||document.hidden||!isLive();$('load').disabled=!free;
+  $('open').disabled=!allowed||state.busy||pageWithdrawn()||!isLive();$('load').disabled=!free;
   for(const n of host.querySelectorAll('[data-moa-proposal]'))n.disabled=!free;
   for(const key of ['source','mode','preview'])$(key).disabled=!free||!state.proposal;
   $('preview').disabled||=!$('source').value||!$('mode').value;$('visible').disabled=!free||!state.proposal||!visibleReview?.source.finalRevision;
@@ -56,14 +57,14 @@ export function mountMunicipalOwnerAdoption(host,{isLive=()=>true,onApplied=()=>
  $('open').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('open').setAttribute('aria-expanded',String(!$('panel').hidden));if($('panel').hidden)machine.invalidate();else{$('heading').focus();controls();}});
  $('load').addEventListener('click',()=>act(()=>machine.load()));$('visible').addEventListener('click',()=>act(()=>machine.useReview(visibleReview)));
  $('preview').addEventListener('click',()=>act(()=>machine.chooseSource(machine.getState().sources?.rows[Number($('source').value)],$('mode').value)));
- $('source').addEventListener('change',()=>act(()=>machine.resetPreview()));$('mode').addEventListener('change',()=>act(async()=>{machine.resetPreview();const mixed=$('mode').value==='mixed-bootstrap',loaded=machine.getState().sources?.version==='employment-adoption-final-sources.v2';if(mixed!==loaded)await machine.loadSources(mixed?'mixed':'legacy');}));
+ $('source').addEventListener('change',()=>act(()=>machine.resetPreview()));$('mode').addEventListener('change',()=>act(async()=>{machine.resetPreview();if(machine.getState().sources?.version!=='employment-adoption-prepared-sources.v1')await machine.loadSources('prepared');}));
  $('form').addEventListener('submit',e=>{e.preventDefault();act(()=>machine.send({reason:$('reason').value,reviewConfirmed:$('confirm').checked}));});
  $('recover').addEventListener('click',()=>act(()=>machine.recover()));$('retry').addEventListener('click',()=>act(()=>machine.retry()));
  $('reason').addEventListener('input',()=>{$('confirm').checked=false;controls();});$('confirm').addEventListener('change',()=>controls());
  $('search').addEventListener('input',()=>{page=1;if(machine.getState().preview)paintRows(machine.getState());controls();});$('prev').addEventListener('click',()=>{if(page>1){--page;paintRows(machine.getState());controls();}});$('next').addEventListener('click',()=>{if(page*25<filtered(machine.getState()).length){++page;paintRows(machine.getState());controls();}});
  const invalidate=message=>{visibleReview=null;machine.invalidate(message);},permissions=e=>{if(e?.detail===lastPermissions)return;lastPermissions=e?.detail;const c=e?.detail?.tenantCapabilities,has=k=>c instanceof Set?c.has(k):Array.isArray(c)&&c.includes(k);allowed=has('workforce.employee.read')&&has('employee.record.propose');if(!allowed)invalidate('Tu acceso no permite solicitar la aprobación del propietario.');else if(machine.getState().context)invalidate('Cambió el acceso. Consultá nuevamente la autorización del propietario.');else controls();};
  document.addEventListener('municontrol:capabilities-ready',permissions);window.MuniControlCapabilityGate?.ready?.then(value=>permissions({detail:value}));
- document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidate('Datos retirados al ocultar la pantalla. Consultá el mismo intento si quedó pendiente.');else controls();});window.addEventListener('pagehide',()=>invalidate());
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())invalidate(pageWithdrawnMessage('Consultá el mismo intento si quedó pendiente.'));else controls();});window.addEventListener('pagehide',()=>invalidate());
  document.getElementById('logoutButton')?.addEventListener('click',()=>{allowed=false;invalidate('Sesión cerrada. Recuperá cualquier intento con su cuenta original.');});
  const section=host.closest('[data-section]');if(section&&typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(section.hidden)invalidate('Datos retirados al cambiar de sección. Consultá el mismo intento si quedó pendiente.');else controls();}).observe(section,{attributes:true,attributeFilter:['hidden']});
  window.addEventListener('beforeunload',event=>{if(machine.getState().pending){event.preventDefault();event.returnValue='';}});

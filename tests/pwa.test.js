@@ -100,7 +100,7 @@ test('los logos públicos y su CSS siguen disponibles offline y versionan el cac
 test('manifest PWA es instalable y referencia iconos locales válidos', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.id, '/');
-  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.start_url, '/junin');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.lang, 'es-AR');
   assert.equal(manifest.display, 'standalone');

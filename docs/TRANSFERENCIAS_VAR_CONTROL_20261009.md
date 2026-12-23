@@ -1,5 +1,7 @@
 # Transferencias varias: control local de campos e incidencias
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 ## Incremento funcional
 
 Nómina → Archivos bancarios → Transferencias varias permite revisar el TXT completo y descargar un CSV de incidencias. La revisión no depende de una conexión a GRH. No genera instrucciones bancarias, presenta archivos, acredita pagos ni modifica liquidaciones.

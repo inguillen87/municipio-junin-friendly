@@ -1,5 +1,7 @@
 # Novedades masivas propias — módulo 5.2 y revisión de 5.3/5.5
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 La carga de novedades propias admite varios legajos y conceptos en **un único lote completo**, con borrador, envío, decisión independiente, cancelación conservando antecedentes y consumo por una corrida propia. Se construye sobre contratos registrados en MuniControl y la identidad verificada de cada contrato. Un empleado propio no necesita un movimiento ni un registro anterior en GRH.
 
 ## Recorrido

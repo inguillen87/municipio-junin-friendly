@@ -1,5 +1,7 @@
 # Nación: caja de ahorro y control de la emisión completa
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En Nómina → Salida bancaria, Banco Nación permite elegir expresamente **Caja de ahorro Banco Nación** o **Todos los destinos del convenio GT**, además de J42/J55. La primera selección atiende REP-03 y el criterio de caja de ahorro de la matriz de Noelia. La segunda conserva el alcance general del exportador anterior y debe declararse como tal. No hay una opción Nación cuenta corriente presentada como equivalente al pedido.
 
 La selección Nación usa la entidad 011 del CBU aprobado y el tipo CA de la cuenta aprobada vigente en la fecha elegida. El rótulo libre del banco no decide destinos. El tipo, número de cuenta, moneda y vigencia no se deducen del CBU. La jurisdicción continúa tomada de cada participación original del cierre propio.

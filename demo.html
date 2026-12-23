@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07202B">
+  <title>Probá MuniControl | Demo interactiva</title>
+  <meta name="description" content="Marcá con la huella, calculá un mes, aprobalo y mirá tu recibo. Demo de dos minutos, sin registrarte y con datos inventados.">
+  <link rel="canonical" href="https://municontrol.com/demo">
+  <meta property="og:type" content="website"><meta property="og:url" content="https://municontrol.com/demo"><meta property="og:title" content="Probá MuniControl en dos minutos"><meta property="og:description" content="De la huella al recibo, con datos inventados y sin registrarte."><meta property="og:image" content="https://municontrol.com/assets/landing/compartir.jpg"><meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/brand/municontrol-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/landing/landing.css"><link rel="stylesheet" href="assets/landing/demo.css">
+</head>
+<body class="demo">
+  <header class="barra"><div class="ancho"><a class="marca" href="/" aria-label="MuniControl, inicio"><svg width="36" height="36" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(0 10)" fill="#fff"><path d="M32 192V105C32 65 57 40 88 40c16 0 29 5 40 14-26 19-48 42-48 76v62Z"/><path d="M224 192V105c0-40-25-65-56-65-16 0-29 5-40 14 26 19 48 42 48 76v62Z"/><path fill="#72E6CB" d="M108 192v-40a20 20 0 0 1 40 0v40Z"/></g></svg>MuniControl</a><ol class="migas" id="migas" aria-label="Pasos de la demo"></ol><a class="boton linea chico" href="/">Salir</a></div></header>
+  <main class="ancho taller">
+    <div class="guia"><div class="dicho"><p id="cuenta"></p><h1 id="titulo" tabindex="-1"></h1><p id="texto"></p></div>
+      <div class="pie"><p id="dato"></p>
+        <div class="mandos"><button class="boton linea" type="button" id="atras" hidden>Volver</button><button class="boton lima" type="button" id="seguir" disabled>Seguir</button></div>
+        <div id="fin" hidden><a class="boton lima" href="https://wa.me/5492613168608?text=Hola%20Marcelo%2C%20quiero%20ver%20una%20demostraci%C3%B3n%20de%20MuniControl." target="_blank" rel="noopener"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.4 19z"/></svg>Quiero verla con mis datos<span class="oculto"> por WhatsApp</span></a><button class="enlace" type="button" id="otra">Empezar de nuevo</button></div>
+        <p class="oculto" id="estado" role="status"></p></div></div>
+    <section id="pantalla" aria-label="Pantalla de ejemplo"></section>
+  </main>
+  <noscript><p class="ancho">La demo necesita JavaScript. Podés ver las videoguías en la <a href="/#videos">página principal</a>.</p></noscript>
+  <template id="molde-huella"><svg viewBox="0 0 152 176" aria-hidden="true"><path d="M18 78C22 40 48 14 84 18c34 4 54 32 52 74"/><path d="M30 118c4-18 0-32 6-50 6-20 22-32 42-32 26 0 42 20 42 50 0 24-2 44-8 62"/><path d="M42 146c10-22 6-42 8-62 2-18 12-28 28-28 18 0 26 14 26 32 0 28-4 50-12 72"/><path d="M60 164c12-26 8-52 10-76 0-8 4-12 9-12 7 0 9 6 9 14 0 30-4 54-14 78"/><path d="M20 98c0 6 0 10-1 15"/><path d="M134 110c0 14-1 24-4 36"/></svg><svg viewBox="0 0 152 176" aria-hidden="true"><path d="M18 78C22 40 48 14 84 18c34 4 54 32 52 74"/><path d="M30 118c4-18 0-32 6-50 6-20 22-32 42-32 26 0 42 20 42 50 0 24-2 44-8 62"/><path d="M42 146c10-22 6-42 8-62 2-18 12-28 28-28 18 0 26 14 26 32 0 28-4 50-12 72"/><path d="M60 164c12-26 8-52 10-76 0-8 4-12 9-12 7 0 9 6 9 14 0 30-4 54-14 78"/><path d="M20 98c0 6 0 10-1 15"/><path d="M134 110c0 14-1 24-4 36"/></svg></template>
+  <script type="module" src="assets/landing/demo.js"></script>
+</body>
+</html>

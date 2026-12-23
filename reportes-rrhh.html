@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/pwa/icon-180.png">
   <title>Informe ejecutivo de RRHH | MuniControl</title>
-  <meta name="description" content="Informe ejecutivo de recursos humanos de la Municipalidad de Junín, Mendoza, elaborado con datos agregados del sistema GRH.">
+  <meta name="description" content="Informe ejecutivo de recursos humanos de la Municipalidad de Junín, Mendoza, elaborado con datos agregados incorporados del sistema anterior (GRH).">
   <style>
     :root {
       color-scheme: light;
@@ -932,7 +932,7 @@
         <header id="resumen">
           <p class="report-kicker">Informe ejecutivo · Recursos humanos</p>
           <h1 class="report-title">Dotación, movimientos y ausentismo</h1>
-          <p class="report-deck">Lectura institucional del sistema GRH. Las cifras describen registros administrativos y conservan sus límites; no se presentan como evaluación de desempeño.</p>
+          <p class="report-deck">Lectura institucional de los datos incorporados del sistema anterior (GRH) hasta su fecha de corte. Las cifras describen registros administrativos y conservan sus límites; no se presentan como evaluación de desempeño.</p>
           <div class="report-meta" aria-label="Metadatos del informe">
             <span><b>Jurisdicción</b> <span id="jurisdiction">—</span></span>
             <span><b>Corte</b> <time id="snapshotDate">—</time></span>
@@ -988,7 +988,7 @@
             <div class="chart-header">
               <div>
                 <h3>Altas y bajas por año</h3>
-                <p>Conteo de movimientos en el sistema GRH. El gráfico ofrece una serie administrativa, no una medición de productividad.</p>
+                <p>Conteo de movimientos registrados en el sistema anterior (GRH). El gráfico ofrece una serie administrativa, no una medición de productividad.</p>
               </div>
               <div class="legend" aria-label="Referencias del gráfico"><span><i></i>Altas</span><span><i class="exit"></i>Bajas</span></div>
             </div>
@@ -1025,7 +1025,7 @@
           <span class="section-number">04</span>
           <div class="section-title-row">
             <h2 id="sectorTitle">Composición por sector</h2>
-            <p>Distribución de legajos activos según la clasificación disponible en GRH. “Activo” continúa siendo una condición derivada.</p>
+            <p>Distribución de legajos activos según la clasificación que traían del sistema anterior (GRH). “Activo” continúa siendo una condición derivada.</p>
           </div>
           <div class="chart-block">
             <div class="chart-header">
@@ -1235,8 +1235,8 @@
               <p class="f931-status" data-f931-status data-state="" role="status" aria-live="polite">La detección automática sólo identifica las tres muestras por su huella exacta.</p>
             </form>
             <div class="f931-requirements">
-              <h3>Qué falta para homologar</h3>
-              <p>Una estructura válida no acredita campos, población, montos ni aceptación de ARCA.</p>
+              <h3>Qué está resuelto y qué falta</h3>
+              <p>Este precontrol sólo mira la forma física. Los campos y la población se resuelven en Liquidaciones → Preparación F.931; una estructura válida no acredita montos ni aceptación de SIPRESS (Contaduría General de la Provincia).</p>
               <ul data-f931-requirements></ul>
             </div>
           </div>
@@ -1256,7 +1256,7 @@
             </div>
           </div>
           <div class="f931-gate">
-            <span data-f931-gate>Generación y presentación bloqueadas hasta homologación.</span>
+            <span data-f931-gate>Este precontrol no genera ni presenta nada. Los archivos se preparan en Liquidaciones → Preparación F.931.</span>
             <div class="f931-gate-actions">
               <button class="f931-button" data-f931-generate type="button" disabled>Generar TXT</button>
               <button class="f931-button secondary" data-f931-submit type="button" disabled>Presentar a ARCA</button>

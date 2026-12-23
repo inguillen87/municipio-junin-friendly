@@ -5,7 +5,7 @@
   "description": "Gestión municipal, más simple. Herramientas claras para el equipo de Junín, Mendoza.",
   "lang": "es-AR",
   "dir": "ltr",
-  "start_url": "/",
+  "start_url": "/junin",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
@@ -43,7 +43,7 @@
     {
       "name": "Inicio",
       "short_name": "Inicio",
-      "url": "/#inicio",
+      "url": "/junin#inicio",
       "icons": [{ "src": "/assets/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

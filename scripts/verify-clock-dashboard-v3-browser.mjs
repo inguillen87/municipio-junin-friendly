@@ -132,9 +132,9 @@ try{
  await page.clock.fastForward(60001);await ready();assert.ok(requests.filter(r=>r.resource==='clock-dashboard').length>countBefore);
  checks.push('visible idle first page refreshes without overlapping requests');
  const visibleCount=requests.filter(r=>r.resource==='clock-dashboard').length;
- await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))});
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy)});
  await page.clock.fastForward(60001);assert.equal(requests.filter(r=>r.resource==='clock-dashboard').length,visibleCount);
- await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))});
+ await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy)});
  await ready();assert.ok(requests.filter(r=>r.resource==='clock-dashboard').length>visibleCount);
  checks.push('hidden page pauses requests and resumes on visibility');
 

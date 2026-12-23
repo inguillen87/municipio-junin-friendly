@@ -14,7 +14,7 @@ export async function verifyOwnPeriodParticipationBrowser({handlers,env,actors,s
  const browser=await chromium.launch({headless:true,...(browserName==='chrome'?{channel:'chrome'}:{})});
  let page;
  try {
-  const context=await browser.newContext({viewport:{width:1440,height:1100},locale:'es-AR',serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width:1440,height:1100},locale:'es-AR',serviceWorkers:'block'});/* Reglas: formulario completo a la vista («Ver todo junto»); el paso a paso se verifica aparte. */await context.addInitScript(()=>{try{localStorage.setItem('mc.nomina.reglas.paso','todo')}catch{}});
   await context.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();
    const kind=u.pathname==='/api/internal-own-period-participation'?'participation':u.pathname==='/api/internal-own-payroll-program'?'program':u.pathname==='/api/internal-data'&&['employees','nativeroster'].includes(u.searchParams.get('resource'))?'directory':null;
@@ -55,7 +55,7 @@ export async function verifyOwnPeriodParticipationBrowser({handlers,env,actors,s
   await s('recognizedUnits').fill('9');await s('prepare').click();await s('comparison').waitFor({state:'visible'});
   check((await s('before').innerText()).includes('7')&&(await s('after').innerText()).includes('9'),'full before and after are visible before voluntary recording');
   await s('recognizedUnits').fill('10');check(await s('comparison').isHidden()&&await s('send').isHidden(),'editing a reviewed component invalidates its confirmation');
-  await s('period').fill(period.slice(0,4)+'-12');
+  await s('period').fill((period.endsWith('-12')?period.slice(0,4)+'-11':period.slice(0,4)+'-12'));
   check(await s('content').isHidden()&&await s('recognizedUnits').inputValue()==='','changing month withdraws the old nominal declaration and reviewed draft');
   await s('period').fill(period);await s('refresh').click();await idle();
   await select(pickerReplacement);check(await s('recognizedUnits').inputValue()==='1','selecting another contract replaces the entire verified declaration');
@@ -63,9 +63,9 @@ export async function verifyOwnPeriodParticipationBrowser({handlers,env,actors,s
   drop=true;await s('send').click();await idle();
   assert.equal(writes.length,1);const pending=structuredClone(writes[0]);assert.equal(pending.status,201);
   check(await s('recover').isVisible()&&await s('picker').isDisabled()&&await s('period').isDisabled(),'lost response keeps one immutable attempt and prevents retargeting');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   check(await s('content').isHidden()&&await s('recognizedUnits').inputValue()===''&&await s('subject').innerText()==='No hay un legajo seleccionado.','hiding the page clears nominal views and editable fields');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   allowed=false;await revoke();await s('access').click();await idle();
   check(await s('recover').isDisabled()&&await s('picker').isDisabled()&&await s('period').isDisabled(),'revocation prevents consultation or re-send of the pending attempt');
   allowed=true;await restore();await s('access').click();await idle();await s('recover').click();await idle();

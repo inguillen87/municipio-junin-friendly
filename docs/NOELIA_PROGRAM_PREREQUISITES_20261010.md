@@ -1,5 +1,7 @@
 # Módulo 6: orientación al preparar reglas propias
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 La consulta de Reglas de cálculo mostraba revisiones numéricas y controles deshabilitados sin orientar al operador cuando todavía no había maestro salarial aprobado. La pantalla ahora distingue el requisito salarial del acceso de la cuenta y ofrece el siguiente paso dentro del circuito existente.
 
 Desde una respuesta completa verificada se muestran cuatro situaciones:

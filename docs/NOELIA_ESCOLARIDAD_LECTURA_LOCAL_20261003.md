@@ -1,5 +1,7 @@
 # Noelia · lectura local de certificados escolares
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento de ESC-IA-03: Personas → legajo → Grupo familiar → Registrar certificado → «Leer datos del archivo y revisar». Elegir una foto JPEG/PNG o un PDF estático; leer su texto nativo o solicitar la lectura de imagen de la página elegida. Comparar cada propuesta con la página y su cita, marcar los campos revisados y presionar «Usar campos revisados». Guardar certificado continúa como una acción separada del registro existente.
 
 Se reconocen únicamente líneas con etiquetas explícitas de institución, nivel, curso/sala/grado, ciclo lectivo, emisión y vencimiento. No se completan identidades, presentación municipal, importes o motivos desde el documento. No se cambia el hijo elegido, se deduce curso por edad, se corrigen dígitos por intuición ni se inventa un vencimiento anual. La presentación se informa manualmente. Una ausencia, fecha inválida o contradicción requiere completar el campo manualmente; una edición manual posterior impide sobrescribir toda la selección afectada.

@@ -1,5 +1,7 @@
 # Registro completo de licencias propias
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento de Personal y autogestión sobre SQL111/113 ya instaladas. El empleado vinculado a su contrato propio accede desde Centro de acciones; Personal accede desde la ficha. No necesita existir en GRH.
 
 1. Abrir el registro y revisar las solicitudes, decisiones y saldos consultados completos.

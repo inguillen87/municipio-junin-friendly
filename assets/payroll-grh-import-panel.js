@@ -1,4 +1,5 @@
 import {GRH_IMPORT_CAPABILITIES,grhAuthority,grhFileRequest,grhPreview,grhWriteAttempt,grhReceipt,grhAmount,grhIncidentReport} from './payroll-grh-import-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const endpoint='/api/internal-payroll-novelties',q=id=>document.getElementById(id);
 const permitted=caps=>{const set=Array.isArray(caps)||caps instanceof Set?new Set(caps):new Set();return GRH_IMPORT_CAPABILITIES.every(c=>set.has(c));};
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -6,8 +7,8 @@ let scope=null,bytes=null,expected=null,view=null,validPreview=null,choices=new 
 let reportActive=null,reportUrl=null,reportTimer=null;
 let accessActive=null,pendingEvidence=null,pendingUncertain=false,accessExpired=false;
 const notice=(id,text,kind='')=>{q(id).textContent=text;q(id).dataset.kind=kind;};
-const eligible=()=>Boolean(validPreview?.readyToPrepare&&!active&&!accessActive&&!pending&&!saved&&!blocked&&!document.hidden);
-function controls(){q('accessLogin').hidden=!accessExpired;q('recheckAccess').className=accessExpired?'':'primary';q('accessRecoveryHelp').textContent=accessExpired?'Volvé a ingresar en otra pestaña con la cuenta que inició esta importación. Después, regresá a esta pestaña y elegí Comprobar acceso y continuar. El envío pendiente conserva su contenido y clave sólo mientras esta página siga abierta; no se reenvía al ingresar.':'Si volviste desde otra pestaña o cambió la sesión, comprobá el acceso para continuar. Esta acción no guarda datos ni recupera una previa descartada. Si había un envío pendiente, se conserva sólo mientras esta página siga abierta.';q('entryFields').disabled=Boolean(active||accessActive||pending||saved||blocked);q('saveButton').disabled=!eligible();q('cancelReview').hidden=!active||Boolean(pending);q('intake').setAttribute('aria-busy',String(Boolean(active)));q('retryButton').disabled=Boolean(active||accessActive||blocked||document.hidden);q('downloadIncidents').disabled=Boolean(!validPreview||active||accessActive||reportActive||blocked||document.hidden);q('recheckAccess').disabled=Boolean(active||accessActive||document.hidden);q('accessRecovery').setAttribute('aria-busy',String(Boolean(accessActive)));q('savedBatchReview').hidden=!saved;if(!saved)q('savedBatchLink').removeAttribute('href');}
+const eligible=()=>Boolean(validPreview?.readyToPrepare&&!active&&!accessActive&&!pending&&!saved&&!blocked&&!pageWithdrawn());
+function controls(){q('accessLogin').hidden=!accessExpired;q('recheckAccess').className=accessExpired?'':'primary';q('accessRecoveryHelp').textContent=accessExpired?'Volvé a ingresar en otra pestaña con la cuenta que inició esta importación. Después, regresá a esta pestaña y elegí Comprobar acceso y continuar. El envío pendiente conserva su contenido y clave sólo mientras esta página siga abierta; no se reenvía al ingresar.':'Si volviste desde otra pestaña o cambió la sesión, comprobá el acceso para continuar. Esta acción no guarda datos ni recupera una previa descartada. Si había un envío pendiente, se conserva sólo mientras esta página siga abierta.';q('entryFields').disabled=Boolean(active||accessActive||pending||saved||blocked);q('saveButton').disabled=!eligible();q('cancelReview').hidden=!active||Boolean(pending);q('intake').setAttribute('aria-busy',String(Boolean(active)));q('retryButton').disabled=Boolean(active||accessActive||blocked||pageWithdrawn());q('downloadIncidents').disabled=Boolean(!validPreview||active||accessActive||reportActive||blocked||pageWithdrawn());q('recheckAccess').disabled=Boolean(active||accessActive||pageWithdrawn());q('accessRecovery').setAttribute('aria-busy',String(Boolean(accessActive)));q('savedBatchReview').hidden=!saved;if(!saved)q('savedBatchLink').removeAttribute('href');}
 function releaseReportUrl(){clearTimeout(reportTimer);reportTimer=null;if(reportUrl)URL.revokeObjectURL(reportUrl);reportUrl=null;}
 function invalidateReport(){reportActive?.abort();reportActive=null;releaseReportUrl();q('reportFeedback').textContent='';}
 function clearResult(){invalidateReport();view=null;validPreview=null;expected=null;choices.clear();page=1;q('search').value='';q('previewPanel').hidden=true;q('rows').replaceChildren();q('metrics').replaceChildren();for(const id of ['reportStatus','fileReference','reviewStatus','visibleCount','pageLabel'])q(id).textContent='';controls();}
@@ -26,25 +27,25 @@ async function authorize(controller){const b=await request(endpoint+'?resource=b
 function deny(error){blocked=true;accessExpired=error.status===401;retire(safeFailure(error),{keepAttempt:true});notice('accessStatus',safeFailure(error),'error');q('intake').hidden=true;q('accessRecovery').hidden=false;}
 function suspendAccess(){blocked=true;retire(pending?'Se retiraron los datos de la pantalla. El guardado conserva su contenido y clave mientras esta página siga abierta.':'Se retiraron el archivo y la previa. Al volver, comprobá el acceso y elegí nuevamente el TXT.',{keepAttempt:true});notice('accessStatus',accessExpired?'La sesión venció. Volvé a ingresar.':'Comprobá nuevamente el acceso antes de continuar. No se guarda nada al volver a esta pantalla.',accessExpired?'error':'warning');q('accessRecovery').hidden=false;}
 async function recheckAccess(){
- if(!blocked||active||accessActive||document.hidden)return;
+ if(!blocked||active||accessActive||pageWithdrawn())return;
  const controller=new AbortController(),seq=++revision;accessActive=controller;controls();notice('accessStatus','Comprobando la sesión y los permisos vigentes…');const timer=setTimeout(()=>controller.abort(),20000);let focusTarget=null;
  try{
-  const currentScope=await authorize(controller);if(seq!==revision||controller.signal.aborted||document.hidden)return;
+  const currentScope=await authorize(controller);if(seq!==revision||controller.signal.aborted||pageWithdrawn())return;
   if(pending&&currentScope!==pending.scopeKey){notice('accessStatus','El guardado pendiente corresponde a otro ámbito. Volvé a la sesión municipal que lo inició o consultá sus lotes. No se reenviaron datos.','error');return;}
   scope=currentScope;blocked=false;accessExpired=false;q('intake').hidden=false;q('accessRecovery').hidden=true;notice('accessStatus','Acceso comprobado con los permisos vigentes.','success');
   if(pending){q('writeState').hidden=false;q('retryButton').hidden=false;notice('progress','El archivo y la previa se retiraron. El guardado pendiente sólo admite consultar o reintentar el mismo envío.');notice('writeMessage','El guardado sigue pendiente de verificación. Podés reintentar el mismo envío con su contenido y clave originales. Comprobar acceso no lo reenvía ni habilita una nueva importación.','warning');focusTarget='retryButton';}
   else{notice('progress','Elegí nuevamente el archivo y revisalo completo. La previa y el reporte anteriores se retiraron.');focusTarget='file';}
  }catch(error){if(seq===revision&&!controller.signal.aborted)deny(error);else if(seq===revision)notice('accessStatus','La comprobación se interrumpió. Volvé a comprobar el acceso; no se enviaron datos.','warning');}
- finally{clearTimeout(timer);if(accessActive===controller){accessActive=null;controls();if(focusTarget&&seq===revision&&!blocked&&!document.hidden)q(focusTarget).focus();}}
+ finally{clearTimeout(timer);if(accessActive===controller){accessActive=null;controls();if(focusTarget&&seq===revision&&!blocked&&!pageWithdrawn())q(focusTarget).focus();}}
 }
 async function downloadIncidents(){
- if(!validPreview||active||reportActive||blocked||document.hidden)return;
+ if(!validPreview||active||reportActive||blocked||pageWithdrawn())return;
  const checked=validPreview,currentScope=scope,controller=new AbortController();reportActive=controller;controls();notice('reportFeedback','Comprobando el acceso antes de descargar…');const timer=setTimeout(()=>controller.abort(),20000);
  try{
   const b=await request(endpoint+'?resource=bootstrap',{headers:{Accept:'application/json'}},controller);
   if(b.ok!==true)throw Error('BOOTSTRAP_INVALID');
   if(!permitted(b.principal?.capabilities)||grhAuthority(b)!==currentScope)throw Object.assign(Error('SCOPE_CHANGED'),{status:403});
-  if(controller.signal.aborted||validPreview!==checked||scope!==currentScope||active||blocked||document.hidden)return;
+  if(controller.signal.aborted||validPreview!==checked||scope!==currentScope||active||blocked||pageWithdrawn())return;
   const report=grhIncidentReport(checked);releaseReportUrl();reportUrl=URL.createObjectURL(new Blob([report.csv],{type:'text/csv;charset=utf-8'}));
   const link=node('a');link.href=reportUrl;link.download='incidencias-importacion.csv';document.body.append(link);try{link.click();}finally{link.remove();reportTimer=setTimeout(releaseReportUrl,1000);}
   notice('reportFeedback','Se inició la descarga del reporte completo. No se guardaron novedades por esta descarga.');
@@ -69,7 +70,7 @@ function render(){
  if(!all.length){const td=node('td','No hay coincidencias para esta búsqueda. El archivo completo permanece seleccionado.');td.colSpan=6;const tr=node('tr');tr.append(td);q('rows').append(tr);}
  q('visibleCount').textContent=all.length+' de '+view.outputRows+' registros coinciden';q('pageLabel').textContent='Página '+page+' de '+pages;q('previous').disabled=page===1;q('next').disabled=page===pages;controls();
 }
-async function review(event){event?.preventDefault();if(blocked||active||accessActive||pending||saved||document.hidden)return;
+async function review(event){event?.preventDefault();if(blocked||active||accessActive||pending||saved||pageWithdrawn())return;
  const file=q('file').files?.[0];if(!file||!/^.+\.txt$/i.test(file.name)){notice('progress','Seleccioná el archivo .txt original.');return;}
  const period=q('period').value,concept=q('concept').value;if(!/^\d{4}-\d{2}$/.test(period)||!/^[1-9]\d{0,19}$/.test(concept)){notice('progress','Completá concepto y período.');return;}
  const controller=new AbortController(),seq=++revision;invalidateReport();validPreview=null;active=controller;controls();notice('progress','Leyendo el archivo y comprobando sus vínculos…');const timer=setTimeout(()=>controller.abort(),45000);
@@ -84,10 +85,10 @@ async function review(event){event?.preventDefault();if(blocked||active||accessA
 }
 async function save(){if(!eligible())return;pending=grhWriteAttempt(expected,validPreview,crypto.randomUUID(),scope);pendingEvidence=Object.freeze({expected,preview:validPreview});pendingUncertain=false;await performWrite();}
 async function performWrite(){
- if(!pending||!pendingEvidence||active||accessActive||blocked||document.hidden)return;const attempt=pending,evidence=pendingEvidence,wasUncertain=pendingUncertain,controller=new AbortController(),seq=++revision;active=controller;q('writeState').hidden=false;q('retryButton').hidden=true;q('newButton').hidden=true;notice('writeMessage','Guardando el lote completo. No vuelvas a enviar el archivo mientras se confirma el resultado.');controls();render();const timer=setTimeout(()=>controller.abort(),45000);let sent=false;
+ if(!pending||!pendingEvidence||active||accessActive||blocked||pageWithdrawn())return;const attempt=pending,evidence=pendingEvidence,wasUncertain=pendingUncertain,controller=new AbortController(),seq=++revision;active=controller;q('writeState').hidden=false;q('retryButton').hidden=true;q('newButton').hidden=true;notice('writeMessage','Guardando el lote completo. No vuelvas a enviar el archivo mientras se confirma el resultado.');controls();render();const timer=setTimeout(()=>controller.abort(),45000);let sent=false;
  try{
-  const currentScope=await authorize(controller);if(seq!==revision||controller.signal.aborted||document.hidden)return;if(currentScope!==scope||currentScope!==attempt.scopeKey)throw Object.assign(Error('SCOPE_CHANGED'),{status:403});
-  sent=true;pendingUncertain=true;const result=await request(attempt.url,{method:'POST',headers:attempt.headers,body:attempt.body},controller);const receipt=await grhReceipt(result,evidence.expected,evidence.preview);if(seq!==revision||controller.signal.aborted||document.hidden)return;
+  const currentScope=await authorize(controller);if(seq!==revision||controller.signal.aborted||pageWithdrawn())return;if(currentScope!==scope||currentScope!==attempt.scopeKey)throw Object.assign(Error('SCOPE_CHANGED'),{status:403});
+  sent=true;pendingUncertain=true;const result=await request(attempt.url,{method:'POST',headers:attempt.headers,body:attempt.body},controller);const receipt=await grhReceipt(result,evidence.expected,evidence.preview);if(seq!==revision||controller.signal.aborted||pageWithdrawn())return;
   pending=null;pendingEvidence=null;pendingUncertain=false;saved=true;q('savedBatchLink').href='novedades-nomina.html?batchId='+encodeURIComponent(receipt.batch.id);q('newButton').hidden=false;notice('writeMessage',receipt.inputRows+' registros leídos · '+receipt.savedRows+' guardados · 0 omitidos. Lote '+receipt.batch.id+' en borrador'+(result.replayed?' · Se recuperó el recibo del mismo guardado.':'.')+' Observaciones bloqueantes: '+(Number.isInteger(receipt.batch.blockingIssueCount)?receipt.batch.blockingIssueCount:'consultar lote')+'. Todavía no se calculó ni se confirmó una liquidación.','success');
   q('writeTitle').tabIndex=-1;q('writeTitle').focus({preventScroll:true});
  }catch(error){if(seq!==revision)return;
@@ -106,7 +107,7 @@ q('search').oninput=()=>{page=1;render();};q('previous').onclick=()=>{page--;ren
 q('clearButton').onclick=()=>{if(!pending&&!active&&!accessActive&&!blocked)retire('Archivo y resultado retirados.');};q('newButton').onclick=()=>{if(pending||active||accessActive||blocked)return;retire('Seleccioná el archivo de la nueva importación.');q('file').focus();};
 q('cancelReview').onclick=()=>{stop();clearResult();notice('progress','Espera cancelada. La revisión no guarda novedades; el archivo sigue seleccionado para reintentar.');};
 document.addEventListener('municontrol:capabilities-ready',event=>{const caps=event.detail?.tenantCapabilities;if(!permitted(caps))deny({status:403});});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendAccess();else controls();});
+document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())suspendAccess();else controls();});
 window.addEventListener('pagehide',suspendAccess);
 const initialRevision=revision;
-try{const gate=await window.MuniControlCapabilityGate?.ready;if(initialRevision===revision){if(!gate||!permitted(gate.tenantCapabilities))throw Object.assign(Error('ACCESS'),{status:403});if(document.hidden)suspendAccess();else{const currentScope=await authorize();if(initialRevision===revision&&!document.hidden){scope=currentScope;q('intake').hidden=false;notice('accessStatus','Acceso verificado para preparar y revisar novedades nominales.','success');controls();}}}}catch(error){if(initialRevision===revision)deny(error);}
+try{const gate=await window.MuniControlCapabilityGate?.ready;if(initialRevision===revision){if(!gate||!permitted(gate.tenantCapabilities))throw Object.assign(Error('ACCESS'),{status:403});if(pageWithdrawn())suspendAccess();else{const currentScope=await authorize();if(initialRevision===revision&&!pageWithdrawn()){scope=currentScope;q('intake').hidden=false;notice('accessStatus','Acceso verificado para preparar y revisar novedades nominales.','success');controls();}}}}catch(error){if(initialRevision===revision)deny(error);}

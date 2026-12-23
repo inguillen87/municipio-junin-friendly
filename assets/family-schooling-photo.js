@@ -1,6 +1,7 @@
 // Images stay in this browser until the operator submits the existing private
 // certificate command. The PDF contains an unchanged original as an attachment.
 import {MAX_CERTIFICATE_BYTES,certificateFile} from './family-schooling-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const MAX_PIXELS=24000000,MAX_SIDE=12000,DISPLAY_SIDE=2048;
 const fail=message=>{throw Error(message);},ascii=s=>new TextEncoder().encode(s);
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -61,7 +62,7 @@ export async function photoCertificatePdf({original,display,name,adjustment={}})
 }
 const element=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 export function mountCertificatePhoto({host,input,available,onChange}){
- const allowed=()=>!document.hidden&&available();
+ const allowed=()=>!pageWithdrawn()&&available();
  const panel=element('section');panel.className='fs-photo';panel.dataset.fsPhoto='';panel.hidden=true;
  const canvas=element('canvas');canvas.setAttribute('aria-label','Vista de la foto con el giro y recorte elegidos');
  const status=element('p');status.className='fs-note';status.dataset.fsPhotoStatus='';status.setAttribute('role','status');
@@ -90,11 +91,11 @@ export function mountCertificatePhoto({host,input,available,onChange}){
  }
  input.addEventListener('change',load);rotate.addEventListener('click',()=>{if(!bitmap||busy||!available())return;rotation=(rotation+90)%360;draw();onChange();});
  for(const v of Object.values(cropFields))v.addEventListener('input',()=>{if(!bitmap||busy||!available())return;try{draw();onChange();}catch(e){status.textContent=e.message;}});
- const hide=()=>{if(document.hidden)clear();};document.addEventListener('visibilitychange',hide);
+ const hide=()=>{if(pageWithdrawn())clear();};document.addEventListener(PAGE_PRIVACY_EVENT,hide);
  return{clear,refresh:load,readingCanvas(){
   if(busy||!bitmap||!raw||!allowed()||!canvas.width||!canvas.height)fail('Esperá a que termine la vista de la foto antes de leerla.');
   const copy=element('canvas');copy.width=canvas.width;copy.height=canvas.height;copy.getContext('2d').drawImage(canvas,0,0);return copy;
- },destroy(){clear();input.removeEventListener('change',load);document.removeEventListener('visibilitychange',hide);panel.remove();},async file(file){
+ },destroy(){clear();input.removeEventListener('change',load);document.removeEventListener(PAGE_PRIVACY_EVENT,hide);panel.remove();},async file(file){
   certificateInputFile(file);if(/\.pdf$/i.test(file.name))return file;
   if(busy||!raw||!bitmap||!allowed())fail('Esperá a que termine la vista de la foto, o elegí otra captura válida.');
   const current=seq,a=settings(),original=raw.slice(),displayData=canvas.toDataURL('image/jpeg',0.9).split(',')[1],display=Uint8Array.from(atob(displayData),c=>c.charCodeAt(0));

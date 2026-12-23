@@ -1,5 +1,7 @@
 # M7 · Fecha declarada de liquidación
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El operador declara período, fecha y tipo antes de guardar un nuevo cálculo propio. Puede elegir expresamente el último día del período; no se presupone una fecha. La fecha identifica ese cálculo, se conserva en su captura inmutable y aparece en el historial, el resultado, el resumen individual y el CSV completo. La continuación después de anular vuelve a consultar el comprobante y prepara los contratos afectados con la fecha original, sin enviar otro cálculo automáticamente.
 
 La fecha no es la fecha técnica de guardado ni una fecha de pago. Las reglas aprobadas del motor siguen aplicándose al período; este incremento no agrega fórmulas diarias, prorrateos ni normas salariales. Los importes y su precisión conservan su representación original.

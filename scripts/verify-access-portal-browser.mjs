@@ -32,7 +32,7 @@ try {
           assert.deepEqual(body.payload.context, { kind: 'tenant', tenantId: 'qa-tenant' });
           assert.equal(body.expectedVersion, 1);
           if (mode === 'enroll') return reply({ ok: true, code: 'MFA_ENROLLMENT_REQUIRED', flow: { flowToken: 'qa-enroll-only', expectedVersion: 2, expiresAt: expiry() }, mfaEnrollment: { manualKey: 'QA-LOCAL-NOT-A-REAL-MFA-KEY' } }, 202);
-          return reply({ ok: true, code: 'MFA_REQUIRED', flowToken: 'qa-mfa-only', expectedVersion: 2, expiresAt: expiry() }, 202);
+          return reply({ ok: true, code: 'MFA_REQUIRED', flowToken: 'qa-mfa-only', expectedVersion: 2, expiresAt: expiry(), emailMfaAvailable: mode !== 'totp' }, 202);
         }
         if (body.command === 'request_email_mfa') return reply({ ok: true, code: 'EMAIL_MFA_ACCEPTED', challenge: { id: 'qa-email-only', expectedVersion: 1, expiresAt: expiry(), retryAfterSeconds: 45, maskedDestination: 'q***@example.invalid' } }, 202);
         if (body.command === 'verify_email_mfa') {
@@ -50,7 +50,7 @@ try {
         if (body.command === 'begin_activation') return reply({ flowToken: 'qa-invite-only', expectedVersion: 1, expiresAt: expiry(), requiresMfa: true, mfaEnrollment: { manualKey: 'QA-INVITATION-KEY' } });
         throw Error('Unexpected identity command: ' + body.command);
       }
-      if (['/', '/relojes', '/relojes-marcaciones.html'].includes(url.pathname)) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Destino local de prueba</title><h1>Destino local de prueba</h1>' });
+      if (['/', '/junin', '/relojes', '/relojes-marcaciones.html'].includes(url.pathname)) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Destino local de prueba</title><h1>Destino local de prueba</h1>' });
       if (url.pathname.startsWith('/api/')) throw Error('Unexpected API: ' + url.pathname);
       const routeInfo = globalThis.MuniControlRoutes.resolve(url.href, origin);
       const file = path.resolve(root, routeInfo ? routeInfo.file : '.' + decodeURIComponent(url.pathname));
@@ -88,7 +88,7 @@ try {
     assert.equal(await page.locator('#emailInput').inputValue(), ''); assert.equal(await page.locator('#passInput').inputValue(), '');
     assert.match(await page.locator('h1').evaluate(el => getComputedStyle(el).fontFamily), /Segoe UI|sans-serif/);
     const brand = await page.locator('.brand-name').evaluate(el => getComputedStyle(el).backgroundImage);
-    assert.match(brand, /logo-horizontal\.svg/);
+    assert.match(brand, /logo-horizontal-inverse\.svg/);
     if (width < 700) {
       assert.ok((await page.locator('#access-panel').boundingBox()).y < 140);
       assert.ok((await page.locator('#passInput').boundingBox()).y < 560);
@@ -107,6 +107,9 @@ try {
     await page.locator('#errorMsg').waitFor({ state: 'visible' }); await page.waitForFunction(() => !document.getElementById('btnLogin').disabled);
     assert.equal(await page.locator('#emailInput').inputValue(), 'qa@example.invalid'); assert.equal(await page.locator('#passInput').inputValue(), '');
     await screen('error');
+    await begin('totp'); await page.locator('#mfaStep').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#totpMfaGuide').isVisible(), true); assert.equal(await page.locator('#emailMfaCard').isVisible(), false);
+    await screen('totp'); await page.locator('#cancelMfaButton').click();
     await begin('mfa'); await page.locator('#mfaStep').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#contextStep').isVisible(), false, 'The completed context choice must not compete with MFA');
     const help = page.locator('#mfaAccessHelp'), helpToggle = help.locator('summary');
@@ -131,8 +134,8 @@ try {
     await page.locator('#cancelMfaButton').click(); assert.equal(await page.locator('#credentialStep').isVisible(), true);
     assert.equal(await page.locator('#contextStep').isVisible(), false);
     assert.equal(await page.locator('#mfaInput').inputValue(), '');
-    await begin('mfa'); await page.locator('#requestEmailMfaButton').click();
-    await page.waitForFunction(() => document.getElementById('mfaInputLabel').textContent.includes('por correo'));
+    await begin('mfa'); // con factor correo, el código se pide solo
+    await page.waitForFunction(() => document.getElementById('emailMfaStatus').textContent.includes('aceptó el envío'));
     assert.match(await page.locator('#emailMfaStatus').innerText(), /q\*\*\*@example\.invalid/);
     const emailCommandsBeforeHelp = commands.length;
     await helpToggle.click();
@@ -160,9 +163,9 @@ try {
     await page.goto(loginUrl); await page.locator('a[href="/activar-cuenta"]').click(); await page.waitForURL(origin + '/activar-cuenta');
     assert.equal(new URL(page.url()).search, '');
     await page.locator('#invitationCode').fill('QA-INVITATION-ONLY'); await page.locator('#verifyCodeButton').click(); await page.locator('#credentialsForm').waitFor({ state: 'visible' });
-    await page.locator('#cancelActivationButton').click(); await page.waitForURL(origin + '/acceso'); assert.equal(await page.locator('#passInput').inputValue(), '');
+    await page.locator('#cancelActivationButton').click(); await page.waitForURL(url => ['/acceso', '/login.html'].includes(url.pathname)); assert.equal(await page.locator('#passInput').inputValue(), '');
     await page.goto(loginUrl); await page.locator('a[href="/acceso?next=centro-ayuda.html"]').click(); await page.waitForURL(origin + '/acceso?next=centro-ayuda.html');
-    await page.locator('#publicAccessBtn').click(); await page.waitForURL(origin + '/');
+    await page.locator('#publicAccessBtn').click(); await page.waitForURL(origin + '/junin');
     assert.deepEqual(errors, []); assert.deepEqual(missing, []);
     await context.close();
     console.log(`Access portal ${width}px passed: layout, blank fields, approved brand, keyboard, password toggle, errors, explicit context, MFA/email retry, enrollment/recovery, next route and invitation.`);

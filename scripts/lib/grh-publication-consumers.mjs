@@ -54,6 +54,10 @@ export const GRH_PUBLICATION_CONSUMERS = Object.freeze([
   ['scripts/migrations/097-grh-effective-consumers.sql','vw_payroll_snapshot_actual',{payroll_snapshot_assignment:2},'current_cohort'],
   ['scripts/migrations/097-grh-effective-consumers.sql','vw_estructura_actual',{employment_status_snapshot:1},'current_cohort'],
   ['scripts/migrations/097-grh-effective-consumers.sql','vw_employment_status_control',{employment_status_snapshot:2},'current_cohort'],
+  // 271/272 (análisis de Inicio) leyeron la tabla de origen; 273 reescribe la función instalada para leer la vista efectiva.
+  ['scripts/migrations/271-payroll-analytics.sql','payroll_analytics_v1',{payroll_monthly_fact:1},'patch_historical_definition'],
+  ['scripts/migrations/272-payroll-analytics-receipts.sql','payroll_analytics_v1',{payroll_monthly_fact:1},'patch_historical_definition'],
+  ['scripts/migrations/273-attendance-dedication-circuit.sql','DO $analytics_effective$',{payroll_monthly_fact:3},'patch_historical_definition'],
 ].map(([file,symbol,relations,disposition]) => Object.freeze({file,symbol,relations:Object.freeze(relations),disposition})));
 
 const error = (code, details) => Object.assign(new Error(code), { code, details });
