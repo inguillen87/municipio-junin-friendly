@@ -62,13 +62,16 @@ export function mountApprovalsInbox(host) {
     const period = lastClosedMonth();
     const sources = visibleApprovalSources(caps).map(s => ({ ...s, periodValue: period }));
     if (!sources.length) { $('grid').replaceChildren(); $('status').textContent = 'Tu cuenta no tiene acceso a circuitos con aprobación.'; $('refresh').disabled = false; return; }
-    const cards = new Map(sources.map(s => [s.key, card(s)])); $('grid').replaceChildren(...cards.values());
+    // Mientras consulta no se dibujan las tarjetas vacías: va apareciendo sólo lo que tiene algo esperando.
+    const cards = new Map(sources.map(s => [s.key, card(s)])); $('grid').replaceChildren();
     const results = []; let next = 0;
     const worker = async () => {
       while (next < sources.length && mine === run) {
         const s = sources[next++]; let r;
         try { r = s.pick(await patientRead(() => getJson(s.url({ period }), signal))); } catch (e) { if (e.name === 'AbortError') return; r = { error: true }; }
         if (mine !== run) return; results.push({ key: s.key, ...r }); fill(cards.get(s.key), s, r);
+        if (r.count !== 0) $('grid').append(cards.get(s.key));
+        $('status').textContent = 'Consultando pendientes: ' + results.length + ' de ' + sources.length + ' temas…';
       }
     };
     await Promise.all([worker(), worker()]);
