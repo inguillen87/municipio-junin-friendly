@@ -61,9 +61,9 @@ test('mes cerrado: el paso siguiente sale de los recibos', () => {
 
 test('los pasos del mes: hechos, el que toca y los que faltan', async () => {
   const {monthSteps} = await import('../assets/month-next-step.js');
-  assert.deepEqual(monthSteps('close').map(s => s.state), ['done', 'done', 'current', 'todo', 'todo']);
-  assert.deepEqual(monthSteps('done').map(s => s.state), ['done', 'done', 'done', 'done', 'current']);
-  assert.deepEqual(monthSteps('calc').map(s => s.task), ['calc', 'confirm', 'close', 'recibos', 'banco']);
+  assert.deepEqual(monthSteps('close').map(s => s.state), ['done', 'done', 'done', 'current', 'todo', 'todo']);
+  assert.deepEqual(monthSteps('done').map(s => s.state), ['done', 'done', 'done', 'done', 'done', 'current']);
+  assert.deepEqual(monthSteps('calc').map(s => s.task), ['prepare', 'calc', 'confirm', 'close', 'recibos', 'banco']);
 });
 
 test('comparación con el mes anterior', async () => {
@@ -77,4 +77,20 @@ test('comparación con el mes anterior', async () => {
 test('mes siguiente', async () => {
   const {nextPeriod} = await import('../assets/month-next-step.js');
   assert.equal(nextPeriod('2026-12'), '2027-01'); assert.equal(nextPeriod('2027-01'), '2027-02');
+});
+
+test('mes sin calcular: avisa si falta preparar o aprobar', async () => {
+  const {prepareStepFor, shouldAdvance} = await import('../assets/month-next-step.js');
+  const base = {period: '2027-01', runs: 0, people: 0};
+  assert.equal(prepareStepFor(base), null);
+  assert.equal(prepareStepFor({...base, readiness: [{label: 'A', state: 'ok'}]}), null);
+  const wait = prepareStepFor({...base, readiness: [{label: 'A', state: 'ok'}, {label: 'B', state: 'toApprove'}]});
+  assert.equal(wait.tone, 'wait'); assert.equal(wait.action, null); assert.deepEqual(wait.list, [['B', 'falta aprobar']]);
+  const todo = prepareStepFor({...base, readiness: [{label: 'A', state: 'prepare'}, {label: 'B', state: 'toApprove'}]});
+  assert.equal(todo.tone, 'todo'); assert.equal(todo.task, 'prepare'); assert.match(todo.action, /^Preparar enero/);
+  assert.equal(prepareStepFor({period: '2026-12', runs: 3, people: 829, readiness: [{label: 'A', state: 'prepare'}]}), null);
+  const closed = {period: '2026-12', runs: 3, people: 829, closed: 829, receipts: {parts: 18, current: 829, approved: 18, pendingMine: 0}};
+  assert.equal(shouldAdvance(closed, new Date(2027, 0, 5)), '2027-01');
+  assert.equal(shouldAdvance(closed, new Date(2026, 11, 28)), null);
+  assert.equal(shouldAdvance({...closed, closed: 800}, new Date(2027, 0, 5)), null);
 });

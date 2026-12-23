@@ -24,6 +24,24 @@ export function nextStepPeriod(runs, today = new Date()) {
   return today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
 }
 
+/** Mes sin calcular: ¿le falta preparar o aprobar los datos del mes? `status.readiness` son los renglones de «¿Está listo el mes?».
+ *  Devuelve el paso «Preparar» o null si no hay nada que frene el cálculo (o no se sabe). Puro. */
+export function prepareStepFor(status) {
+  const rows = Array.isArray(status?.readiness) ? status.readiness : null;
+  if (!rows || (int(status?.runs) && int(status?.people))) return null;
+  const left = rows.filter(r => r?.state === 'prepare' || r?.state === 'toApprove');
+  if (!left.length) return null;
+  const name = periodName(status?.period ?? ''), month = name.charAt(0).toUpperCase() + name.slice(1);
+  const list = left.map(r => [r.label, r.state === 'prepare' ? 'falta preparar' : 'falta aprobar']);
+  if (left.some(r => r.state === 'prepare')) return { step: 'prepare', tone: 'todo', title: month + ': falta preparar el mes', text: 'Antes de calcular hay que traer los datos aprobados del mes anterior (antigüedad, jornada, datos familiares y demás). Es un botón; después lo aprueba otra persona.', action: 'Preparar ' + name, task: 'prepare', list };
+  return { step: 'prepare', tone: 'wait', title: month + ': falta aprobar la preparación', text: 'Los datos del mes ya están preparados. Otra persona tiene que entrar a «Aprobar todo», elegir ' + name + ' y aprobar. Recién ahí se puede calcular.', action: null, task: 'prepare', list };
+}
+/** ¿Conviene mostrar ya el mes en curso? Sí cuando el último mes liquidado está terminado (cerrado y con recibos aprobados) y el calendario ya pasó a otro mes. Puro. */
+export function shouldAdvance(status, today = new Date()) {
+  const now = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+  const s = nextStepFor(status);
+  return s.step === 'done' && s.task === 'banco' && int(status?.people) > 0 && int(status?.closed) === int(status?.people) && /^\d{4}-\d{2}$/.test(status?.period ?? '') && now > status.period ? now : null;
+}
 /** Qué paso sigue, a partir del estado del mes. Puro: se prueba sin red. */
 export function nextStepFor(status) {
   const people = int(status?.people), calc = int(status?.calculatedPending), mine = int(status?.calculatedPendingMine), open = int(status?.confirmedOpen), closed = int(status?.closed);
@@ -115,7 +133,7 @@ function countUp(el, target, format) {
   requestAnimationFrame(tick);
 }
 /** El circuito del mes, de un vistazo: qué pasos están hechos, cuál toca y cuáles faltan. Puro. */
-export const MONTH_STEPS = [['calc', 'Calcular'], ['confirm', 'Confirmar'], ['close', 'Cerrar'], ['receipts', 'Recibos'], ['done', 'Banco']];
+export const MONTH_STEPS = [['prepare', 'Preparar'], ['calc', 'Calcular'], ['confirm', 'Confirmar'], ['close', 'Cerrar'], ['receipts', 'Recibos'], ['done', 'Banco']];
 export function monthSteps(step) {
   const at = Math.max(0, MONTH_STEPS.findIndex(s => s[0] === step));
   return MONTH_STEPS.map(([key, label], i) => ({ key, label, state: i < at ? 'done' : i === at ? 'current' : 'todo', task: key === 'receipts' ? 'recibos' : key === 'done' ? 'banco' : key }));
@@ -146,7 +164,7 @@ export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false
     host.hidden = Boolean(error && hideOnError); if (host.hidden) return;
     if (error) { host.dataset.tone = 'error'; host.append(node('h3', 'No se pudo leer cómo va el mes'), node('p', error, 'mc-next-text')); return; }
     if (!status) { host.dataset.tone = 'loading'; const sk = node('div', null, 'mc-next-skeleton'); sk.setAttribute('aria-hidden', 'true'); for (const w of ['46%', '72%', '100%']) { const l = node('span'); l.style.width = w; sk.append(l); } host.append(node('h3', 'Mirando cómo va el mes…'), sk); return; }
-    const step = nextStepFor(status); current = { ...step, period: status.period, type: status.liquidationType }; host.dataset.tone = step.tone;
+    const step = prepareStepFor(status) ?? nextStepFor(status); current = { ...step, period: status.period, type: status.liquidationType }; host.dataset.tone = step.tone;
     host.append(stepper(step, task => act(task)), node('h3', step.title), node('p', step.text, 'mc-next-text'));
     const actions = node('div', null, 'mc-next-actions');
     if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
@@ -181,8 +199,8 @@ export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false
     controller?.abort(); controller = new AbortController(); const signal = controller.signal; paint(null);
     try {
       const boot = await getJson(LIQ + '?resource=bootstrap', signal);
-      const period = nextStepPeriod(boot?.runs);
-      const status = await getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period, liquidationType: 'monthly' }), signal);
+      let period = nextStepPeriod(boot?.runs);
+      let status = await getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period, liquidationType: 'monthly' }), signal);
       // Con el mes cerrado, los recibos dicen cuál es el paso siguiente. Sin permiso o si falla, se sigue sin ese dato.
       if (Number(status?.people) && Number(status.closed) === Number(status.people)) {
         try {
@@ -191,7 +209,12 @@ export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false
           status.receipts = { parts: parts.length, current: parts.reduce((n, e) => n + (Number(e.recordCount) || 0), 0), approved: parts.filter(e => e.state === 'approved').length, pendingMine: parts.filter(e => e.state !== 'approved' && e.permissions && e.permissions.canApprove === false).length };
         } catch { /* sin recibos: el paso queda como antes */ }
       }
+      // Año o mes nuevo: si el último mes liquidado ya está terminado, se muestra el mes en curso (antes quedaba clavado en el anterior).
+      const ahead = shouldAdvance(status);
+      if (ahead) { try { const now = await getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period: ahead, liquidationType: 'monthly' }), signal); if (now) { status = { ...now, period: now.period ?? ahead }; period = ahead; } } catch { /* se queda en el mes anterior */ } }
       if (!signal.aborted) paint(status);
+      // Mes sin calcular: se mira si los datos del mes están preparados y aprobados (lecturas en fila, después de dibujar).
+      if (!signal.aborted && nextStepFor(status).step === 'calc') import('./month-prepare.js').then(m => m.monthStatus(period)).then(rows => { if (!signal.aborted) { status.readiness = rows; noCount = true; paint(status); noCount = false; } }).catch(() => {});
       // Comparación con el mes anterior: llega después y sólo agrega las flechas; si falla, el tablero queda como está.
       if (Number(status?.net) > 0) getJson(LIQ + '?' + new URLSearchParams({ resource: 'month', period: previousPeriod(period), liquidationType: 'monthly' }), signal)
         .then(before => { if (!signal.aborted && Number(before?.net) > 0) { status.previous = before; noCount = true; paint(status); noCount = false; } }).catch(() => {});
