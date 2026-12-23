@@ -20,6 +20,6 @@ test('demo: los totales suman, avisa sólo a quien cambió mucho y el archivo co
   assert.equal(pesos(91022400), '$ 910.224,00');
 });
 test('páginas públicas: no nombran organismos ni envían datos', () => {
-  for (const f of ['producto.html', 'demo.html', 'assets/landing/demo.js', 'assets/landing/landing.js']) assert.doesNotMatch(read(f), /jun[ií]n|mendoza/i, f);
+  for (const f of ['producto.html', 'demo.html', 'manuales.html', 'scripts/portada/manuales.mjs', 'assets/landing/demo.js', 'assets/landing/landing.js']) assert.doesNotMatch(read(f), /jun[ií]n|mendoza|\bGRH\b|\bGAF\b/i, f);
   assert.doesNotMatch(read('assets/landing/demo.js'), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|innerHTML\s*=.*nombre/);
 });
