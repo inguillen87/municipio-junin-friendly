@@ -157,6 +157,7 @@ const shellFiles = [
   'seguridad-cuenta.html',
   'friendly-dashboard.html',
   'modulos.html',
+  'producto.html',
   'reportes-rrhh.html',
   'calidad-datos.html',
   'internal-dashboard.html',

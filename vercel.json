@@ -312,6 +312,10 @@
       "destination": "/administracion-plataforma.html"
     },
     {
+      "source": "/producto",
+      "destination": "/producto.html"
+    },
+    {
       "source": "/modulos",
       "destination": "/modulos.html"
     },

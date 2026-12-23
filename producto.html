@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#081C29">
+  <link rel="icon" href="/assets/brand/municontrol-mark.svg" type="image/svg+xml">
+  <title>MuniControl | La liquidación de sueldos, de la novedad al banco</title>
+  <meta name="description" content="MuniControl ordena el personal, las novedades, la liquidación de sueldos, los recibos y los archivos del banco en un solo lugar. Para gobiernos, municipios y empresas. Una creación de Inmovar.">
+  <style>
+    @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-opsz-normal.woff2") format("woff2")}
+    :root{--noche:#081C29;--navy:#153A4B;--teal:#167468;--menta:#6FE0C4;--lima:#CFE56A;--crema:#F5F1E8;--tinta:#10222C;--gris:#5C6C74;--linea:#DDE5E2}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}
+    body{margin:0;font:17px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tinta);background:var(--crema);-webkit-font-smoothing:antialiased}
+    a{color:inherit}h1,h2,h3,p{margin:0}
+    .ancho{width:min(1180px,100%);margin:0 auto;padding:0 28px}
+    .salto{position:fixed;left:16px;top:-70px;z-index:50;background:#fff;color:var(--tinta);padding:10px 14px;border-radius:8px}.salto:focus{top:16px}
+    :focus-visible{outline:3px solid var(--lima);outline-offset:3px;border-radius:6px}
+
+    /* Portada */
+    .portada{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:var(--noche);
+      background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:46px 46px}
+    .aurora{position:absolute;inset:0;z-index:-1;filter:blur(96px)}
+    .aurora i{position:absolute;border-radius:50%;animation:flota 20s ease-in-out infinite alternate}
+    .aurora i:nth-child(1){width:620px;height:620px;left:-180px;top:-220px;background:#167468}
+    .aurora i:nth-child(2){width:560px;height:560px;right:-160px;top:30%;background:#1C5670;animation-duration:25s;animation-delay:-7s}
+    .aurora i:nth-child(3){width:340px;height:340px;left:38%;bottom:-140px;background:#CFE56A;opacity:.26;animation-duration:29s;animation-delay:-12s}
+    @keyframes flota{to{transform:translate(80px,56px) scale(1.2)}}
+    .barra{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0}
+    .marca{display:flex;align-items:center;gap:11px;font-weight:800;font-size:21px;letter-spacing:-.02em;text-decoration:none}
+    .barra nav{display:flex;align-items:center;gap:10px}
+    .pastilla{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#DDE8EE;text-decoration:none;font-size:14px;font-weight:600;transition:background .15s,transform .15s,border-color .15s}
+    .pastilla:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.42);transform:translateY(-1px)}
+    .heroe{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:52px;align-items:center;padding:44px 0 88px}
+    .heroe h1{font-size:clamp(38px,5.2vw,70px);line-height:1;letter-spacing:-.032em;font-weight:800;padding-bottom:.08em;
+      background:linear-gradient(100deg,#fff 28%,#A8EEDB 70%,#CFE56A);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .heroe .bajada{margin-top:20px;font-size:20px;line-height:1.5;color:#C3D2DA;max-width:540px}
+    .acciones{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+    .boton{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:9px;min-height:54px;padding:0 24px;border-radius:14px;font-weight:700;text-decoration:none;transition:transform .15s,box-shadow .15s}
+    .boton:hover{transform:translateY(-2px)}
+    .boton.lleno{background:linear-gradient(135deg,#1B9482,#167468);color:#fff;box-shadow:0 16px 34px rgba(22,116,104,.5)}
+    .boton.lleno::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:brillo 3.8s ease-in-out infinite}
+    @keyframes brillo{0%,55%{left:-60%}100%{left:130%}}
+    .boton.borde{border:1.5px solid rgba(255,255,255,.34);color:#fff}
+    .notas{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:30px 0 0;padding:0}
+    .notas li{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);border-radius:999px;padding:8px 14px;font-size:14px;color:#DCE7EC}
+
+    /* Escena: el mes, paso a paso */
+    .escena{position:relative;border-radius:26px;padding:26px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 40px 90px rgba(0,0,0,.45)}
+    .escena-titulo{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:18px}
+    .escena-titulo b{font-size:18px;letter-spacing:-.01em}.escena-titulo span{font-size:13px;color:#A9BCC6}
+    .pasos{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;list-style:none;margin:0 0 20px;padding:0}
+    .pasos li{font-size:12px;font-weight:700;color:#8FA5B0;text-align:center;transition:color .3s}
+    .pasos li::before{content:"";display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.16);margin-bottom:8px;transition:background .4s}
+    .pasos li.hecho{color:#DDE8EE}.pasos li.hecho::before{background:var(--menta)}
+    .pasos li.ahora{color:#fff}.pasos li.ahora::before{background:var(--lima);box-shadow:0 0 18px rgba(207,229,106,.7)}
+    .hoja{background:#fff;color:var(--tinta);border-radius:18px;padding:20px 22px;min-height:214px;box-shadow:0 24px 50px rgba(0,0,0,.35)}
+    .hoja small{display:inline-block;background:#E4F4EF;color:#0E5A50;font-weight:700;font-size:12px;border-radius:999px;padding:3px 10px;margin-bottom:10px}
+    .hoja h3{font-size:21px;letter-spacing:-.02em;margin-bottom:6px}
+    .hoja p{color:var(--gris);font-size:15px}
+    .hoja .dato{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #EDF1EF;padding-top:9px;margin-top:9px;font-size:15px}
+    .hoja .dato b{font-variant-numeric:tabular-nums}
+    .hoja.entra{animation:entra .5s cubic-bezier(.2,.8,.2,1)}
+    @keyframes entra{from{opacity:0;transform:translateY(14px)}}
+    .hecho-aviso{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;font-weight:700;color:#0E5A50}
+    .hecho-aviso svg path{stroke-dasharray:24;stroke-dashoffset:24;animation:tilde .45s .25s forwards}
+    @keyframes tilde{to{stroke-dashoffset:0}}
+    .ejemplo{margin-top:12px;font-size:12px;color:#93A8B3;text-align:right}
+
+    /* Secciones claras */
+    section.clara{padding:92px 0}
+    .titulo{max-width:720px;margin-bottom:44px}
+    .titulo h2{font-size:clamp(30px,3.6vw,46px);line-height:1.06;letter-spacing:-.035em;font-weight:800;color:var(--navy)}
+    .titulo p{margin-top:14px;font-size:19px;color:var(--gris)}
+    .rejilla{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+    .caja{grid-column:span 4;background:#fff;border:1px solid var(--linea);border-radius:20px;padding:26px;transition:transform .2s,box-shadow .2s}
+    .caja:hover{transform:translateY(-4px);box-shadow:0 22px 44px rgba(21,58,75,.12)}
+    .caja.ancha{grid-column:span 8}.caja.oscura{background:var(--navy);color:#fff;border-color:var(--navy)}
+    .caja h3{font-size:21px;letter-spacing:-.02em;margin:16px 0 8px;color:inherit}
+    .caja p{color:var(--gris);font-size:16px}.caja.oscura p{color:#C3D2DA}
+    .icono{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:#E4F4EF;color:var(--teal)}
+    .caja.oscura .icono{background:rgba(255,255,255,.12);color:var(--lima)}
+    .bancos{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.bancos span{border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:6px 12px;font-size:14px}
+
+    .franja{background:var(--navy);color:#fff;position:relative;overflow:hidden}
+    .franja::before{content:"";position:absolute;width:520px;height:520px;right:-160px;top:-200px;border-radius:50%;background:#167468;filter:blur(110px);opacity:.7}
+    .franja .ancho{position:relative;padding-top:88px;padding-bottom:88px}
+    .franja .titulo h2{color:#fff}.franja .titulo p{color:#C3D2DA}
+    .principios{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .principio{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);border-radius:20px;padding:26px}
+    .principio b{display:block;font-size:20px;letter-spacing:-.02em;margin-bottom:8px}.principio p{color:#C3D2DA;font-size:16px}
+
+    .familia{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .producto{display:flex;flex-direction:column;gap:12px;border-radius:24px;padding:30px;text-decoration:none;color:#fff;position:relative;overflow:hidden;min-height:250px;transition:transform .2s,box-shadow .2s}
+    .producto:hover{transform:translateY(-4px);box-shadow:0 26px 54px rgba(8,28,41,.3)}
+    .producto.muni{background:linear-gradient(140deg,#153A4B,#167468)}.producto.conta{background:linear-gradient(140deg,#14213D,#0E7C66)}
+    .producto h3{font-size:28px;letter-spacing:-.03em;display:flex;align-items:center;gap:12px}
+    .producto p{color:#D3E0E6;max-width:420px}.producto .ir{margin-top:auto;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+    .cierre{text-align:center;padding:96px 0}.cierre h2{font-size:clamp(30px,4vw,52px);letter-spacing:-.04em;line-height:1.04;color:var(--navy);max-width:760px;margin:0 auto}
+    .cierre p{color:var(--gris);font-size:19px;margin:16px auto 28px;max-width:560px}.cierre .boton.borde{border-color:#9FB2BA;color:var(--navy)}
+    footer{border-top:1px solid var(--linea);padding:26px 0 40px;color:var(--gris);font-size:14px}
+    footer .ancho{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+    .aparece{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}
+    .aparece.visto{opacity:1;transform:none}
+    @media(max-width:960px){.heroe{grid-template-columns:1fr;padding:26px 0 64px}.caja,.caja.ancha{grid-column:span 12}.principios,.familia{grid-template-columns:1fr}.barra nav .pastilla:first-child{display:none}section.clara{padding:64px 0}}
+    @media(max-width:520px){.ancho{padding:0 18px}.pasos li{font-size:10px}.escena{padding:18px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.aurora i,.boton.lleno::after,.hoja.entra{animation:none}.aparece{opacity:1;transform:none;transition:none}.hecho-aviso svg path{animation:none;stroke-dashoffset:0}}
+    .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    .avance{position:fixed;inset:0 0 auto 0;height:3px;z-index:40;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--teal),var(--menta),var(--lima))}
+    section.clara{position:relative;isolation:isolate;overflow:hidden}
+    section.clara::before{content:"";position:absolute;z-index:-1;width:620px;height:620px;right:-240px;top:-180px;border-radius:50%;background:#BFE9DC;filter:blur(120px);opacity:.6}
+    .barras{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;height:180px;margin-top:24px}
+    .barras>div{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;font-size:12px;color:var(--gris)}
+    .barras i{position:relative;display:block;width:100%;max-width:64px;flex:1}
+    .barras i::before,.barras i::after{content:"";position:absolute;bottom:0;width:calc(50% - 1px);border-radius:5px 5px 0 0;transform:scaleY(0);transform-origin:50% 100%;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+    .barras i::before{left:0;height:var(--a);background:#B9C9C6}.barras i::after{right:0;height:var(--b);background:var(--teal);transition-delay:.18s}
+    .visto .barras i::before,.visto .barras i::after{transform:none}
+    .barras .ojo i::after{background:#D98A1F}.barras .ojo em{position:absolute;top:0;font-style:normal;font-weight:700;font-size:12px;color:#7A4A06;background:#FCEBCB;border-radius:999px;padding:3px 10px;opacity:0;transform:translateY(8px);transition:opacity .4s 1s,transform .4s 1s}
+    .visto .barras .ojo em{opacity:1;transform:none}
+    .caja .leyenda{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;margin-top:14px}.leyenda span{display:inline-flex;align-items:center;gap:6px}.leyenda b{width:10px;height:10px;border-radius:3px}.leyenda .ant{background:#B9C9C6}.leyenda .act{background:var(--teal)}
+    .fichas{display:grid;gap:9px;margin-top:22px}.fichas div{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#F3F8F6;opacity:0;transform:translateX(26px);transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+    .visto .fichas div{opacity:1;transform:none}.fichas div:nth-child(1){transition-delay:.25s}.fichas div:nth-child(2){transition-delay:.4s}.fichas div:nth-child(3){transition-delay:.55s}
+    .fichas b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--navy);color:#fff;font-size:13px}.fichas span{font-weight:650;font-size:15px;line-height:1.25}.fichas small{display:block;font-weight:400;color:var(--gris);font-size:13px}
+    .envio{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;margin-top:24px}
+    .envio span{display:block;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+    .lote span{background:var(--lima);border-color:var(--lima);color:var(--navy)}.destinos{display:grid;gap:8px}
+    .cinta{position:relative;height:2px;background:linear-gradient(90deg,var(--lima),rgba(111,224,196,.4))}
+    .cinta i{position:absolute;top:-5px;left:0;width:12px;height:12px;border-radius:4px;background:var(--menta);box-shadow:0 0 16px var(--menta);animation:viaja 2.7s linear infinite}.cinta i:nth-child(2){animation-delay:-.9s}.cinta i:nth-child(3){animation-delay:-1.8s}
+    @keyframes viaja{0%{left:0;opacity:0}12%,88%{opacity:1}100%{left:calc(100% - 12px);opacity:0}}
+    .curva{display:block;width:100%;margin-top:20px}.curva .trazo{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.6s .3s ease-out}.curva .relleno{opacity:0;transition:opacity .8s 1.2s}.visto .curva .trazo{stroke-dashoffset:0}.visto .curva .relleno{opacity:1}
+    h1,h2{text-wrap:balance}
+    .escena{transition:transform .25s ease-out;will-change:transform}
+    @media(max-width:520px){.barras{gap:6px;height:150px}.barras>div{font-size:10px}.envio{grid-template-columns:1fr}.cinta{display:none}}
+    @media(prefers-reduced-motion:reduce){.cinta i{animation:none}.barras i::before,.barras i::after,.barras .ojo em,.fichas div{transform:none;opacity:1;transition:none}.avance{display:none}}
+  </style>
+</head>
+<body>
+  <a class="salto" href="#contenido">Saltar al contenido</a>
+
+  <div class="avance" id="avance" aria-hidden="true"></div>
+  <div class="portada">
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="ancho">
+      <header class="barra">
+        <a class="marca" href="/producto" aria-label="MuniControl">
+          <svg width="36" height="36" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(0 10)" fill="#fff"><path d="M32 192V105C32 65 57 40 88 40c16 0 29 5 40 14-26 19-48 42-48 76v62Z"/><path d="M224 192V105c0-40-25-65-56-65-16 0-29 5-40 14 26 19 48 42 48 76v62Z"/><path fill="#6FE0C4" d="M108 192v-40a20 20 0 0 1 40 0v40Z"/></g></svg>
+          MuniControl
+        </a>
+        <nav aria-label="Accesos">
+          <a class="pastilla" href="https://inmov.ar" target="_blank" rel="noopener">Una creación de <b style="color:#fff">Inmovar</b></a>
+          <a class="pastilla" href="/login">Ingresar</a>
+        </nav>
+      </header>
+
+      <main id="contenido" class="heroe">
+        <div>
+          <h1>Los sueldos, de la novedad al banco.</h1>
+          <p class="bajada">Personal, novedades, sueldos, recibos y archivos de acreditación en un solo lugar. Cada paso avisa cuando terminó y deja registro de quién lo hizo.</p>
+          <div class="acciones">
+            <a class="boton lleno" href="https://wa.me/5492613168608?text=Hola%20Marcelo%2C%20quiero%20ver%20una%20demostraci%C3%B3n%20de%20MuniControl." target="_blank" rel="noopener"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.4 19z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Pedir una demostración<span class="oculto"> por WhatsApp</span></a>
+            <a class="boton borde" href="#que-hace">Ver qué hace</a>
+          </div>
+          <ul class="notas"><li>Para gobiernos, municipios y empresas</li><li>En castellano simple</li><li>Funciona en la computadora y en el celular</li></ul>
+        </div>
+
+        <div class="escena" aria-label="Ejemplo animado del recorrido de un mes de liquidación">
+          <div class="escena-titulo"><b>Un mes, paso a paso</b><span id="mes">Mes de ejemplo</span></div>
+          <ol class="pasos" id="pasos"><li>Preparar</li><li>Calcular</li><li>Confirmar</li><li>Cerrar</li><li>Recibos</li><li>Banco</li></ol>
+          <div class="hoja" id="hoja" aria-live="off"></div>
+          <p class="ejemplo">Números de ejemplo.</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <section class="clara" id="que-hace">
+    <div class="ancho">
+      <div class="titulo aparece"><h2>Todo el circuito del sueldo, sin planillas sueltas.</h2><p>Lo que hoy se hace con varios programas, archivos y llamados, en una sola pantalla que dice cuál es el próximo paso.</p></div>
+      <div class="rejilla">
+        <article class="caja ancha aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div><h3>Liquidación por convenio</h3><p>Cada convenio se calcula con sus propias reglas. La plataforma muestra cuántas personas faltan calcular, confirmar y cerrar, y compara el mes con el anterior para que una diferencia rara salte a la vista.</p>
+          <div class="barras" role="img" aria-label="Gráfico de ejemplo: cada convenio comparado con el mes anterior; uno se destaca porque cambió más que el resto"><div><i style="--a:62%;--b:64%"></i><span>Convenio A</span></div><div><i style="--a:84%;--b:86%"></i><span>Convenio B</span></div><div class="ojo"><i style="--a:46%;--b:74%"></i><span>Convenio C</span><em>Revisar</em></div><div><i style="--a:55%;--b:56%"></i><span>Convenio D</span></div><div><i style="--a:70%;--b:71%"></i><span>Convenio E</span></div></div>
+          <p class="leyenda"><span><b class="ant"></b>Mes anterior</span><span><b class="act"></b>Este mes</span><span>Datos de ejemplo</span></p></article>
+        <article class="caja aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.5c1.8.9 3 2.9 3 5.5"/></svg></div><h3>Legajos y dotación</h3><p>La ficha de cada persona, su sector y su situación, con búsqueda rápida.</p>
+          <div class="fichas" aria-hidden="true"><div><b>AG</b><span>Ana G.<small>Obras y servicios</small></span></div><div><b>LP</b><span>Luis P.<small>Administración</small></span></div><div><b>MR</b><span>Marta R.<small>Educación</small></span></div></div></article>
+        <article class="caja aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></div><h3>Novedades del mes</h3><p>Horas, ausencias, adicionales y descuentos se cargan una vez y llegan solos a la liquidación.</p></article>
+        <article class="caja aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg></div><h3>Recibos de sueldo</h3><p>Se generan por tandas, se revisan y se aprueban. Nadie arma un recibo a mano.</p></article>
+        <article class="caja aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7z"/><path d="M9 12l2.2 2.2L15 10.5"/></svg></div><h3>Control de a dos</h3><p>Quien prepara no aprueba lo propio. Cada aprobación queda registrada con nombre y hora.</p></article>
+        <article class="caja ancha oscura aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v9M9 10v9M15 10v9M19 10v9M3 21h18"/></svg></div><h3>Archivos para el banco</h3><p>Con el mes cerrado y los recibos aprobados, arma los archivos de acreditación en el formato que pide cada banco, junto con una planilla de control. Si a una cuenta le falta un dato, dice a quién y qué falta, con nombre y legajo.</p>
+          <div class="envio" aria-hidden="true"><div class="lote"><span>Mes cerrado</span></div><div class="cinta"><i></i><i></i><i></i></div><div class="destinos"><span>Banco 1</span><span>Banco 2</span><span>Planilla de control</span></div></div></article>
+        <article class="caja aparece"><div class="icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></svg></div><h3>Ausentismo y licencias</h3><p>Los registros de ausencias y las reglas de cada licencia, a la vista de quien decide.</p>
+          <svg class="curva" viewBox="0 0 280 120" role="img" aria-label="Gráfico de ejemplo: ausencias por mes"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#167468" stop-opacity=".28"/><stop offset="1" stop-color="#167468" stop-opacity="0"/></linearGradient></defs><path class="relleno" d="M4 84C34 70 48 40 78 46s42 44 74 38 40-54 70-50 36 30 54 22V116H4Z" fill="url(#g)"/><path class="trazo" pathLength="1" d="M4 84C34 70 48 40 78 46s42 44 74 38 40-54 70-50 36 30 54 22" fill="none" stroke="#167468" stroke-width="3.5" stroke-linecap="round"/></svg><p class="leyenda"><span>Datos de ejemplo</span></p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="franja">
+    <div class="ancho">
+      <div class="titulo aparece"><h2>Tres reglas que no se negocian.</h2><p>Un sueldo mal liquidado es un problema para una familia. Por eso la plataforma está hecha con estas reglas.</p></div>
+      <div class="principios">
+        <div class="principio aparece"><b>No inventa números</b><p>Si falta un dato, lo dice. Nunca completa un hueco con una cifra estimada.</p></div>
+        <div class="principio aparece"><b>Los datos personales quedan adentro</b><p>Nombres, documentos y sueldos sólo se ven con usuario y permiso. Lo público es siempre agregado.</p></div>
+        <div class="principio aparece"><b>Cada paso avisa que terminó</b><p>Nada queda en duda: la pantalla dice qué se hizo, qué falta y quién sigue.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="clara">
+    <div class="ancho">
+      <div class="titulo aparece"><h2>Una familia de plataformas de Inmovar.</h2><p>El mismo cuidado por los números, para dos mundos distintos.</p></div>
+      <div class="familia">
+        <a class="producto muni aparece" href="#que-hace"><h3><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(0 10)" fill="#fff"><path d="M32 192V105C32 65 57 40 88 40c16 0 29 5 40 14-26 19-48 42-48 76v62Z"/><path d="M224 192V105c0-40-25-65-56-65-16 0-29 5-40 14 26 19 48 42 48 76v62Z"/><path fill="#6FE0C4" d="M108 192v-40a20 20 0 0 1 40 0v40Z"/></g></svg>MuniControl</h3><p>Para gobiernos, municipios y empresas: personal, liquidación de sueldos, recibos y archivos del banco.</p><span class="ir">Estás acá</span></a>
+        <a class="producto conta aparece" href="https://contacontrol-rho.vercel.app" target="_blank" rel="noopener"><h3><svg width="34" height="34" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="18" fill="#0E7C66"/><path d="M52 27a17 17 0 1 0 0 22" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M30 39l7 7 15-17" fill="none" stroke="#F2B544" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>ContaControl</h3><p>Para estudios contables: de la factura al asiento, controlado contra ARCA.</p><span class="ir">Conocer ContaControl <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="cierre">
+    <div class="ancho aparece">
+      <h2>¿Querés verla funcionando con un mes de ejemplo?</h2>
+      <p>Te mostramos el recorrido completo, de la novedad al archivo del banco, en media hora.</p>
+      <div class="acciones" style="justify-content:center"><a class="boton lleno" href="https://wa.me/5492613168608?text=Hola%20Marcelo%2C%20quiero%20ver%20una%20demostraci%C3%B3n%20de%20MuniControl." target="_blank" rel="noopener"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.4 19z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Pedir una demostración<span class="oculto"> por WhatsApp</span></a><a class="boton borde" href="/login">Ya la uso: ingresar</a></div>
+    </div>
+  </section>
+
+  <footer><div class="ancho"><span>MuniControl · Una creación de <a href="https://inmov.ar" target="_blank" rel="noopener">Inmovar</a></span><span>De la familia de ContaControl</span></div></footer>
+
+  <script>
+    // Escena de la portada: recorre los seis pasos del mes con datos de ejemplo. Con «reducir movimiento» queda en el último paso.
+    (function () {
+      var PASOS = [
+        ['Preparar', 'Se preparan los datos del mes', 'Antigüedad, jornada y novedades quedan listas para calcular.', [['Personas', '412'], ['Novedades cargadas', '1.036']], 'Datos listos'],
+        ['Calcular', 'Se calcula cada convenio', 'La plataforma liquida convenio por convenio y marca lo que cambió respecto del mes anterior.', [['Convenios', '5'], ['Calculadas', '412 de 412']], 'Cálculo terminado'],
+        ['Confirmar', 'Otra persona confirma', 'Quien preparó no aprueba lo propio: confirma alguien más del equipo.', [['Confirmadas', '412'], ['Pendientes', '0']], 'Confirmado por otra persona'],
+        ['Cerrar', 'Se cierra el mes', 'Desde acá los importes no se tocan más sin dejar constancia.', [['Bruto', '$ 598.214.300,00'], ['Neto', '$ 461.027.118,40']], 'Mes cerrado'],
+        ['Recibos', 'Se generan los recibos', 'Por tandas, revisados y aprobados antes de salir.', [['Recibos', '412'], ['Aprobados', '412']], 'Recibos aprobados'],
+        ['Banco', 'Salen los archivos del banco', 'Un archivo por banco, en su formato, con la planilla de control.', [['Archivos', '3'], ['Personas', '412']], 'Listo para presentar']
+      ];
+      var hoja = document.getElementById('hoja'), items = document.querySelectorAll('#pasos li'), i = 0;
+      var quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function pintar(n) {
+        var p = PASOS[n];
+        items.forEach(function (li, k) { li.className = k < n ? 'hecho' : k === n ? 'ahora' : ''; });
+        hoja.textContent = '';
+        var chip = document.createElement('small'); chip.textContent = 'Paso ' + (n + 1) + ' de 6';
+        var t = document.createElement('h3'); t.textContent = p[1];
+        var d = document.createElement('p'); d.textContent = p[2];
+        hoja.append(chip, t, d);
+        p[3].forEach(function (par) { var f = document.createElement('div'); f.className = 'dato'; var a = document.createElement('span'); a.textContent = par[0]; var b = document.createElement('b'); b.textContent = par[1]; f.append(a, b); hoja.append(f); });
+        var av = document.createElement('div'); av.className = 'hecho-aviso';
+        av.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#167468" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        av.append(document.createTextNode(p[4])); hoja.append(av);
+        hoja.classList.remove('entra'); void hoja.offsetWidth; hoja.classList.add('entra');
+      }
+      if (quieto) { pintar(PASOS.length - 1); } else { pintar(0); setInterval(function () { i = (i + 1) % PASOS.length; pintar(i); }, 3600); }
+
+      // Línea de avance de lectura y leve inclinación de la escena siguiendo el mouse.
+      if (!quieto) {
+        var linea = document.getElementById('avance'), pide = false;
+        window.addEventListener('scroll', function () { if (pide) return; pide = true; requestAnimationFrame(function () { var alto = document.documentElement.scrollHeight - innerHeight; linea.style.transform = 'scaleX(' + (alto > 0 ? scrollY / alto : 0) + ')'; pide = false; }); }, { passive: true });
+        var esc = document.querySelector('.escena'), port = document.querySelector('.portada');
+        if (window.matchMedia('(hover: hover)').matches) {
+          port.addEventListener('mousemove', function (e) { var x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5; esc.style.transform = 'perspective(1100px) rotateY(' + (x * 5) + 'deg) rotateX(' + (-y * 4) + 'deg)'; });
+          port.addEventListener('mouseleave', function () { esc.style.transform = ''; });
+        }
+      }
+
+      // Las secciones aparecen al llegar con el scroll.
+      var partes = document.querySelectorAll('.aparece');
+      if (quieto || !('IntersectionObserver' in window)) { partes.forEach(function (e) { e.classList.add('visto'); }); return; }
+      var ojo = new IntersectionObserver(function (entradas) { entradas.forEach(function (e, k) { if (e.isIntersecting) { e.target.style.transitionDelay = Math.min(k * 80, 320) + 'ms'; e.target.classList.add('visto'); ojo.unobserve(e.target); } }); }, { threshold: 0.12 });
+      partes.forEach(function (e) { ojo.observe(e); });
+    })();
+  </script>
+</body>
+</html>
