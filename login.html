@@ -4,10 +4,10 @@
   <script src="/assets/app-routes.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#08283a">
+  <meta name="theme-color" content="#081C29">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/pwa/icon-180.png">
-  <meta name="description" content="Acceso de personal a MuniControl, plataforma de gestión de la Municipalidad de Junín, Mendoza.">
+  <meta name="description" content="Acceso a MuniControl: personal, novedades, liquidación de sueldos, recibos y archivos del banco.">
   <title>Ingresar | MuniControl</title>
   <style>
     @media (max-width: 900px) { .access-panel { order: -1; } }
@@ -19,39 +19,42 @@
 <body class="access-page">
   <a class="skip-link" href="#access-panel">Saltar al acceso</a>
 
+  <div class="access-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
   <header class="site-header">
     <div class="header-inner">
-      <div class="brand" aria-label="MuniControl, Municipalidad de Junín">
+      <div class="brand" aria-label="MuniControl">
         <span class="brand-mark" aria-hidden="true">M</span>
-        <span>
-          <span class="brand-name">MuniControl</span>
-          <span class="brand-place">Gestión municipal</span>
-        </span>
+        <span class="brand-name">MuniControl</span>
       </div>
-      <p class="header-context"><span>Municipalidad de Junín</span><span>Mendoza, Argentina</span></p>
+      <nav class="header-links" aria-label="Más información">
+        <a href="https://inmov.ar" target="_blank" rel="noopener">Una creación de <b>Inmovar</b></a>
+        <a href="/producto">Conocer más</a>
+      </nav>
     </div>
   </header>
 
   <main>
     <div class="access-layout">
       <section class="context-panel" aria-labelledby="page-title">
-        <p class="eyebrow"><span aria-hidden="true"></span> Al servicio del equipo municipal</p>
-        <h1 id="page-title">El trabajo de tu equipo,<br>en un mismo lugar.</h1>
-        <p class="intro">Herramientas para consultar personas, preparar reportes y acompañar la gestión de cada día.</p>
-        <div class="portal-illustration" aria-hidden="true"><img src="assets/brand/municontrol-mark.svg" alt="" width="256" height="256"></div>
+        <h1 id="page-title">El trabajo de tu equipo, en un mismo lugar.</h1>
+        <p class="intro">Personas, novedades, sueldos y recibos. Cada paso avisa cuando terminó.</p>
+        <div class="access-scene" aria-hidden="true">
+          <div class="scene-card scene-news"><small>Novedades del mes</small><strong>Todo cargado</strong><span class="scene-bar"><i></i></span></div>
+          <div class="scene-card scene-pay"><small>Liquidación</small><span class="scene-cols"><i></i><i></i><i></i><i></i><i></i><i></i></span><strong>Mes cerrado</strong></div>
+          <div class="scene-seal"><svg width="20" height="20" viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Listo para el banco</div>
+          <div class="scene-card scene-slip"><small>Recibos de sueldo</small><span class="scene-line"></span><span class="scene-line short"></span><strong>Aprobados</strong></div>
+        </div>
         <ul class="portal-areas" aria-label="Áreas de trabajo">
-          <li><span class="area-index" aria-hidden="true">01</span><span><strong>Personas y legajos</strong><span>La información de cada equipo.</span></span></li>
-          <li><span class="area-index" aria-hidden="true">02</span><span><strong>Nómina y reportes</strong><span>Consultas y planillas con su fuente.</span></span></li>
-          <li><span class="area-index" aria-hidden="true">03</span><span><strong>Asistencia y horarios</strong><span>Relojes, marcaciones y novedades.</span></span></li>
+          <li>Personas y legajos</li><li>Nómina y recibos</li><li>Asistencia y horarios</li>
         </ul>
-        <p class="portal-signoff">MuniControl <span aria-hidden="true">/</span> Gestión municipal, más simple.</p>
       </section>
 
       <section class="access-panel" id="access-panel" aria-labelledby="login-title" tabindex="-1">
         <div class="access-panel-header">
-          <span class="route-number">Acceso de personal</span>
-          <h2 id="login-title">Ingresar a MuniControl</h2>
-          <p class="panel-description">Continuá con tu cuenta institucional.</p>
+          <span class="access-seal" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 256 256"><g transform="translate(0 10)" fill="#fff"><path d="M32 192V105C32 65 57 40 88 40c16 0 29 5 40 14-26 19-48 42-48 76v62Z"/><path d="M224 192V105c0-40-25-65-56-65-16 0-29 5-40 14 26 19 48 42 48 76v62Z"/><path fill="#CFE56A" d="M108 192v-40a20 20 0 0 1 40 0v40Z"/></g></svg></span>
+          <h2 id="login-title">Te damos la bienvenida</h2>
+          <p class="panel-description">Entrá con tu cuenta institucional.</p>
         </div>
 
         <form class="login-form" id="loginForm" onsubmit="doLogin(event)" autocomplete="on" novalidate aria-describedby="internal-help">
@@ -72,7 +75,7 @@
                 name="email"
                 type="email"
                 inputmode="email"
-                placeholder="usuario@junin.gob.ar"
+                placeholder="nombre@tuorganismo.gob.ar"
                 autocomplete="username"
                 spellcheck="false"
                 required
@@ -198,8 +201,8 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span><strong>Municipalidad de Junín</strong> · Mendoza</span>
-      <span>MuniControl · Gestión municipal, más simple.</span>
+      <span><strong>MuniControl</strong> · Gestión más simple</span>
+      <span>De la familia de plataformas de Inmovar</span>
     </div>
   </footer>
 
