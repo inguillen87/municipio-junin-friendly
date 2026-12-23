@@ -79,7 +79,7 @@ async function stepPerContract(kind,contractIds,from,to,reason,onTick){
   ?{url:'/api/internal-own-salary-seniority',boot:seniorityBootstrap,prepare:prepareSeniority,copy:(d,contractId)=>{if(!january)return{years:d.years,months:d.months,asOfDate:d.asOfDate,documentReference:d.documentReference};
     const r=januarySeniority({previous:d,startDate:starts.get(String(contractId).toLowerCase())??null,year});if(!r.ok)throw new Error('Antigüedad de enero sin recalcular ('+r.reason+'): revisala a mano.');return r.definition;}}
   :{url:'/api/internal-own-contract-working-time',boot:workingTimeBootstrap,prepare:prepareWorkingTime,copy:d=>({dailyHours:d.dailyHours,monthlyHours:d.monthlyHours,asOfDate:d.asOfDate,documentReference:d.documentReference})};
- let prepared=0,skipped=0,done=0;const failed=[];let next=0;
+ let prepared=0,skipped=0,done=0;const failed=[];let next=0;const t0=Date.now();
  // Cuatro a la vez: suficiente para no hacer esperar y sin saturar la base. Cada envío reintenta con su misma referencia.
  const worker=async()=>{while(next<contractIds.length){const contractId=contractIds[next++];
   try{const n=cfg.boot(await read(cfg.url+'?'+qs({resource:'bootstrap',contractId,period:to})));
@@ -88,12 +88,18 @@ async function stepPerContract(kind,contractIds,from,to,reason,onTick){
     if(!o.configuration.revision)skipped++;
     else{await propose(cfg.url,cfg.prepare(n,cfg.copy(o.configuration.definition,contractId),january?reason.replace(/se mantiene lo aprobado/,'antigüedad recalculada al 31/12 y lo demás como lo aprobado'):reason));prepared++;}}}
   catch(e){failed.push(e.message);}
-  onTick?.(++done,contractIds.length);
+  done++;onTick?.(done,contractIds.length,etaText(done,contractIds.length,Date.now()-t0));
  }};
  await Promise.all([worker(),worker(),worker(),worker()]);
  return{prepared,skipped,failed};
 }
 
+/** «faltan unos 6 min» a partir de lo que ya tardó. Vacío hasta tener una medida razonable (20 hechos). */
+export function etaText(done,total,elapsedMs){
+ if(!(done>=20)||!(total>done))return'';
+ const left=Math.round(elapsedMs/done*(total-done)/1000);
+ return left<50?' · falta menos de 1 min':' · faltan unos '+Math.max(1,Math.round(left/60))+' min';
+}
 export async function prepareMonth(to,{onProgress}={}){
  const from=previousMonth(to),label=periodLabel(to),reason=label.charAt(0).toUpperCase()+label.slice(1)+': se mantiene lo aprobado en '+periodLabel(from)+' (preparado con «Preparar el mes siguiente»).';
  const steps=[],say=(text)=>onProgress?.(text,steps);
@@ -104,8 +110,8 @@ export async function prepareMonth(to,{onProgress}={}){
  await run('Horas por convenio',()=>stepAgreement(from,to,reason));
  // Los contratos activos salen de la fuente completa de condiciones del mes nuevo.
  let contracts=[];try{contracts=salaryConditionsBootstrap(await read('/api/internal-own-contract-salary-conditions?'+qs({resource:'bootstrap',period:to}))).source.subjects.map(s=>s.contractId);}catch(e){steps.push({name:'Contratos activos',prepared:0,skipped:0,failed:[e.message]});}
- await run('Antigüedad reconocida',()=>stepPerContract('seniority',contracts,from,to,reason,(i,t)=>say('Antigüedad reconocida: '+i+' de '+t+'…')));
- await run('Jornada contractual',()=>stepPerContract('working',contracts,from,to,reason,(i,t)=>say('Jornada contractual: '+i+' de '+t+'…')));
+ await run('Antigüedad reconocida',()=>stepPerContract('seniority',contracts,from,to,reason,(i,t,eta)=>say('Paso 5 de 6 · Antigüedad reconocida: '+i+' de '+t+eta+'. No cierres esta pestaña.')));
+ await run('Jornada contractual',()=>stepPerContract('working',contracts,from,to,reason,(i,t,eta)=>say('Paso 6 de 6 · Jornada contractual: '+i+' de '+t+eta+'. No cierres esta pestaña.')));
  return {from,to,steps};
 }
 
