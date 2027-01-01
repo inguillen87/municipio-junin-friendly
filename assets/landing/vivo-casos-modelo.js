@@ -30,12 +30,20 @@ export const diasDelSemestre = (p, dia) => { const a = Number(p.slice(0, 4)), m 
 /** El mes se liquida sobre 30 días: quien trabajó el mes entero cobra 30, tenga el mes 28 o 31. */
 export const diasTrabajados = (p, desde, hasta) => { const fin = diasDelMes(p); return desde === 1 && hasta === fin ? 30 : Math.min(30, hasta - desde + 1); };
 
+/** Días de vacaciones según la antigüedad. Escala inventada. */
+export const corresponden = anios => (anios < 5 ? 10 : anios < 10 ? 15 : anios < 15 ? 20 : anios < 20 ? 25 : 30);
+
 const VACIA = { extras50: 0, extras100: 0, guardias: 0, ausencias: 0 };
 /** Corre un caso. `datos` da, por persona, los datos propios del caso; `extra` y `novedades` son los de siempre. */
 export function correr(caso, personas, periodo, { datos = () => [], extra = () => ({}), novedades = new Map() } = {}) {
   const [, , tipo, reglas] = CASOS[caso], por1 = p => ({ ...extra(p), datos: datos(p) });
   if (!personas.length) return { caso, filas: [], de: por1, novedades };   // sin nadie elegido no hay nada que calcular
   return { caso, ...M.liquidar(personas, novedades, { periodo, tipo, reglas, extra: por1 }), de: por1, novedades };
+}
+/** Lo que le corresponde a alguien que se va ese día. El aguinaldo sale del mejor sueldo del semestre en curso. */
+export function liquidacionFinal(p, periodo, { dia, pendientes }, historia) {
+  const mitad = x => `${x.slice(0, 4)}-${Number(x.slice(5)) > 6}`, entero = M.liquidar([p], new Map(), { periodo }).filas[0].remunerativo, mejor = Math.max(entero, ...historia.filter(h => mitad(h.periodo) === mitad(periodo)).map(h => h.filas.find(f => f.p.id === p.id).remunerativo));
+  return correr('final', [p], periodo, { datos: () => [['dias', 'days', diasTrabajados(periodo, 1, dia)], ['semestre', 'days', diasDelSemestre(periodo, dia)], ['pendientes', 'days', pendientes]], extra: () => ({ mejor }) });
 }
 export const explicar = (r, fila, codigo) => M.explicar(fila, r.novedades.get(fila.p.id) ?? VACIA, codigo, { tipo: CASOS[r.caso][2], reglas: CASOS[r.caso][3], nombres: CASOS[r.caso][4], extra: r.de(fila.p) });
 

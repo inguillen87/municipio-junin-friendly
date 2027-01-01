@@ -6,8 +6,6 @@ import * as C from './vivo-casos-modelo.js';
 const junto = t => t.replace(/\$ /g, '$\u00a0'), pesos = c => junto(M.pesos(c)), corto = c => junto(M.corto(c)), TODOS = [1, 2, 3, 4], DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], plata = c => (c / 100).toFixed(2);
 const ICONO = { final: 'M10 5H5v14h5M14 8l4 4-4 4M18 12H9', alta: 'M14 5h5v14h-5M10 8l4 4-4 4M14 12H5', retro: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2', olvido: 'M12 8v5M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', vacaciones: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19', quincena: 'M5 5h14v15H5zM5 10h14M12 10v10M9 3v4M15 3v4', bono: 'M4 9h16v11H4zM4 13h16M12 9v11M12 9c-5 0-5-5-2-5 1.500 0 2 2 2 5zM12 9c5 0 5-5 2-5-1.500 0-2 2-2 5z', sac: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' };
 const PREGUNTA = { final: '¿Qué le corresponde al irse?', alta: '¿Cuánto cobra el primer mes?', retro: '¿Cuánto falta pagar de los meses anteriores?', olvido: 'Aparecieron horas con el mes ya pagado', vacaciones: '¿Cuánto cobra por las vacaciones?', quincena: '¿Cuánto se paga a mitad de mes?', bono: '¿Cuánto sale un bono?' };
-/** Días de vacaciones según la antigüedad. Escala inventada. */
-export const corresponden = anios => (anios < 5 ? 10 : anios < 10 ? 15 : anios < 15 ? 20 : anios < 20 ? 25 : 30);
 export const casosIniciales = () => ({ elegido: 'final', listos: {}, concepto: {}, final: { persona: 52, dia: 18, pendientes: 12 }, alta: { convenio: 2, dia: 12 }, retro: { porcentaje: 12, meses: 3, convenios: TODOS }, olvido: { persona: 75, horas: 12 }, vacaciones: { persona: 30, dia: 11, dias: 10 }, quincena: { convenios: [2] }, bono: { monto: 15000000, proporcional: false, convenios: TODOS } });
 
 let pedido = 0;   // el último pedido de cálculo manda: los anteriores se abandonan
@@ -19,7 +17,7 @@ export function pantallaCasos(k) {
   // ── Piezas ──
   const control = (texto, clave, min, max, paso, ver) => { const o = el('output'), poner = () => { o.textContent = ver(d[clave]); }; poner(); return el('label', { clase: 'perilla' }, el('span', {}, texto, o), el('input', { type: 'range', min, max, step: paso, value: d[clave], 'data-clave': clave, oninput: ev => { d[clave] = Number(ev.target.value); poner(); cambiar(); } })); };
   const convenios = () => el('fieldset', { clase: 'quienes' }, el('legend', {}, 'A quiénes'), Object.entries(M.CONVENIOS).map(([n, t]) => el('label', {}, el('input', { type: 'checkbox', checked: d.convenios.includes(Number(n)), onchange: ev => { d.convenios = ev.target.checked ? [...d.convenios, Number(n)].sort() : d.convenios.filter(x => x !== Number(n)); cambiar(); } }), t)));
-  const quien = (p, detalle) => el('div', { clase: 'quien' }, el('i', { 'aria-hidden': 'true' }, p.nombre[0]), el('span', {}, el('b', {}, p.nombre), detalle), id !== 'alta' && boton('Otra persona', () => { d.persona = (d.persona + 37) % personas.length; if ('dias' in d) d.dias = Math.min(d.dias, corresponden(personas[d.persona].anios)); pintar(); }, 'chico linea', { disabled: fijo }));
+  const quien = (p, detalle) => el('div', { clase: 'quien' }, el('i', { 'aria-hidden': 'true' }, p.nombre[0]), el('span', {}, el('b', {}, p.nombre), detalle), id !== 'alta' && boton('Otra persona', () => { d.persona = (d.persona + 37) % personas.length; if ('dias' in d) d.dias = Math.min(d.dias, C.corresponden(personas[d.persona].anios)); pintar(); }, 'chico linea', { disabled: fijo }));
   /** El mes a la vista: se toca o se arrastra un día. Con teclado se usa la perilla de al lado, que mueve lo mismo. */
   const celdas = [], calendario = (clave, marca) => {
     const corre = (new Date(`${periodo}-01T12:00:00Z`).getUTCDay() + 6) % 7, tomar = ev => { const n = Number(document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-dia]')?.dataset.dia); if (!n || !clave || fijo || d[clave] === n) return; d[clave] = n; const perilla = datos.querySelector(`[data-clave=${clave}]`); if (perilla) { perilla.value = n; perilla.dispatchEvent(new Event('input')); } else cambiar(); };
@@ -53,9 +51,9 @@ export function pantallaCasos(k) {
   // ── Los siete casos ──
   const armado = {
     final() {
-      const p = personas[d.persona], meses = historia().filter(h => h.periodo.slice(0, 4) === periodo.slice(0, 4) && (Number(h.periodo.slice(5)) > 6) === (Number(periodo.slice(5)) > 6)), entero = M.liquidar([p], new Map(), { periodo }).filas[0].remunerativo, mejor = Math.max(entero, ...meses.map(h => h.filas.find(f => f.p.id === p.id).remunerativo));
+      const p = personas[d.persona];
       return { datos: [quien(p, `${M.SECTORES[p.sector]}, ${cant(p.anios, 'año', 'años')}`), calendario('dia', n => (n < d.dia ? 1 : n === d.dia ? 2 : 0)), control('Último día de trabajo', 'dia', 1, fin, 1, v => `${v}`), control('Vacaciones sin usar', 'pendientes', 0, 35, 1, v => cant(v, 'día', 'días'))],
-        hacer: () => mostrar(unRecibo(C.correr('final', [p], periodo, { datos: () => [['dias', 'days', C.diasTrabajados(periodo, 1, d.dia)], ['semestre', 'days', C.diasDelSemestre(periodo, d.dia)], ['pendientes', 'days', d.pendientes]], extra: () => ({ mejor }) }), 'La baja se carga en su legajo con fecha y respaldo, y la aprueba otra persona.')) };
+        hacer: () => mostrar(unRecibo(C.liquidacionFinal(p, periodo, d, historia()), 'La baja se carga en su legajo con fecha y respaldo, y la aprueba otra persona.')) };
     },
     alta() {
       const pares = personas.filter(p => p.convenio === d.convenio), p = { ...pares[0], id: '10000000-0000-4000-8000-000000000241', legajo: 1241, nombre: 'Julia M.', anios: 0, titulo: 0, hijos: 0, afiliado: false, embargo: 0, basico: Math.min(...pares.map(x => x.basico)) }, entero = M.liquidar([p], new Map(), { periodo }).filas[0].neto;
@@ -68,7 +66,7 @@ export function pantallaCasos(k) {
         hacer: () => { const v = { ...VACIA, extras50: d.horas }, r = C.correr('olvido', [p], periodo, { novedades: new Map([[p.id, v]]) }), a = M.liquidar([p], new Map([[p.id, v]]), { periodo }).filas[0], b = M.liquidar([p], new Map([[p.id, VACIA]]), { periodo }).filas[0], dif = a.neto - b.neto - r.filas[0].neto; mostrar(unRecibo(r, Math.abs(dif) <= 5 ? 'Cobra lo mismo que si se hubieran cargado a tiempo.' : 'Ojo: con estas horas pasa a otro valor de asignación por hijo.')); } };
     },
     vacaciones() {
-      const p = personas[d.persona], tope = corresponden(p.anios); d.dias = Math.min(d.dias, tope); const ultimo = () => d.dia + d.dias - 1;
+      const p = personas[d.persona], tope = C.corresponden(p.anios); d.dias = Math.min(d.dias, tope); const ultimo = () => d.dia + d.dias - 1;
       return { datos: [quien(p, `${cant(p.anios, 'año', 'años')}: le corresponden ${tope} días`), calendario('dia', n => (n === d.dia ? 2 : n > d.dia && n <= ultimo() ? 1 : 0)), control('Sale el día', 'dia', 1, fin, 1, v => `${v}`), control('Cuántos días', 'dias', 1, tope, 1, v => cant(v, 'día', 'días'))],
         hacer: () => mostrar(unRecibo(C.correr('vacaciones', [p], periodo, { datos: () => [['corridos', 'days', d.dias]] }), `${ultimo() > fin ? `Vuelve el ${ultimo() - fin + 1} del mes que viene.` : ultimo() === fin ? 'Vuelve el 1 del mes que viene.' : `Vuelve el ${ultimo() + 1}.`} Esos días siguen en su sueldo común; esto es lo que se suma.`)) };
     },

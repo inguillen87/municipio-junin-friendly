@@ -1,6 +1,7 @@
 // MuniControl en vivo: la pantalla. Todo pasa en el navegador: no guarda ni envía nada.
 import * as M from './vivo-modelo.js';
 import { casosIniciales, pantallaCasos } from './vivo-casos.js';
+import { armarPreguntas } from './vivo-buscar.js';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
 const espera = ms => new Promise(r => setTimeout(r, quieto ? 0 : ms)), ahora = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }), { pesos, corto } = M;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], PERIODO = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 7), mes = p => `${MESES[Number(p.slice(5)) - 1]} de ${p.slice(0, 4)}`, cant = (n, uno, varios) => `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}`;
@@ -25,6 +26,8 @@ function novedades() {
   for (const [id, , , claves] of LOTES) if (!e.lotes[id]) for (const v of m.values()) for (const c of claves) if (c in v) v[c] = 0;
   return m;
 }
+/** Todo lo cargado este mes, esté aprobado o no. */
+const cargadas = () => { const m = new Map(personas.map(p => [p.id, { ...BASE.get(p.id), embargo: p.embargo }])); JORNADAS.forEach(([p], i) => { m.get(p.id).extras50 += e.marcas[i] ?? 0; }); if (e.licencias[0] === 'si') m.get(AUSENTE.id).ausencias = 0; return m; };
 const padronHoy = () => (e.lotes.embargos ? personas : personas.map(p => (p.embargo ? { ...p, embargo: 0 } : p)));
 function prepararHistoria() { historia ??= [5, 4, 3, 2, 1].map(k => { const f = { 5: 84, 4: 84, 3: 92, 2: 92, 1: 100 }[k]; const novedades = M.novedadesDe(personas, 70 + k), basico = p => Math.round(p.basico * f / 100); return { ...M.liquidar(personas, novedades, { periodo: M.mesMenos(PERIODO, k), extra: p => ({ basico: basico(p) }) }), novedades, basico }; }); return historia; }
 function calcular() {
@@ -95,8 +98,7 @@ const pantallas = {
         return tarjeta('pedido' + (v ? ' ' + v : ''), el('div', { clase: 'anillo' }, s('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, s('circle', { cx: 50, cy: 50, r: 40 }), anillo(quedan / total)), el('b', {}, String(quedan)), el('span', {}, 'le quedan')), el('div', { clase: 'pide' }, el('h2', {}, `${t}, ${cant(d, 'día', 'días')}`), el('p', {}, el('b', {}, p.nombre), `, ${M.SECTORES[p.sector]}`), el('p', { clase: pasa ? 'alerta' : 'nota' }, nota)), v ? el('p', { clase: 'sello ' + v }, v === 'si' ? 'Aprobada' : 'Rechazada') : el('div', { clase: 'decide' }, boton('Aprobar', () => decidir(i, 'si'), 'teal', { disabled: pasa, title: pasa ? 'Pide más días de los que le quedan' : null }), boton('Rechazar', () => decidir(i, 'no'), 'linea'))); }))];
   },
   novedades() {
-    const m = new Map(personas.map(p => [p.id, { ...BASE.get(p.id), embargo: p.embargo }])); JORNADAS.forEach(([p], i) => { m.get(p.id).extras50 += e.marcas[i] ?? 0; }); if (e.licencias[0] === 'si') m.get(AUSENTE.id).ausencias = 0;
-    const de = e.lote ?? 'horas', [, tit, , claves, unidad] = LOTES.find(l => l[0] === de), lista = personas.map(p => [p, claves.reduce((a, c) => a + m.get(p.id)[c], 0)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = lista[0]?.[1] ?? 1, aprobar = id => { e.lotes[id] = ahora(); cambioNovedad(); pintar(); avisar(faltanLotes() ? 'Lote aprobado. Queda con tu nombre y la hora.' : 'Todos aprobados: ya se puede calcular.'); };
+    const m = cargadas(), de = e.lote ?? 'horas', [, tit, , claves, unidad] = LOTES.find(l => l[0] === de), lista = personas.map(p => [p, claves.reduce((a, c) => a + m.get(p.id)[c], 0)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = lista[0]?.[1] ?? 1, aprobar = id => { e.lotes[id] = ahora(); cambioNovedad(); pintar(); avisar(faltanLotes() ? 'Lote aprobado. Queda con tu nombre y la hora.' : 'Todos aprobados: ya se puede calcular.'); };
     return [cabeza('Novedades', 'Todo lo que cambia el sueldo este mes, en lotes. Lo que no se aprueba no entra al cálculo.', faltanLotes() && e.quien === 'sofia' ? boton(`Aprobar los ${faltanLotes()}`, () => { for (const [id] of LOTES) e.lotes[id] ??= ahora(); cambioNovedad(); pintar(); avisar('Todos aprobados: ya se puede calcular.'); }, 'teal') : faltanLotes() ? soloSofia('Aprobar') : boton('Seguir: calcular', () => ir('calcular'), 'teal')),
       el('div', { clase: 'rejilla lotes' }, el('div', { clase: 'pila' }, LOTES.map(([id, t, d, cl]) => { const q = personas.filter(p => cl.some(c => m.get(p.id)[c])).length, ok = e.lotes[id]; return tarjeta('lote' + (de === id ? ' elegido' : ''), el('button', { type: 'button', clase: 'abre', 'aria-pressed': String(de === id), onclick: () => { e.lote = id; pintar(); } }, el('h2', {}, t), el('p', {}, `${cant(q, 'persona', 'personas')}. ${id === 'horas' && faltanMarcas() ? `Faltan ${faltanMarcas()} jornadas por resolver.` : d + '.'}`)), ok ? el('p', { clase: 'sello si' }, `Sofía, ${ok}`) : e.quien === 'sofia' ? boton('Aprobar', () => aprobar(id), 'teal chico') : el('p', { clase: 'nota' }, 'Lo preparó Pablo')); })),
         tarjeta('', el('div', { clase: 'arriba' }, el('h2', {}, tit), el('b', {}, cant(lista.length, 'persona', 'personas'))), el('ul', { clase: 'filas', 'data-k': 'lote', tabindex: '0', 'aria-label': tit }, lista.map(([p, v]) => el('li', { clase: de === 'horas' && v > 30 ? 'ojo' : '' }, el('span', {}, el('b', {}, p.nombre), M.SECTORES[p.sector]), barra(v, max), el('em', {}, `${v} ${unidad}`))))))];
@@ -176,6 +178,12 @@ const pantallas = {
   },
 };
 
+// ── Preguntas ──
+const preguntas = armarPreguntas({ el, s, ico, boton, quieto, caja: $('#preguntas'), entrada: $('#preguntar'),
+  datos: () => ({ personas, periodo: PERIODO, mes, historia: prepararHistoria, calc: e.calc, aprobado: e.aprobado, novedades: cargadas, base: () => ({ gente: padronHoy(), novedades: e.calc?.novedades ?? BASE }), ejemplos: [HORAS.nombre, personas[52].nombre], aguinaldo: () => { if (!e.sac) calcularSac(); return e.sac; }, ve: e.quien !== 'marta', puede: v => e.quien !== 'marta' || CONDUCCION.includes(v), vistas: Object.entries(VISTAS).map(([id, [t, d]]) => [id, t, d]),
+    normas: NORMAS, licencias: LICENCIAS.map(([p, tipo, dias], i) => ({ p, tipo, dias, estado: e.licencias[i] })), pendientes: () => [['relojes', 'Relojes', faltanMarcas(), `Completar ${cant(faltanMarcas(), 'jornada', 'jornadas')} sin la salida`], ['licencias', 'Licencias', faltanLic(), `Contestar ${cant(faltanLic(), 'pedido', 'pedidos')} de licencia`], ['novedades', 'Novedades', faltanLotes(), `Aprobar ${cant(faltanLotes(), 'lote', 'lotes')} de novedades`], ['calcular', 'Calcular', e.calc ? 0 : 1, 'Calcular los sueldos'], ['controlar', 'Controlar', e.calc ? faltanAvisos() : 1, e.calc ? `Revisar ${cant(faltanAvisos(), 'sueldo', 'sueldos')} que cambiaron` : 'Controlar contra el mes anterior'], ['aprobar', 'Aprobar', e.aprobado ? 0 : 1, 'Aprobar y cerrar'], ['recibos', 'Recibos', e.publicados ? 0 : 1, 'Publicar los recibos']].map(([vista, titulo, n, texto]) => ({ vista, titulo, n, texto })) }),
+  abrir: ({ vista, cambia = {}, casos }) => { Object.assign(e, cambia); if (casos) { for (const [k, v] of Object.entries(casos)) if (k === 'elegido') e.casos.elegido = v; else if (!e.casos.listos[k]) Object.assign(e.casos[k], v); } ir(vista); } });
+
 // ── Descargas ──
 const bajar = (texto, hacer) => boton(texto, async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = 'Armando…'; await new Promise(r => setTimeout(r, 30)); try { await hacer(); avisar('Listo, se bajó el archivo.'); } catch { avisar('No se pudo armar el archivo. Probá de nuevo.'); } b.textContent = texto; b.disabled = false; }, 'linea');
 async function descargar(nombre, armarlo) { const url = URL.createObjectURL(new Blob([await armarlo(await import('./demo-informes.js'))], { type: nombre.endsWith('pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); el('a', { href: url, download: nombre }).click(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
@@ -195,13 +203,14 @@ const GUION = [
   ['banco', 'sofia', 'Banco y organismos', 'Lo que se paga y lo que se retiene, con la suma controlada contra los recibos.', () => { e.publicados = true; }],
   ['contabilidad', 'sofia', 'El asiento, al centavo', 'Debe y haber salen de la misma liquidación. Nadie vuelve a cargar nada.', () => {}],
   ['casos', 'pablo', '¿Y lo que no es un mes común?', 'Una baja, un ingreso, un retroactivo, un bono. Cada uno es una liquidación aparte, con su cuenta a la vista.', () => { e.casos = casosIniciales(); }],
+  ['tablero', 'pablo', 'Nadie busca un botón: pregunta', 'Se escribe como se habla. Contesta con los datos del mes, dice de dónde salen y lleva a la pantalla justa.', () => {}, () => preguntas.mostrar('¿Quién pasó el tope de horas extra?')],
   ['paritarias', 'marta', '¿Y si hay aumento?', 'Mové las perillas: se liquidan los 240 sueldos de nuevo y ves el costo antes de firmar.', () => {}],
   ['tablero', 'marta', 'Y la conducción ve todo el mes', 'Cuánto se gasta, en qué sector y qué falta. Sin nombres ni sueldos de nadie.', () => {}],
 ];
 function presentar(n) {
-  if (n >= GUION.length) n = -1; const atras = n < paso; paso = n; const g = $('#guion'); document.body.classList.toggle('presenta', n >= 0); g.hidden = n < 0; if (n < 0) { $('#presentar').focus(); return; }
+  preguntas.cerrar(); if (n >= GUION.length) n = -1; const atras = n < paso; paso = n; const g = $('#guion'); document.body.classList.toggle('presenta', n >= 0); g.hidden = n < 0; if (n < 0) { $('#presentar').focus(); return; }
   if (atras) { e = inicial(); GUION.slice(0, n + 1).forEach(x => x[4]()); } else GUION[n][4](); const [v, q, t, d] = GUION[n]; e.quien = q; e.vista = v; pintar(); $('#vista').scrollTop = 0;
-  g.replaceChildren(el('div', { clase: 'puntos', 'aria-hidden': 'true' }, GUION.map((_, i) => el('i', { clase: i <= n ? 'on' : '' }))), el('div', { clase: 'dice', role: 'status' }, el('h2', {}, t), el('p', {}, d)), el('div', { clase: 'acciones' }, boton('Salir', () => presentar(-1), 'linea'), n > 0 && boton('Volver', () => presentar(n - 1), 'linea'), boton(n === GUION.length - 1 ? 'Terminar' : 'Seguir', () => presentar(n + 1), 'lima', { 'data-sigue': true }))); g.querySelector('[data-sigue]').focus({ preventScroll: true });
+  g.replaceChildren(el('div', { clase: 'puntos', 'aria-hidden': 'true' }, GUION.map((_, i) => el('i', { clase: i <= n ? 'on' : '' }))), el('div', { clase: 'dice', role: 'status' }, el('h2', {}, t), el('p', {}, d)), el('div', { clase: 'acciones' }, boton('Salir', () => presentar(-1), 'linea'), n > 0 && boton('Volver', () => presentar(n - 1), 'linea'), boton(n === GUION.length - 1 ? 'Terminar' : 'Seguir', () => presentar(n + 1), 'lima', { 'data-sigue': true }))); GUION[n][5]?.(); g.querySelector('[data-sigue]').focus({ preventScroll: true });
 }
 addEventListener('keydown', ev => { if (paso < 0 || ev.target.matches('input,select,textarea')) return; if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); presentar(paso + 1); } else if ((ev.key === 'ArrowLeft' || ev.key === 'PageUp') && paso > 0) { ev.preventDefault(); presentar(paso - 1); } else if (ev.key === 'Escape') presentar(-1); });
 $('#presentar').addEventListener('click', () => presentar(0));

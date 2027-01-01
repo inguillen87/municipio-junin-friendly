@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as M from '../assets/landing/vivo-modelo.js';
 import * as C from '../assets/landing/vivo-casos-modelo.js';
-import { casosIniciales, corresponden } from '../assets/landing/vivo-casos.js';
+import { casosIniciales } from '../assets/landing/vivo-casos.js';
 
 // «Otras liquidaciones» de /vivo: baja, ingreso, retroactivo, horas olvidadas, vacaciones, quincena y bono. Todo inventado.
 const P = '2027-01', personas = M.padron(), SIN = { extras50: 0, extras100: 0, guardias: 0, ausencias: 0 };
@@ -37,7 +37,7 @@ test('casos: el retroactivo es la diferencia de cada mes y sólo para quien corr
 });
 test('casos: los días se cuentan sobre un mes de 30 y un semestre de 180', () => {
   assert.deepEqual([['2027-01', 1, 31], ['2027-02', 1, 28], ['2027-01', 12, 31], ['2027-01', 31, 31], ['2027-01', 1, 18]].map(x => C.diasTrabajados(...x)), [30, 30, 20, 1, 18]);
-  assert.deepEqual([['2027-01', 18], ['2027-03', 31], ['2027-06', 30], ['2027-07', 1], ['2027-12', 31]].map(x => C.diasDelSemestre(...x)), [18, 90, 180, 1, 180]); assert.deepEqual([0, 4, 5, 10, 15, 20, 35].map(corresponden), [10, 10, 15, 20, 25, 30, 30]);
+  assert.deepEqual([['2027-01', 18], ['2027-03', 31], ['2027-06', 30], ['2027-07', 1], ['2027-12', 31]].map(x => C.diasDelSemestre(...x)), [18, 90, 180, 1, 180]); assert.deepEqual([0, 4, 5, 10, 15, 20, 35].map(C.corresponden), [10, 10, 15, 20, 25, 30, 30]);
 });
 test('casos: sin nadie elegido no calcula ni falla, y cada recorrido empieza de cero', () => {
   assert.deepEqual(C.correr('bono', [], P).filas, []); const a = casosIniciales(); a.final.dia = 3; a.listos.final = {}; assert.equal(casosIniciales().final.dia, 18); assert.deepEqual(casosIniciales().listos, {});

@@ -11,15 +11,18 @@
   <link rel="icon" href="/assets/brand/municontrol-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/landing/vivo.css">
   <link rel="stylesheet" href="assets/landing/vivo-casos.css">
+  <link rel="stylesheet" href="assets/landing/vivo-buscar.css">
 </head>
 <body>
   <a class="salto" href="#vista">Saltar al contenido</a>
   <header class="tapa"><a class="marca" href="/" aria-label="MuniControl, inicio"><svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(0 10)" fill="#fff"><path d="M32 192V105C32 65 57 40 88 40c16 0 29 5 40 14-26 19-48 42-48 76v62Z"/><path d="M224 192V105c0-40-25-65-56-65-16 0-29 5-40 14 26 19 48 42 48 76v62Z"/><path fill="#72E6CB" d="M108 192v-40a20 20 0 0 1 40 0v40Z"/></g></svg><span>MuniControl</span></a>
     <p class="lugar"><b id="organismo"></b><span id="periodo"></span></p>
+    <button type="button" class="preguntar" id="preguntar" aria-haspopup="dialog" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><span>Preguntá o buscá</span><kbd aria-hidden="true">Ctrl K</kbd></button>
     <div class="gente" id="gente" role="group" aria-label="Con qué usuario estás"></div>
     <button type="button" class="boton lima" id="presentar">Presentar</button></header>
   <div class="cuerpo"><nav id="menu" aria-label="Circuitos"></nav><main id="vista" tabindex="-1"><noscript><p>Esta página necesita JavaScript. Podés ver las videoguías en la <a href="/#videos">página principal</a>.</p></noscript></main></div>
   <aside id="guion" aria-label="Presentación guiada" hidden></aside>
+  <dialog id="preguntas" aria-label="Preguntas sobre el municipio"></dialog>
   <div id="aviso" role="status" aria-live="polite"></div>
   <script type="module" src="assets/landing/vivo.js"></script>
 </body>
