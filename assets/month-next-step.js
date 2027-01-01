@@ -47,7 +47,7 @@ export function nextStepFor(status) {
   const people = int(status?.people), calc = int(status?.calculatedPending), mine = int(status?.calculatedPendingMine), open = int(status?.confirmedOpen), closed = int(status?.closed);
   const agreements = (Array.isArray(status?.agreements) ? status.agreements : []).map(a => ({ name: nice(a?.agreement || 'Sin convenio del mes'), people: int(a?.people), calc: int(a?.calculatedPending), open: int(a?.confirmedOpen), closed: int(a?.closed) }));
   const name = periodName(status?.period ?? ''), month = name.charAt(0).toUpperCase() + name.slice(1);
-  if (!int(status?.runs) || !people) return { step: 'calc', tone: 'todo', title: month + ': todavía no se calculó', text: 'Empezá por calcular los sueldos del mes. Podés hacerlo convenio por convenio o todos juntos.', action: 'Calcular ' + month, task: 'calc', list: [] };
+  if (!int(status?.runs) || !people) return { step: 'calc', tone: 'todo', title: month + ': todavía no se calculó', text: 'Empezá por calcular los sueldos del mes. Podés hacerlo convenio por convenio o todos juntos.', action: 'Calcular ' + name, task: 'calc', list: [] };
   if (calc) {
     const waiting = mine === calc;
     return { step: 'confirm', tone: waiting ? 'wait' : 'todo', title: 'Falta confirmar ' + countWords(calc, 'persona', 'personas'), list: agreements.filter(a => a.calc).map(a => [a.name, a.calc]),
@@ -94,33 +94,78 @@ export function monthDelta(now, before, {percent = true} = {}) {
   return {dir, text: (dir === 'up' ? '▲ ' : '▼ ') + amount};
 }
 const deltaChip = (d, title) => { const c = node('span', d.text, 'mc-delta is-' + d.dir); if (title) c.title = title; return c; };
-/** Tablero: tres números grandes y una barra por convenio (de mayor a menor neto). */
-export function monthBoard(status, {compact = false} = {}) {
-  const box = node('section', null, 'mc-board'); box.setAttribute('aria-label', 'El mes en números');
-  const kpis = node('div', null, 'mc-board-kpis');
+/** Los convenios del mes, en orden de trabajo: primero lo que falta confirmar, después lo que falta cerrar y al final lo cerrado. Puro.
+ *  Cada uno dice en qué está (`state`), cuántas personas le faltan (`left`) y cómo estaba el mes anterior (`before`). */
+export function agreementRows(status) {
+  const before = new Map((status?.previous?.agreements ?? []).map(a => [String(a.agreement), a]));
+  const order = {calc: 0, open: 1, closed: 2};
+  return (Array.isArray(status?.agreements) ? status.agreements : []).map(a => {
+    const calc = int(a?.calculatedPending), open = int(a?.confirmedOpen), closed = int(a?.closed), state = calc ? 'calc' : open ? 'open' : 'closed';
+    return {agreement: a?.agreement ?? null, name: plainAgreement(a?.agreement || 'Sin convenio del mes'), people: int(a?.people) || calc + open + closed, calc, open, closed, state, left: calc || open, net: Number(a?.net) || 0, gross: Number(a?.gross) || 0, before: before.get(String(a?.agreement)) ?? null};
+  }).sort((x, y) => order[x.state] - order[y.state] || y.people - x.people || x.name.localeCompare(y.name, 'es'));
+}
+/** Qué botón lleva el renglón de un convenio: {task, label} o null si está cerrado o si lo tiene que hacer otra persona. Puro. */
+export function rowAction(row, step) {
+  if (row.state === 'closed') return null;
+  // Si todo lo que falta lo hizo quien mira, no hay botón: lo resuelve otra persona.
+  if (step?.tone === 'wait' && (row.state === 'calc') === (step.step === 'confirm')) return null;
+  return row.state === 'calc' ? {task: 'confirm', label: 'Confirmar ' + row.calc.toLocaleString('es-AR')} : {task: 'close', label: 'Cerrar ' + row.open.toLocaleString('es-AR')};
+}
+const STATE_WORD = {calc: 'Por confirmar', open: 'Por cerrar', closed: 'Cerrado'};
+const persons = n => n.toLocaleString('es-AR') + (n === 1 ? ' persona' : ' personas');
+
+/** Los tres números del mes. Al pasar por un convenio muestran los de ese convenio; al salir, vuelven a los del mes. */
+function monthNumbers(status) {
+  const box = node('div', null, 'mc-board-kpis'); box.setAttribute('aria-live', 'off');
   const prev = status.previous && Number(status.previous.net) > 0 ? status.previous : null, prevName = prev ? periodName(prev.period) : '';
-  const prevBy = new Map((prev?.agreements ?? []).map(a => [String(a.agreement), a]));
-  const kpi = (label, n, format, note, before, percent = true) => { const k = node('div', null, 'mc-board-kpi'), strong = node('strong', format(n)); strong.style.fontVariantNumeric = 'tabular-nums'; countUp(strong, n, format); k.append(node('span', label, 'mc-board-label'), strong, ...(note ? [node('small', note)] : []));
-    const d = prev ? monthDelta(n, before, {percent}) : null; if (d) { const line = node('small', null, 'mc-board-vs'); line.append(deltaChip(d), ' contra ' + prevName + ' (' + format(Number(before)) + ')'); k.append(line); }
-    kpis.append(k); };
-  kpi('Neto a pagar', Number(status.net), v => ARS.format(v), 'lo que se acredita en las cuentas', prev?.net);
-  kpi('Bruto', Number(status.gross), v => ARS.format(v), 'antes de descuentos', prev?.gross);
-  kpi('Personas', Number(status.people), v => Math.round(v).toLocaleString('es-AR'), (status.agreements ?? []).length + ' convenios', prev?.people, false);
-  box.append(kpis);
-  const rows = [...(status.agreements ?? [])].filter(a => Number(a.net) > 0).sort((a, b) => Number(b.net) - Number(a.net)), max = Math.max(1, ...rows.map(a => Number(a.net)));
-  if (rows.length) {
-    const TOP = 5, list = node('ol', null, 'mc-board-bars'), rest = node('ol', null, 'mc-board-bars');
-    rows.forEach((a, i) => {
-      const li = node('li'), bar = node('span', null, 'mc-board-bar'), fill = node('i'); fill.style.setProperty('--w', (Number(a.net) / max * 100).toFixed(1) + '%'); fill.style.setProperty('--d', (i * 60) + 'ms'); bar.append(fill);
-      li.append(node('span', plainAgreement(a.agreement), 'mc-board-name'), bar, node('span', moneyShort(a.net) + ' · ' + a.people + (Number(a.people) === 1 ? ' persona' : ' personas'), 'mc-board-val'));
-      const was = prevBy.get(String(a.agreement)), d = was ? monthDelta(a.net, was.net) : null;
-      if (d) li.lastChild.append(' ', deltaChip(d, 'En ' + prevName + ': ' + ARS.format(Number(was.net)) + ', ' + was.people + ' personas'));
-      li.title = plainAgreement(a.agreement) + ': ' + ARS.format(Number(a.net)) + ' neto, ' + a.people + ' personas';
-      (compact ? rest : i < TOP || rows.length <= TOP + 1 ? list : rest).append(li);
-    });
-    if (!compact) box.append(node('h4', 'Neto por convenio'), list);
-    if (rest.childElementCount) { const more = node('details', null, 'mc-board-more'); more.append(node('summary', compact ? 'Ver el neto por convenio (' + rest.childElementCount + ')' : 'Ver los otros ' + rest.childElementCount + ' convenios'), rest); box.append(more); }
-  }
+  const title = node('p', null, 'mc-board-who'), cells = {};
+  const cell = (key, label) => { const k = node('div', null, 'mc-board-kpi is-' + key), strong = node('strong'), note = node('small', null, 'mc-board-vs'); k.append(node('span', label, 'mc-board-label'), strong, note); cells[key] = {strong, note}; return k; };
+  box.append(title, cell('net', 'Neto a pagar'), cell('gross', 'Bruto'), cell('people', 'Personas'));
+  const put = (key, n, before, percent, format) => {
+    const c = cells[key]; c.strong.textContent = format(n); c.note.replaceChildren();
+    const d = before == null ? null : monthDelta(n, before, {percent});
+    if (d) c.note.append(deltaChip(d, prevName.charAt(0).toUpperCase() + prevName.slice(1) + ': ' + format(Number(before))), ...(key === 'net' ? [node('span', ' contra ' + prevName.split(' ')[0])] : []));
+  };
+  const money = v => ARS.format(v), count = v => Math.round(v).toLocaleString('es-AR');
+  const show = row => {
+    const v = row ?? status, was = row ? (prev ? row.before : null) : prev;
+    title.textContent = row ? row.name : 'Todo el municipio'; box.classList.toggle('is-one', Boolean(row));
+    put('net', Number(v.net) || 0, was?.net, true, money); put('gross', Number(v.gross) || 0, was?.gross, true, money); put('people', int(v.people), was?.people, false, count);
+  };
+  show(null);
+  countUp(cells.net.strong, Number(status.net) || 0, money); countUp(cells.gross.strong, Number(status.gross) || 0, money);
+  return {box, show};
+}
+/** Un renglón por convenio, con su estado, su neto y su botón. Las solapas separan lo que falta de lo cerrado. */
+export function monthBoard(status, {step = null, onPick = null, onHover = null, tab = null, onTab = null} = {}) {
+  const rows = agreementRows(status), left = rows.filter(r => r.left), closed = rows.filter(r => !r.left), max = Math.max(1, ...rows.map(r => r.people));
+  const box = node('section', null, 'mc-board'); box.setAttribute('aria-label', 'Los convenios del mes');
+  const TABS = [['left', 'Falta', left], ['closed', 'Cerrados', closed], ['all', 'Todos', rows]].filter(t => t[2].length && (t[0] !== 'all' || left.length && closed.length));
+  const bar = node('div', null, 'mc-board-tabs'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Qué convenios ver');
+  const list = node('ul', null, 'mc-board-rows'); list.tabIndex = 0; list.setAttribute('aria-label', 'Convenios');
+  const buttons = new Map(); let pinned = null;
+  const release = () => { pinned?.setAttribute('aria-pressed', 'false'); pinned = null; onHover?.(null); };
+  const line = (r, i) => {
+    const li = node('li', null, 'is-' + r.state); li.style.setProperty('--d', Math.min(i, 10) * 35 + 'ms');
+    const who = node('button', null, 'mc-board-name'); who.type = 'button'; who.setAttribute('aria-pressed', 'false'); who.title = 'Ver los números de ' + r.name;
+    const small = node('small', persons(r.people) + (r.net > 0 ? ' · ' + moneyShort(r.net).replaceAll(' ', '\u00a0') : '')); const d = r.before ? monthDelta(r.net, r.before.net) : null; if (d && r.net > 0) small.append(' ', deltaChip(d));
+    who.append(node('b', r.name), small);
+    const track = node('span', null, 'mc-board-bar'); track.setAttribute('role', 'img'); track.style.setProperty('--w', Math.max(6, r.people / max * 100).toFixed(1) + '%');
+    const parts = [['closed', r.closed, 'con el mes cerrado'], ['open', r.open, 'por cerrar'], ['calc', r.calc, 'por confirmar']].filter(p => p[1]);
+    track.setAttribute('aria-label', parts.map(p => p[1] + ' ' + p[2]).join(', ')); track.title = track.getAttribute('aria-label');
+    const fill = node('span'); for (const [kind, n] of parts) { const seg = node('i', null, 'is-' + kind); seg.style.flexGrow = String(n); fill.append(seg); } track.append(fill);
+    const todo = onPick ? rowAction(r, step) : null; let end;
+    if (todo) { end = node('button', todo.label, 'mc-board-do is-' + r.state); end.type = 'button'; end.setAttribute('aria-label', todo.label + (r.left === 1 ? ' persona de ' : ' personas de ') + r.name); end.addEventListener('click', () => onPick(todo.task, r.agreement ?? '*')); }
+    else end = node('span', r.state === 'closed' ? '✓ Cerrado' : STATE_WORD[r.state] + ': ' + r.left, 'mc-board-state is-' + r.state);
+    who.addEventListener('click', () => { const again = pinned === who; release(); if (!again) { pinned = who; who.setAttribute('aria-pressed', 'true'); onHover?.(r); } });
+    li.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !pinned) onHover?.(r); }); li.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !pinned) onHover?.(null); });
+    li.append(who, track, end); return li;
+  };
+  const open = id => { release(); for (const [key, b] of buttons) b.setAttribute('aria-pressed', String(key === id)); list.replaceChildren(...TABS.find(t => t[0] === id)[2].map(line)); list.scrollTop = 0; };
+  for (const [id, label, items] of TABS) { const b = node('button', label + ' ', 'mc-board-tab is-' + id); b.type = 'button'; b.append(node('b', String(items.length))); b.addEventListener('click', () => { onTab?.(id); open(id); }); buttons.set(id, b); bar.append(b); }
+  const key = node('p', null, 'mc-board-key'); for (const [kind, label, n] of [['calc', 'por confirmar', int(status.calculatedPending)], ['open', 'por cerrar', int(status.confirmedOpen)], ['closed', 'cerradas', int(status.closed)]]) if (n) { const item = node('span', null, 'is-' + kind); item.append(node('b', n.toLocaleString('es-AR')), ' ' + label); key.append(item); }
+  const head = node('div', null, 'mc-board-head'); head.append(bar, key); box.append(head, list);
+  open(buttons.has(tab) ? tab : TABS[0][0]);
   return box;
 }
 
@@ -150,45 +195,39 @@ function stepper(step, open) {
   return list;
 }
 
-export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false, compact = false } = {}) {
+export function mountMonthNextStep(host, { openTask, onTask, hideOnError = false } = {}) {
   const href = new URL('month-next-step.css', import.meta.url).href;
   if (![...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.append(link); }
   host.className = 'mc-next-step';
   host.setAttribute('aria-live', 'polite');
-  let controller = null, current = null;
+  let controller = null, current = null, tab = null;
   const paint = (status, error) => {
     host.replaceChildren();
     const head = node('div', null, 'mc-next-head'); head.append(node('p', 'Tu próximo paso', 'mc-next-eyebrow'));
-    const again = node('button', 'Actualizar', 'mc-next-refresh'); again.type = 'button'; again.addEventListener('click', () => load()); head.append(again);
+    const again = node('button', 'Actualizar', 'mc-next-refresh'); again.type = 'button'; again.setAttribute('aria-label', 'Actualizar cómo va el mes'); again.addEventListener('click', () => load()); head.append(again);
     host.append(head);
     host.hidden = Boolean(error && hideOnError); if (host.hidden) return;
     if (error) { host.dataset.tone = 'error'; host.append(node('h3', 'No se pudo leer cómo va el mes'), node('p', error, 'mc-next-text')); return; }
     if (!status) { host.dataset.tone = 'loading'; const sk = node('div', null, 'mc-next-skeleton'); sk.setAttribute('aria-hidden', 'true'); for (const w of ['46%', '72%', '100%']) { const l = node('span'); l.style.width = w; sk.append(l); } host.append(node('h3', 'Mirando cómo va el mes…'), sk); return; }
     const step = prepareStepFor(status) ?? nextStepFor(status); current = { ...step, period: status.period, type: status.liquidationType }; host.dataset.tone = step.tone;
-    host.append(stepper(step, task => act(task)), node('h3', step.title), node('p', step.text, 'mc-next-text'));
+    const main = node('div', null, 'mc-next-main'), side = node('div', null, 'mc-next-side');
+    main.append(node('h3', step.title), node('p', step.text, 'mc-next-text'));
     const actions = node('div', null, 'mc-next-actions');
     if (step.action) { const go = node('button', step.action, 'button primary mc-next-go'); go.type = 'button'; go.addEventListener('click', () => act(step.task)); actions.append(go); }
     if (step.second) { const b = node('button', step.second[0], 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.(step.second[1], current?.period)); actions.append(b); }
     // Mes cerrado con recibos aprobados: lo que sigue después del banco es dejar listo el mes que viene.
     if (step.step === 'done' && step.task === 'banco') { const next = nextPeriod(status.period), b = node('button', 'Preparar ' + periodName(next), 'button'); b.type = 'button'; b.addEventListener('click', () => onTask?.('prepare', next)); actions.append(b); }
-    if (actions.childElementCount) host.append(actions);
-    const people = int(status.people);
-    if (people) {
-      const bar = node('div', null, 'mc-next-bar'); bar.setAttribute('role', 'img');
-      const parts = [['closed', int(status.closed), 'cerradas'], ['open', int(status.confirmedOpen), 'confirmadas sin cerrar'], ['calc', int(status.calculatedPending), 'calculadas sin confirmar']];
-      bar.setAttribute('aria-label', parts.filter(p => p[1]).map(p => p[1] + ' ' + p[2]).join(', '));
-      for (const [kind, n] of parts) if (n) { const seg = node('span', null, 'is-' + kind); seg.style.flexGrow = String(n); bar.append(seg); }
-      const legend = node('p', null, 'mc-next-legend');
-      for (const [kind, n, label] of parts) if (n) { const item = node('span', null, 'is-' + kind); item.append(node('b', String(n)), ' ' + label); legend.append(item); }
-      host.append(bar, legend);
-    }
-    if (step.list.length) {
+    if (actions.childElementCount) main.append(actions);
+    // A la izquierda, qué hacer y los números del mes; a la derecha, los convenios con su botón. Todo entra en una pantalla.
+    const numbers = status.net != null && Number(status.net) > 0 ? monthNumbers(status) : null; if (numbers) main.append(numbers.box);
+    if (int(status.people) && status.agreements?.length) side.append(monthBoard(status, { step, tab, onTab: id => { tab = id; }, onHover: row => numbers?.show(row), onPick: (task, agreement) => openTask?.(task, current.period, current.type, agreement) }));
+    else if (step.list.length) {
       const list = node('ul', null, 'mc-next-list');
       for (const [name, n] of step.list) { const li = node('li'); li.append(node('span', name), node('b', String(n))); list.append(li); }
-      host.append(list);
+      side.append(list);
     }
-    // Tablero del mes (331): cuánto se paga, a cuántas personas y por convenio. Sólo lectura, de un vistazo.
-    if (status.net != null && Number(status.net) > 0) host.append(monthBoard(status, {compact}));
+    head.replaceChildren(stepper(step, task => act(task)), again);
+    const body = node('div', null, 'mc-next-body'); body.append(main); if (side.childElementCount) body.append(side); else body.classList.add('is-solo'); host.append(body);
   };
   const act = task => {
     if (!current) return;

@@ -195,7 +195,7 @@ export function mountBatchCalc(host) {
   const $ = name => host.querySelector('[data-bc-' + name + ']');
   // Selector de mes propio en castellano («noviembre de 2026»), igual en cualquier navegador.
   const setPeriod = monthSelect($('period'));
-  let roster = null, moved = [], rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null, autoFind = false, suggestedExcluded = [];
+  let roster = null, moved = [], rows = null, plan = null, state = [], busy = false, boot = null, undo = null, mode = 'calc', pickers = [], restoreAgreement = null, timer = null, autoFind = false, suggestedExcluded = [], fetching = false, waiting = null;
   const status = text => { $('status').textContent = text; };
   // Lleva la vista al paso que sigue, sin saltos si ya se ve.
   const reveal = el => { if (!el || el.hidden) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * 0.6) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
@@ -369,7 +369,7 @@ export function mountBatchCalc(host) {
     } finally { busy = false; paint(); }
   }
   async function load() {
-    if (busy) return; busy = true; forget(); status('Trayendo el padrón propio…');
+    if (busy) return; busy = true; fetching = true; forget(); status('Trayendo el padrón propio…');
     try {
       roster = rosterRows(await getJson(ROSTER)); await periodRows();
       const options = fillAgreements(), keep = $('agreement').value, select = $('agreement');
@@ -378,7 +378,11 @@ export function mountBatchCalc(host) {
       restoreAgreement = null;
       status(restored ? 'Se recuperó lo que estabas haciendo. Revisá y seguí.' : options.length ? 'Elegí el convenio.' : 'El padrón propio no tiene contratos activos.');
       if (restored) { autoFind = false; setTimeout(advance, 0); }
-    } catch (e) { rows = null; roster = null; status(e.message); } finally { busy = false; controls(); }
+    } catch (e) { rows = null; roster = null; status(e.message); } finally {
+      busy = false; fetching = false; controls();
+      // Si mientras se traía el padrón pidieron otra tarea (un botón de «Tu próximo paso»), se abre ahora: antes se perdía y quedaba la tarea anterior.
+      if (waiting) { const asked = waiting; waiting = null; openTask(...asked); }
+    }
   }
   // Convenio real del mes: quien tiene una clasificación aprobada para el período va en ese convenio (como en el
   // cálculo), no en el del padrón. Se lee una vez por mes; si no se puede leer, se usa el padrón y se avisa al armar.
@@ -784,8 +788,9 @@ export function mountBatchCalc(host) {
   setPeriod(batchCalcDefaultPeriod(new Date()));
   status('Elegí el mes y el convenio.');
   // Después de una recarga, la tarjeta vuelve como estaba: mismo mes, tipo, convenio y legajos elegidos.
-  const saved = recall(sessionStorage, 'form');
-  if (saved && typeof saved === 'object') {
+  // Si se llega por un enlace con tarea, manda el enlace: lo guardado no se recupera (podía dejar «Cerrar» cuando el enlace decía «Confirmar»).
+  const saved = recall(sessionStorage, 'form'), link = new URLSearchParams(location.search), linkTask = { confirmar: 'confirm', anular: 'annul', cerrar: 'close', calcular: 'calc' }[link.get('tarea')];
+  if (saved && typeof saved === 'object' && !(linkTask && validPeriod(link.get('periodo')))) {
     if (validPeriod(saved.period)) setPeriod(saved.period);
     if (BATCH_CALC_TYPES.some(t => t.value === saved.type)) $('type').value = saved.type;
     if (typeof saved.excluded === 'string') $('excluded').value = saved.excluded.slice(0, 5000);
@@ -797,6 +802,7 @@ export function mountBatchCalc(host) {
   // El bloque «Tu próximo paso» pide lo mismo sin enlace: evento mc:open-task con {task, period, type, agreement}.
   const openTask = (task, period, type, agreement) => {
     if (!['confirm', 'annul', 'close', 'calc'].includes(task) || !validPeriod(period)) return false;
+    if (busy) { if (!fetching) return false; waiting = [task, period, type, agreement]; return true; } // en medio de un cálculo o una confirmación no se cambia de tarea
     // El mes que pide el enlace o «Tu próximo paso» manda. La dirección se limpia enseguida, así que no sirve para
     // recordarlo: sin esta marca, la lista de corridas podía llegar antes que el padrón y pisarlo con el mes sugerido.
     periodTouched = true;
@@ -808,8 +814,7 @@ export function mountBatchCalc(host) {
   };
   host.addEventListener('mc:open-task', event => { const d = event.detail || {}; openTask(d.task, d.period, d.type, d.agreement); });
   {
-    const q = new URLSearchParams(location.search), task = { confirmar: 'confirm', anular: 'annul', cerrar: 'close', calcular: 'calc' }[q.get('tarea')];
-    if (task && openTask(task, q.get('periodo'), q.get('tipo'), q.get('convenio'))) { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* sin historial */ } }
+    if (linkTask && openTask(linkTask, link.get('periodo'), link.get('tipo'), link.get('convenio'))) { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* sin historial */ } }
   }
   if (!(saved && validPeriod(saved.period)) && !periodTouched)
     getJson(OWN_LIQ_DETAIL_ENDPOINT + '?resource=bootstrap').then(b => { if (periodTouched || rows) return; const p = batchCalcDefaultPeriod(new Date(), b?.runs); if (p !== $('period').value) { setPeriod(p); saveForm(); } }).catch(() => { /* sin lista: queda la regla del día 20 */ });
