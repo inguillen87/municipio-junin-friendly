@@ -123,7 +123,7 @@ export function mountApprovalsDock({doc=document}={}){
  // Confirmar una liquidación (plata que se paga) nunca entra en «Marcar todo» ni en el botón general: se confirma sola,
  // con su propio botón que muestra el neto. «Marcar todo» es sólo para datos y parámetros.
  const open_=()=>items.filter(x=>x.canApprove&&x.state!=='ok');
- const paintBulk=()=>{const left=open_(),n=left.filter(x=>x.reviewed).length;bulk.disabled=busy||!left.length;all.disabled=busy||!left.length;all.checked=left.length>0&&n===left.length;bulk.textContent=confirmAll?'¿Revisaste las '+left.length+'? Tocá de nuevo para aprobarlas':n===1?'Aprobar el marcado':n?'Aprobar los '+n+' marcados':left.length>1?'Aprobar las '+left.length:'Aprobar';};
+ const paintBulk=()=>{const left=open_(),n=left.filter(x=>x.reviewed).length;bulk.parentElement.hidden=!busy&&!left.length;bulk.disabled=busy||!left.length;all.disabled=busy||!left.length;all.checked=left.length>0&&n===left.length;bulk.textContent=confirmAll?'¿Revisaste las '+left.length+'? Tocá de nuevo para aprobarlas':n===1?'Aprobar el marcado':n?'Aprobar los '+n+' marcados':left.length>1?'Aprobar las '+left.length:'Aprobar';};
  all.addEventListener('change',()=>{for(const x of open_()){x.reviewed=all.checked;if(x.cb)x.cb.checked=all.checked;}confirmAll=false;paintBulk();});
  async function decide(list,note=status){
   if(busy)return;busy=true;paintBulk();let ok=0;const failed=[];

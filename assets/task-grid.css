@@ -11,6 +11,9 @@
 .mc-task-grid-button[aria-pressed=true]::after{content:"✓";position:absolute;top:10px;right:12px;font-weight:800;font-size:1.05rem}
 .mc-task-grid-button:focus-visible{outline:3px solid #e0a023;outline-offset:3px}
 .mc-task-grid-button[data-attention=true]::before{content:"";position:absolute;top:12px;right:12px;width:12px;height:12px;border-radius:50%;background:#c2410c;box-shadow:0 0 0 3px #fde3d3}
+/* Cuando arriba ya está el trabajo del mes, la grilla va más apretada: las mismas palabras, en dos renglones de botones. */
+.mc-task-grid.is-dense{margin:0 0 18px;padding:12px 14px 14px}.is-dense .mc-task-grid-title{margin-bottom:8px;font-size:1.1rem}.is-dense .mc-task-grid-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}.is-dense .mc-task-grid-button{min-height:72px;padding:10px 12px;border-width:1px;gap:2px}.is-dense .mc-task-grid-name{font-size:1rem}.is-dense .mc-task-grid-hint{font-size:.9rem;line-height:1.3}
 @media(max-width:640px){.mc-task-grid{padding:12px}.mc-task-grid-list{grid-template-columns:1fr}.mc-task-grid-button{min-height:0;padding:12px 14px}}
 @media(prefers-reduced-motion:reduce){.mc-task-grid-button{transition:none}.mc-task-grid-button:hover{transform:none}}
 @media print{.mc-task-grid{display:none}}
+@media(max-width:640px){.is-dense .mc-task-grid-list{grid-template-columns:1fr 1fr}.is-dense .mc-task-grid-hint{display:none}.is-dense .mc-task-grid-button{min-height:52px;align-content:center;padding:8px 26px 8px 10px}}

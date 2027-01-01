@@ -81,13 +81,15 @@
     liveMonth(doc, fold);
   }
   // Estado real del mes en Inicio: el mismo bloque «Tu próximo paso» de Liquidaciones. Si la cuenta no lo puede leer, no aparece.
-  const TASK_HREF = {calc: 'nomina-control.html#calculo', confirm: 'nomina-control.html#calculo', close: 'nomina-control.html#cierre', recibos: 'nomina-control.html#recibos', banco: 'nomina-control.html#banco', prepare: 'nomina-control.html#resumen'};
+  const TASK_HREF = {calc: 'nomina-control.html#calculo', confirm: 'nomina-control.html#decisiones', close: 'nomina-control.html#cierre', recibos: 'nomina-control.html#recibos', banco: 'nomina-control.html#banco', prepare: 'nomina-control.html#resumen'};
   function liveMonth(doc, fold) {
     if (!HERE || doc.querySelector('.mc-home-month')) return;
     const host = doc.createElement('section'), wrap = doc.createElement('div'); wrap.className = 'mc-home-month'; wrap.append(host);
     const anchor = doc.querySelector('#inicioRunConfirm, .mc-run-confirm, .mc-quickbar') || fold; anchor.before(wrap);
-    const go = task => { if (TASK_HREF[task]) location.href = TASK_HREF[task]; };
-    import(new URL('month-next-step.js', HERE).href).then(m => m.mountMonthNextStep(host, {openTask: go, onTask: go, hideOnError: true, compact: true})).catch(() => wrap.remove());
+    // Confirmar y cerrar llegan con el mes y el convenio ya elegidos: el mismo enlace que se comparte desde «Calcular».
+    const WORD = {confirm: 'confirmar', close: 'cerrar', calc: 'calcular'};
+    const go = (task, period, type, agreement) => { const href = TASK_HREF[task]; if (!href) return; const at = href.indexOf('#'); location.href = WORD[task] && period && agreement ? href.slice(0, at) + '?' + new URLSearchParams({tarea: WORD[task], periodo: period, tipo: type || 'monthly', convenio: agreement}) + href.slice(at) : href; };
+    import(new URL('month-next-step.js', HERE).href).then(m => m.mountMonthNextStep(host, {openTask: go, onTask: go, hideOnError: true})).catch(() => wrap.remove());
   }
   function start() {
     mount(document);

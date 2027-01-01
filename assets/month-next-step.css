@@ -1,52 +1,71 @@
 /* «Tu próximo paso»: la primera cosa que se ve en Liquidaciones. Grande, un solo botón, colores por estado. */
-.mc-next-step{margin:0 0 22px;padding:22px 26px 24px;border-radius:16px;border:1px solid #cfe3de;border-left:8px solid #14766d;background:#f4faf8;box-shadow:0 1px 0 rgba(20,40,40,.04)}
+.mc-next-step{margin:0 0 18px;padding:14px 20px 18px;border-radius:16px;border:1px solid #cfe3de;border-left:8px solid #14766d;background:#f4faf8;box-shadow:0 1px 0 rgba(20,40,40,.04)}
 .mc-next-step[data-tone="todo"]{border-left-color:#c2410c;background:#fffaf5;border-color:#f3dcc8}
 .mc-next-step[data-tone="wait"]{border-left-color:#5b6673;background:#f6f7f9;border-color:#dde1e6}
 .mc-next-step[data-tone="done"]{border-left-color:#15803d;background:#f1faf3;border-color:#cfe8d6}
 .mc-next-step[data-tone="error"]{border-left-color:#b91c1c;background:#fff7f7;border-color:#f2d0d0}
 .mc-next-step[data-tone="loading"]{opacity:.8}
-.mc-next-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.mc-next-eyebrow{margin:0;font-size:14px;font-weight:700;color:#33424f;letter-spacing:.01em}
-.mc-next-refresh{border:0;background:none;color:#14766d;font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:6px 8px;border-radius:8px}
+.mc-next-head{display:flex;align-items:flex-start;gap:12px}
+.mc-next-refresh{border:0;background:none;color:#14766d;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;margin-left:auto;padding:0 10px;border-radius:8px}
 .mc-next-refresh:hover,.mc-next-refresh:focus-visible{background:rgba(20,118,109,.1)}
-.mc-next-step h3{margin:6px 0 6px;font-size:28px;line-height:1.2;color:#14232f}
-.mc-next-text{margin:0;font-size:17px;line-height:1.5;color:#33424f;max-width:70ch}
-.mc-next-bar{display:flex;gap:3px;height:14px;margin:18px 0 8px;border-radius:999px;overflow:hidden;background:#e5ebe9}
-.mc-next-bar>span{min-width:6px}
-.mc-next-bar .is-closed{background:#15803d}.mc-next-bar .is-open{background:#e0a400}.mc-next-bar .is-calc{background:#c2410c}
-.mc-next-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;font-size:15px;color:#33424f}
-.mc-next-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
-.mc-next-legend .is-closed::before{background:#15803d}.mc-next-legend .is-open::before{background:#e0a400}.mc-next-legend .is-calc::before{background:#c2410c}
-.mc-next-list{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.mc-next-step h3{margin:0 0 4px;font-size:25px;line-height:1.2;color:#14232f}
+.mc-next-text{margin:0;font-size:16px;line-height:1.45;color:#33424f;max-width:70ch}
+.mc-next-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
 .mc-next-list li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:10px;background:#fff;border:1px solid #e3e8ec;font-size:16px}
 .mc-next-list b{font-variant-numeric:tabular-nums}
-.mc-next-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
-.mc-next-actions .button{min-height:52px;padding:0 26px;font-size:18px;font-weight:700;border-radius:12px}
+.mc-next-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.mc-next-actions .button{min-height:50px;padding:0 22px;font-size:17px;font-weight:700;border-radius:12px}
 .mc-next-go{background:#14766d;color:#fff;border:0}
 .mc-next-step[data-tone="todo"] .mc-next-go{background:#c2410c}
 .mc-next-go:hover,.mc-next-go:focus-visible{filter:brightness(1.08)}
-@media (max-width:640px){.mc-next-step{padding:18px}.mc-next-step h3{font-size:23px}.mc-next-actions .button{width:100%}}
-/* Tablero del mes */
-.mc-board{margin-top:22px;padding-top:20px;border-top:1px solid rgba(19,78,74,.14)}
-.mc-board-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.mc-board-kpi{display:grid;gap:2px;padding:16px 18px;border-radius:14px;background:#fff;border:1px solid #d9e7e3}
-.mc-board-kpi:first-child{background:#0f4f48;border-color:#0f4f48;color:#fff}
-.mc-board-kpi:first-child small,.mc-board-kpi:first-child .mc-board-label{color:#c9ece4}
-.mc-board-label{font-size:.82rem;font-weight:600;color:#47635e}
-.mc-board-kpi strong{font-size:1.75rem;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.mc-board-kpi small{color:#5d7772;font-size:.8rem}
-.mc-board h4{margin:20px 0 10px;font-size:1rem}
-.mc-board-bars{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.mc-board-bars li{display:grid;grid-template-columns:minmax(150px,240px) 1fr minmax(150px,auto);gap:12px;align-items:center}
-.mc-board-name{font-weight:600;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mc-board-bar{height:14px;border-radius:7px;background:#e8f1ef;overflow:hidden}
-.mc-board-bar i{display:block;height:100%;width:var(--w);border-radius:7px;background:linear-gradient(90deg,#1b8a7a,#2fb39d);animation:mc-board-grow .7s cubic-bezier(.2,.7,.2,1) var(--d) both}
-.mc-board-val{font-size:.88rem;color:#2f4f4a;font-variant-numeric:tabular-nums;text-align:right}
-@keyframes mc-board-grow{from{width:0}}
-@media (prefers-reduced-motion:reduce){.mc-board-bar i{animation:none}}
-@media (max-width:720px){.mc-board-bars li{grid-template-columns:1fr;gap:4px}.mc-board-val{text-align:left}}
+@media (max-width:640px){.mc-next-step{padding:12px 12px 14px;border-left-width:5px}.mc-next-step h3{font-size:22px}.mc-next-actions .button{width:100%}}
+/* A la izquierda qué hacer y los números; a la derecha, los convenios. Entra todo en una pantalla de notebook. */
+.mc-next-step{container:mc-next/inline-size}
+.mc-next-body{display:grid;gap:18px 26px;margin-top:12px}
+.mc-next-main,.mc-next-side{min-width:0}
+.mc-board-kpis{display:grid;grid-template-columns:minmax(max-content,1fr) 1fr;gap:0 18px;margin-top:16px;padding-top:12px;border-top:1px solid rgba(19,78,74,.16)}
+.mc-board-who{grid-column:1/-1;margin:0 0 4px;font-size:14px;font-weight:700;color:#33424f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-board-kpis.is-one .mc-board-who{color:#0f5f58}
+.mc-board-kpi{display:grid;gap:1px;align-content:start;min-width:0;padding:4px 0}
+.mc-board-kpi.is-net{grid-column:1/-1}
+.mc-board-label{font-size:13.5px;font-weight:600;color:#47635e}
+.mc-board-kpi strong{font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:#14232f}
+.mc-board-kpi.is-net strong{font-size:29px}
+.mc-board-vs{min-height:21px;color:#4b5f5b;font-size:13px}
+.mc-board{min-width:0}
+.mc-board-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:8px}
+.mc-board-tabs{display:flex;gap:6px}
+.mc-board-tab{min-height:44px;padding:0 14px;white-space:nowrap;border:1px solid #c9d8d4;border-radius:11px;background:#fff;color:#33424f;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.mc-board-tab b{font-variant-numeric:tabular-nums}
+.mc-board-tab:hover{border-color:#14766d}
+.mc-board-tab[aria-pressed=true]{background:#14394b;border-color:#14394b;color:#fff}
+.mc-board-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:14px;color:#33424f}
+.mc-board-key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.mc-board-key .is-closed::before{background:#15803d}.mc-board-key .is-open::before{background:#e0a400}.mc-board-key .is-calc::before{background:#c2410c}
+.mc-board-rows{list-style:none;margin:0;padding:0 2px 0 0;max-height:318px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:12px;background:#fff;border:1px solid #dfe7e5}
+.mc-board-rows:focus-visible{outline:3px solid #14766d;outline-offset:2px}
+.mc-board-rows li{display:grid;grid-template-columns:minmax(170px,1.15fr) minmax(80px,1fr) 132px;gap:14px;align-items:center;min-height:52px;padding:4px 8px 4px 6px;border-top:1px solid #edf2f0;transition:background .15s;animation:mc-board-in .32s ease var(--d) both}
+.mc-board-rows li:first-child{border-top:0}
+.mc-board-rows li:hover,.mc-board-rows li:has(.mc-board-name[aria-pressed=true]){background:#eff8f5}
+.mc-board-name{display:grid;gap:1px;min-width:0;min-height:44px;align-content:center;padding:2px 8px;border:0;border-radius:8px;background:none;color:#14232f;font:inherit;text-align:left;cursor:pointer}
+.mc-board-name b{font-size:15.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-board-name small{font-size:13.5px;color:#4b5f5b;font-variant-numeric:tabular-nums}
+.mc-board-name:focus-visible,.mc-board-tab:focus-visible,.mc-board-do:focus-visible{outline:3px solid #14766d;outline-offset:1px}
+.mc-board-bar{display:block;height:12px;border-radius:6px;background:#eaf0ee;overflow:hidden}
+.mc-board-bar>span{display:flex;gap:2px;height:100%;width:var(--w);border-radius:6px;overflow:hidden;transform-origin:left;animation:mc-board-grow .6s cubic-bezier(.2,.7,.2,1) var(--d) both}
+.mc-board-bar i{min-width:5px;height:100%;transition:filter .15s}
+.mc-board-bar .is-closed{background:#15803d}.mc-board-bar .is-open{background:#e0a400}.mc-board-bar .is-calc{background:#c2410c}
+.mc-board-do{min-height:44px;padding:0 10px;border:0;border-radius:10px;background:#8a5a00;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:transform .15s,filter .15s}
+.mc-board-do.is-calc{background:#c2410c}
+.mc-board-do:hover{filter:brightness(1.1);transform:translateX(2px)}
+.mc-board-state{justify-self:end;padding-right:10px;font-size:14px;font-weight:700;color:#4b5861;text-align:right}
+.mc-board-state.is-closed{color:#166534}
+@keyframes mc-board-grow{from{transform:scaleX(0)}}
+@keyframes mc-board-in{from{opacity:0;transform:translateY(4px)}}
+@container mc-next (min-width:820px){.mc-next-body{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.mc-board-bar>span,.mc-board-rows li{animation:none}.mc-board-do,.mc-board-tab,.mc-board-rows li{transition:none}.mc-board-do:hover{transform:none}}
 /* Los pasos del mes: hechos en verde, el que toca resaltado, los que faltan en gris. Cada uno abre su tarea. */
-.mc-steps{list-style:none;margin:12px 0 16px;padding:0;display:flex;gap:0;align-items:stretch}
+.mc-steps{list-style:none;margin:4px 0 0;padding:0;flex:1 1 auto;min-width:0;display:flex;gap:0;align-items:stretch}
 .mc-steps li{flex:1 1 0;min-width:0;position:relative}
 .mc-steps li+li::before{content:"";position:absolute;top:17px;right:calc(50% + 22px);width:calc(100% - 44px);height:3px;border-radius:2px;background:#d5dde0}
 .mc-steps li.is-done+li::before{background:#15803d}
@@ -60,19 +79,30 @@
 .mc-next-step[data-tone="todo"] .is-current .mc-step-dot{background:#c2410c;border-color:#c2410c;box-shadow:0 0 0 5px rgba(194,65,12,.18)}
 .mc-next-step[data-tone="wait"] .is-current .mc-step-dot{background:#5b6673;border-color:#5b6673;box-shadow:0 0 0 5px rgba(91,102,115,.18)}
 .is-current .mc-step-label{font-weight:800}
-@media (max-width:560px){.mc-step-label{font-size:12px}.mc-step-dot{width:30px;height:30px}.mc-steps li+li::before{top:14px;right:calc(50% + 19px);width:calc(100% - 38px)}}
+@media (max-width:560px){.mc-step-dot{width:32px;height:32px}.mc-steps li+li::before{top:15px;right:calc(50% + 19px);width:calc(100% - 38px)}}
 /* Carga: líneas que laten en vez de un texto quieto. */
 .mc-next-skeleton{display:grid;gap:10px;margin-top:12px}
 .mc-next-skeleton span{height:16px;border-radius:8px;background:linear-gradient(90deg,#e3ebe9 25%,#f2f6f5 45%,#e3ebe9 65%);background-size:300% 100%;animation:mc-next-shimmer 1.4s linear infinite}
 @keyframes mc-next-shimmer{from{background-position:100% 0}to{background-position:0 0}}
-.mc-board-more{margin-top:10px}
-.mc-board-more summary{cursor:pointer;font-weight:600;color:#14766d;padding:8px 0;font-size:.95rem}
-.mc-board-more[open] summary{margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){.mc-next-skeleton span{animation:none}.mc-step-dot{transition:none}}
 /* Contra el mes anterior: flecha y porcentaje. No es bueno ni malo subir o bajar, así que no usa verde/rojo. */
 .mc-delta{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;background:#e6eef5;color:#27496b;white-space:nowrap}
 .mc-delta.is-same{background:#eceff1;color:#4b5861}
-.mc-board-vs{display:block;margin-top:6px}
-.mc-board-kpi:first-child .mc-delta{background:rgba(255,255,255,.18);color:#fff}
 /* Con los pasos del mes arriba, las seis tarjetas fijas de «Ciclo del mes» repiten lo mismo: se ocultan (siguen en «¿Qué querés hacer?»). */
 body:has(.mc-next-step .mc-steps) .own-summary-cycle{display:none}
+/* Según el ancho de la tarjeta (no de la ventana). Va al final para mandar sobre lo de arriba. */
+@container mc-next (min-width:700px){.mc-next-body.is-solo{grid-template-columns:minmax(0,1fr)}.is-solo .mc-next-main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 24px;align-items:center}.is-solo .mc-next-actions{grid-column:2;grid-row:1/3;margin:0}}
+@container mc-next (max-width:560px){
+.mc-board-rows{max-height:430px;overscroll-behavior:auto}
+.mc-board-rows li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px}
+.mc-board-bar{grid-column:1/-1;grid-row:2}
+.mc-board-name{padding:2px 4px}.mc-board-name b{white-space:normal}.mc-board-name .mc-delta{display:none}
+.mc-board-do{min-width:112px}.mc-board-tabs{flex:1 1 100%}.mc-board-tab{flex:1 1 auto;padding:0 6px;font-size:14.5px}
+.mc-board-kpis:not(.is-one) .mc-board-who{display:none}.mc-board-kpis{grid-template-columns:auto auto;justify-content:space-between;column-gap:12px;padding-right:4px}.mc-board-kpi strong{font-size:17px}.mc-board-kpi.is-net strong{font-size:25px}
+/* En el teléfono, los seis pasos ocupan todo el ancho, con el nombre sólo del que toca; «Actualizar» queda como ↻ junto al título. */
+.mc-next-head{display:block;position:relative}
+.mc-next-refresh{position:absolute;right:-6px;top:calc(100% + 6px);width:44px;padding:0;font-size:0}.mc-next-refresh::before{content:"↻";font-size:22px;line-height:1}
+.mc-next-body h3{padding-right:40px}
+.mc-step{grid-template-columns:100%;padding:0 0 4px;min-height:44px;align-content:start}.mc-step-dot,.mc-step-label{justify-self:center}.mc-step-label{max-width:none;overflow:visible;font-size:13px}
+li:not(.is-current)>.mc-step .mc-step-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
