@@ -2,6 +2,7 @@
 import * as M from './vivo-modelo.js';
 import { pantallasMas } from './vivo-mas.js';
 import { armarPreguntas } from './vivo-buscar.js';
+import { armarBienvenida, PUERTAS } from './vivo-bienvenida.js';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
 const espera = ms => new Promise(r => setTimeout(r, quieto ? 0 : ms)), ahora = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }), { pesos, corto } = M;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], PERIODO = M.mesEnCurso(new Date()), SIGUIENTE = M.mesMenos(PERIODO, -1), mes = p => `${MESES[Number(p.slice(5)) - 1]} de ${p.slice(0, 4)}`, cant = (n, uno, varios) => `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}`;
@@ -60,7 +61,7 @@ const NO_PUEDE = { marta: 'Marta ve cómo va el mes, no el sueldo de cada person
 function ir(v) { if (!puede(e.quien, v)) { avisar(NO_PUEDE[e.quien] ?? 'Esa pantalla es de quien trabaja acá: tocá a Carla, arriba.'); return; } e.vista = v; pintar(); $('#vista').focus({ preventScroll: true }); $('#vista').scrollTop = 0; }
 function pasarA(quien, v) { e.quien = quien; ir(v); avisar(`Ahora estás como ${GENTE[quien][0]}`); }
 function pintarMarco() {
-  $('#organismo').textContent = M.MUNICIPIO; $('#periodo').textContent = mes(PERIODO);
+  $('#organismo').textContent = M.MUNICIPIO; $('#periodo').replaceChildren(el('span', { clase: 'inventados' }, 'Datos inventados. '), el('u', {}, '¿Qué es esto?'));
   $('#gente').replaceChildren(...Object.entries(GENTE).map(([id, [n, d]]) => el('button', { type: 'button', 'aria-pressed': String(e.quien === id), title: `${n}: ${d.toLowerCase()}`, onclick: () => { e.quien = id; if (!puede(id, e.vista)) e.vista = ACCESO[id]?.[0] ?? 'tablero'; pintar(); avisar(`Ahora estás como ${n} ${{ pablo: 'Prepara, pero no aprueba lo propio.', sofia: 'Aprueba lo que preparó otra persona.', marta: 'Ve el tablero, sin nombres ni sueldos de nadie.', carla: 'Ve su recibo y sus licencias, nada más.' }[id]}`); } }, el('i', { 'aria-hidden': 'true' }, n[0]), el('span', {}, el('b', {}, n), d))));
   const item = id => { const [t, d, f] = VISTAS[id], x = f(); return el('button', { type: 'button', 'aria-current': e.vista === id ? 'page' : null, onclick: () => ir(id) }, ico(d), el('span', {}, t), x === 'ok' ? el('em', { clase: 'ok', 'aria-label': 'listo' }, '✓') : x ? el('em', {}, String(x)) : null); };
   $('#preguntar').hidden = e.quien === 'carla';   // quien trabaja ve sólo lo suyo: no consulta los datos del municipio
@@ -229,12 +230,15 @@ const GUION = [
   ['tablero', 'marta', 'Y la conducción ve todo el mes', 'Cuánto se gasta, en qué sector y qué falta. Sin nombres ni sueldos de nadie.', () => {}],
 ];
 function presentar(n) {
-  preguntas.cerrar(); if (n >= GUION.length) n = -1; const atras = n < paso; paso = n; const g = $('#guion'); document.body.classList.toggle('presenta', n >= 0); g.hidden = n < 0; if (n < 0) { $('#presentar').focus(); return; }
+  preguntas.cerrar(); const termino = n >= GUION.length; if (termino) n = -1; const atras = n < paso; paso = n; const g = $('#guion'); document.body.classList.toggle('presenta', n >= 0); g.hidden = n < 0; if (n < 0) { $('#presentar').focus(); if (termino) bienvenida.mostrar('fin'); return; }
   if (atras) { e = inicial(); GUION.slice(0, n + 1).forEach(x => x[4]()); } else GUION[n][4](); const [v, q, t, d] = GUION[n]; e.quien = q; e.vista = v; pintar(); $('#vista').scrollTop = 0;
   g.replaceChildren(el('div', { clase: 'puntos', 'aria-hidden': 'true' }, GUION.map((_, i) => el('i', { clase: i <= n ? 'on' : '' }))), el('div', { clase: 'dice', role: 'status' }, el('h2', {}, t), el('p', {}, d)), el('div', { clase: 'acciones' }, boton('Salir', () => presentar(-1), 'linea'), n > 0 && boton('Volver', () => presentar(n - 1), 'linea'), boton(n === GUION.length - 1 ? 'Terminar' : 'Seguir', () => presentar(n + 1), 'lima', { 'data-sigue': true }))); GUION[n][5]?.(); g.querySelector('[data-sigue]').focus({ preventScroll: true });
 }
 addEventListener('keydown', ev => { if (paso < 0 || ev.target.matches('input,select,textarea')) return; if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); presentar(paso + 1); } else if ((ev.key === 'ArrowLeft' || ev.key === 'PageUp') && paso > 0) { ev.preventDefault(); presentar(paso - 1); } else if (ev.key === 'Escape') presentar(-1); });
 $('#presentar').addEventListener('click', () => presentar(0));
+// «¿Qué es esto?» se contesta primero. Después de la presentación, quien elige con quién entrar arranca de cero.
+const bienvenida = armarBienvenida({ caja: $('#bienvenida'), el, s, boton, gente: GENTE, personas: personas.length, pasos: GUION.length, presentar, entrar: (quien, v, deCero) => { if (deCero) e = inicial(); pasarA(quien, v); } });
+$('#lugar').addEventListener('click', () => bienvenida.mostrar());
 
 let anterior = '';
 function pintar() {
@@ -243,4 +247,4 @@ function pintar() {
   for (const n of v.querySelectorAll('[data-k]')) { if (misma) n.scrollTop = corrido.get(n.dataset.k) ?? 0; else n.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' }); } v.scrollTop = misma ? v.scrollTop : 0;
   if (foco) { const i = v.querySelector(`[data-foco=${foco}]`); i?.focus({ preventScroll: true }); i?.setSelectionRange(donde, donde); } else if (misma && ruta >= 0) v.querySelectorAll('button,input')[ruta]?.focus({ preventScroll: true });
 }
-$('#organismo').textContent = M.MUNICIPIO; requestAnimationFrame(() => setTimeout(() => { pintar(); if (new URLSearchParams(location.search).has('presentar')) presentar(0); }));
+$('#organismo').textContent = M.MUNICIPIO; requestAnimationFrame(() => setTimeout(() => { pintar(); const q = new URLSearchParams(location.search), puerta = PUERTAS.find(p => p.id === q.get('como')); if (q.has('presentar')) presentar(0); else if (puerta) pasarA(puerta.id, puerta.va); else bienvenida.mostrar(); }));
