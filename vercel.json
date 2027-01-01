@@ -148,6 +148,10 @@
       "destination": "/demo.html"
     },
     {
+      "source": "/vivo",
+      "destination": "/vivo.html"
+    },
+    {
       "source": "/juridica",
       "destination": "/juridica-registro.html"
     },

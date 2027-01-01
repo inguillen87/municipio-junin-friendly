@@ -43,3 +43,37 @@ export async function acreditacionExcel(filas) {
   h.autoFilter = `A5:E${fin}`; h.views = [{ state: 'frozen', ySplit: 5, showGridLines: false }]; h.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   return libro.xlsx.writeBuffer();
 }
+
+/** Recibos de «MuniControl en vivo»: una hoja por persona. Datos inventados, sin validez. */
+export function recibosPdf({ organismo, periodo, filas }) {
+  const p = new jsPDF({ unit: 'mm', format: 'a4', compress: true }), M = 18, A = 210, W = A - 2 * M;
+  for (const [n, t] of [['Titulo', TITULO], ['Texto', TEXTO], ['Fuerte', FUERTE]]) { p.addFileToVFS(n + '.ttf', t); p.addFont(n + '.ttf', n, 'normal'); }
+  const letra = (f, t, c) => { p.setFont(f, 'normal'); p.setFontSize(t); p.setTextColor(...c); }; p.setProperties({ title: 'Recibos de ejemplo', creator: 'MuniControl' });
+  filas.forEach((f, i) => {
+    if (i) p.addPage();
+    p.setFillColor(...TINTA); p.rect(0, 0, A, 46, 'F'); p.setFillColor(...TEAL); p.circle(A - 2, 2, 27, 'F'); letra('Titulo', 21, [255, 255, 255]); p.text('Recibo de sueldo', M, 22); letra('Texto', 11.5, [205, 221, 226]); p.text(`${organismo}, ${periodo}`, M, 32);
+    letra('Titulo', 17, TINTA); p.text(f.nombre, M, 62); letra('Texto', 11, GRIS); p.text(`Legajo ${f.legajo}, ${f.sector}. Convenio: ${f.convenio}.`, M, 69.5);
+    let y = 82; const bloque = (t, xs, total, color) => { letra('Titulo', 13, TINTA); p.text(t, M, y); y += 3.5; p.setDrawColor(...color); p.setLineWidth(0.7); p.line(M, y, A - M, y); for (const [a, b] of [...xs, ['Total', total]]) { y += 7.6; letra(a === 'Total' ? 'Fuerte' : 'Texto', 11, TINTA); p.text(a, M, y); letra('Fuerte', 11, TINTA); p.text(pesos(b), A - M, y, { align: 'right' }); p.setDrawColor(226, 235, 232); p.setLineWidth(0.2); p.line(M, y + 2.5, A - M, y + 2.5); } y += 14; };
+    bloque('Haberes', f.haberes, f.bruto, TEAL); bloque('Descuentos', f.descuentos, f.totalDescuentos, [217, 80, 47]);
+    p.setFillColor(...LIMA); p.roundedRect(M, y - 5, W, 24, 5, 5, 'F'); letra('Fuerte', 12, TINTA); p.text('Neto a cobrar', M + 7, y + 9); letra('Titulo', 22, TINTA); p.text(pesos(f.neto), A - M - 7, y + 10, { align: 'right' });
+    letra('Fuerte', 9.5, ROJO); p.text('Ejemplo sin validez, con personas e importes inventados.', M, 283); letra('Texto', 9, GRIS); p.text(`Hoja ${i + 1} de ${filas.length}. MuniControl, una creación de Inmovar`, A - M, 283, { align: 'right' });
+  });
+  return p.output('arraybuffer');
+}
+
+/** Planilla con encabezado, filas y total con fórmula. `columnas`: [título, ancho, 'plata' | 'numero' | undefined]. Importes en centavos. */
+export async function planillaExcel({ titulo, bajada, hojas }) {
+  const libro = new ExcelJS.Workbook(); libro.creator = 'MuniControl'; libro.calcProperties.fullCalcOnLoad = true;
+  const pinta = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: hex(c) } }), letra = (size, c, bold) => ({ name: 'Calibri', size, bold, color: { argb: hex(c) } }), B = [255, 255, 255];
+  for (const { nombre, columnas, filas } of hojas) {
+    const h = libro.addWorksheet(nombre, { properties: { tabColor: { argb: hex(TEAL) } } }), n = columnas.length, L = i => h.getColumn(i + 1).letter; columnas.forEach((c, i) => { h.getColumn(i + 1).width = c[1]; });
+    for (let f = 1; f <= 3; f++) for (let c = 1; c <= n; c++) h.getCell(f, c).fill = pinta(TINTA); [34, 22, 9, 9, 26].forEach((a, i) => { h.getRow(i + 1).height = a; });
+    h.getCell('A1').value = titulo; h.getCell('A1').font = letra(20, B, true); h.getCell('A2').value = `${bajada}. Ejemplo sin validez, con datos inventados`; h.getCell('A2').font = letra(12, LIMA); for (const k of ['A1', 'A2']) h.getCell(k).alignment = { vertical: 'middle', indent: 1 };
+    const pone = (x, c, i, color, bold) => { x.font = letra(12, color, bold); x.alignment = { vertical: 'middle', horizontal: c[2] ? 'right' : 'left', indent: 1 }; if (c[2] === 'plata') x.numFmt = '"$" #,##0.00'; };
+    columnas.forEach((c, i) => { const x = h.getCell(5, i + 1); x.value = c[0]; pone(x, [c[0], c[1], c[2] && 'numero'], i, B, true); x.fill = pinta(TEAL); });
+    filas.forEach((f, k) => { const r = h.getRow(6 + k); r.height = 21; f.forEach((v, i) => { const x = r.getCell(i + 1); x.value = columnas[i][2] === 'plata' && v != null ? v / 100 : v; pone(x, columnas[i], i, TINTA, i === n - 1); if (k % 2) x.fill = pinta(CLARO); }); });
+    const fin = 5 + filas.length, t = h.getRow(fin + 1); t.height = 28; columnas.forEach((c, i) => { const x = t.getCell(i + 1); x.value = c[2] === 'plata' ? { formula: `SUM(${L(i)}6:${L(i)}${fin})`, result: filas.reduce((s, f) => s + (f[i] ?? 0), 0) / 100 } : i === 0 ? 'Total' : null; pone(x, c, i, TINTA, true); x.fill = pinta(LIMA); });
+    h.autoFilter = `A5:${L(n - 1)}${fin}`; h.views = [{ state: 'frozen', ySplit: 5, showGridLines: false }]; h.pageSetup = { paperSize: 9, orientation: n > 5 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  }
+  return libro.xlsx.writeBuffer();
+}

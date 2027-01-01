@@ -19,12 +19,12 @@ test('demo: los totales suman, y avisa sólo a quien cambió mucho', () => {
   assert.equal(pesos(91022400), '$ 910.224,00');
 });
 test('páginas públicas: no nombran organismos ni envían datos', () => {
-  for (const f of ['producto.html', 'demo.html', 'scripts/portada/demo-informes.mjs', 'manuales.html', 'scripts/portada/manuales.mjs', 'assets/landing/demo.js', 'assets/landing/landing.js']) assert.doesNotMatch(read(f), /jun[ií]n|mendoza|\bGRH\b|\bGAF\b/i, f);
-  assert.doesNotMatch(read('assets/landing/demo.js'), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|innerHTML\s*=.*nombre/);
+  for (const f of ['producto.html', 'demo.html', 'vivo.html', 'assets/landing/vivo.js', 'assets/landing/vivo-modelo.js', 'scripts/portada/demo-informes.mjs', 'manuales.html', 'scripts/portada/manuales.mjs', 'assets/landing/demo.js', 'assets/landing/landing.js']) assert.doesNotMatch(read(f), /jun[ií]n|mendoza|\bGRH\b|\bGAF\b/i, f);
+  for (const f of ['demo.js', 'vivo.js', 'vivo-modelo.js']) assert.doesNotMatch(read('assets/landing/' + f), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|innerHTML\s*=.*nombre/);
 });
 test('páginas públicas: ninguna dirección está repetida en vercel.json', () => {
   const { rewrites, redirects } = JSON.parse(read('vercel.json')), vistas = new Map();
   for (const { source, destination } of [...redirects, ...rewrites]) vistas.set(source, [...(vistas.get(source) || []), destination]);
-  for (const r of ['/', '/demo', '/guias', '/junin', '/manuales']) assert.equal(vistas.get(r)?.length, 1, r);
+  for (const r of ['/', '/demo', '/vivo', '/guias', '/junin', '/manuales']) assert.equal(vistas.get(r)?.length, 1, r);
   assert.deepEqual(vistas.get('/manuales'), ['/modulos.html']);
 });
