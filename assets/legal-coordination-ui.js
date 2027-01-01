@@ -49,7 +49,7 @@ export async function mountCoordination(host){
  function render(){host.replaceChildren();host.className='lf-shell lc-shell';host.setAttribute('aria-busy',String(busy));
   add(host,'p','JURÍDICA · RESPONSABLE Y PRÓXIMA ACTUACIÓN','lr-eyebrow');add(host,'h1','Coordinar seguimiento');
   const alert=add(host,'p',message,'lf-alert'+(error?' lf-error':''));alert.setAttribute('role','status');alert.setAttribute('aria-live','polite');
-  if(blocked){const a=add(host,'a','Volver al Registro','button');a.href='/juridica';return;}
+  if(blocked){const a=add(host,'a',p.size?'Volver al Registro':'Ir a la Agenda de seguimientos','button');a.href=p.size?'/juridica':'/internal-legal-followups.html';return;}
   if(data){add(host,'h2',data.followup.title,'lc-title');add(host,'p',`${FOLLOWUP_STATES[data.followup.status]} · Seguimiento r${data.followup.version} · Coordinación r${data.revision} · Norma v${data.followup.normVersion}`,'lf-note');
    const a=add(host,'a','Volver al seguimiento y su historial','button');a.href='/internal-legal-followups.html?'+new URLSearchParams({norma:data.followup.normId,version:String(data.followup.normVersion),seguimiento:id});}
   add(host,'p','Coordinación interna del área. No cambia la norma, el estado del seguimiento, permisos, haberes ni plazos legales. No envía notificaciones.','lf-boundary');
@@ -92,7 +92,7 @@ export async function mountCoordination(host){
  const beforeUnload=e=>{if(draft||pending){e.preventDefault();e.returnValue='';}};
  const hide=()=>{alive=false;wipe();host.replaceChildren();};
  window.addEventListener('beforeunload',beforeUnload);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
- if(p.size!==1||p.getAll('seguimiento').length!==1||!followupId(id)){blocked=true;say('La referencia al seguimiento no es válida. Abrí la coordinación desde su ficha.',true);render();return;}
+ if(p.size===0){blocked=true;say('La coordinación se abre desde cada seguimiento. Elegí uno en la Agenda de seguimientos.');render();return;}if(p.size!==1||p.getAll('seguimiento').length!==1||!followupId(id)){blocked=true;say('La referencia al seguimiento no es válida. Abrí la coordinación desde su ficha.',true);render();return;}
  const gate=await globalThis.MuniControlCapabilityGate?.ready;if(!alive)return;
  if(!gate?.tenantCapabilities?.has('legal.norm.read')){deny();return;}
  document.addEventListener('municontrol:capabilities-ready',e=>{if(!alive)return;const v=e.detail?.tenantCapabilities,caps=v instanceof Set?v:new Set(Array.isArray(v)?v:[]);wipe();busy=false;

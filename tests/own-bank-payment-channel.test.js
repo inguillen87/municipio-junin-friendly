@@ -39,11 +39,16 @@ test('a declared Transferencias varias destination is never silently included in
  assert.equal(createBankOutputTxt(r).recordCount,1);assert.equal(bankControlTables(await control(f)).detail.length,3);
  const csv=new TextDecoder().decode(createBankOutputCsv(r).bytes);assert.match(csv,/Canal de acreditación declarado/);assert.match(csv,/Transferencias varias/);assert.equal(csv.trimEnd().split('\r\n').length,3);
 });
-test('new explicit pending channel blocks the full TXT even if its row is outside the bank or jurisdiction',async()=>{
+test('a pending channel on an account of another bank does not block the Nación or Credicoop files',async()=>{
+ const f=bankOutputFixture(35),a=f.accounts.configuration.definition.accounts[34];a.cbu=syntheticCbu('0720001','0000000000035');extend(a,null);
+ const r=await prepareBankOutput(f.batch,f.accounts,{...f.profile,destinationScope:'nacion_ca'},f.closes);assert.ok(!r.issues.includes('PAYMENT_CHANNEL_UNKNOWN'));assert.equal(r.rows[34].selected,false);assert.match(r.rows[34].selectionReason,/Canal de acreditación pendiente/);
+ const c=await credicoop(f);assert.ok(!c.issues.includes('PAYMENT_CHANNEL_UNKNOWN'));
+});
+test('new explicit pending channel on a Nación or Credicoop account blocks the full TXT',async()=>{
  const f=bankOutputFixture(35);extend(f.accounts.configuration.definition.accounts[34],null);
  const r=await prepareBankOutput(f.batch,f.accounts,f.profile,f.closes);assert.equal(bankOutputPage(r,'no existe').filtered,0);assert.ok(r.issues.includes('PAYMENT_CHANNEL_UNKNOWN'));assert.equal(r.ready,false);assert.throws(()=>createBankOutputTxt(r));
  assert.equal(r.rows[34].selected,false);assert.match(r.rows[34].selectionReason,/Canal de acreditación pendiente/);
- const c=await credicoop(f);assert.ok(c.issues.includes('PAYMENT_CHANNEL_UNKNOWN'));assert.throws(()=>createCredicoopTxt(c));
+ f.accounts.configuration.definition.accounts[34].cbu=syntheticCbu('1910001','0000000000035');const c=await credicoop(f);assert.ok(c.issues.includes('PAYMENT_CHANNEL_UNKNOWN'));assert.throws(()=>createCredicoopTxt(c));
  assert.equal(bankControlTables(await control(f)).detail.length,36);
 });
 test('Credicoop direct-account output respects the separately declared channel and keeps exclusion reasons',async()=>{

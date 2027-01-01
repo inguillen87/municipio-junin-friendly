@@ -1,5 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {articleQuery,articleReference,filterArticles,selectedArticleText,sameArticleVersion} from '../../assets/legal-article-workspace.js';
+// Privacidad de la pestaña oculta: assets/page-privacy.js (cargado aparte por la página para no sumar peso a este paquete).
+const PAGE_PRIVACY_EVENT='municontrol:page-privacy',pageWithdrawn=()=>Boolean((globalThis as any).MuniControlPagePrivacy?.withdrawn());
 const PAGE_SIZE=10;
 function MatchText({text,ranges}:any){let at=0;const parts:any[]=[];for(const [start,end] of ranges){parts.push(text.slice(at,start),<mark key={start}>{text.slice(start,end)}</mark>);at=end;}parts.push(text.slice(at));return <>{parts}</>;}
 export function LegalArticleWorkspace({record,loadRecord,onDenied,disabled}:any){
@@ -7,8 +9,8 @@ export function LegalArticleWorkspace({record,loadRecord,onDenied,disabled}:any)
  const alive=useRef(true),lock=useRef(false),controller=useRef<AbortController|null>(null),heading=useRef<HTMLHeadingElement>(null);
  const rows=useMemo(()=>filterArticles(record,query),[record,query]),pages=Math.ceil(rows.length/PAGE_SIZE),visible=rows.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
  const occurrences=rows.reduce((n:any,r:any)=>n+r.matches,0),key=record.id+':'+record.version+':'+record.document.sha256;
- useEffect(()=>{alive.current=true;const hidden=()=>{if(document.hidden){controller.current?.abort();}};document.addEventListener('visibilitychange',hidden);
-  return()=>{alive.current=false;controller.current?.abort();document.removeEventListener('visibilitychange',hidden);};},[]);
+ useEffect(()=>{alive.current=true;const hidden=()=>{if(pageWithdrawn()){controller.current?.abort();}};document.addEventListener(PAGE_PRIVACY_EVENT,hidden);
+  return()=>{alive.current=false;controller.current?.abort();document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);};},[]);
  useEffect(()=>{const match=/^#articulo-([1-9][0-9]{0,2})$/.exec(location.hash),index=match?Number(match[1])-1:-1;
   if(index>=0&&record.metadata.articles[index]){setQuery('');setDraft('');setPage(Math.floor(index/PAGE_SIZE)+1);const t=setTimeout(()=>{if(!alive.current)return;const el=document.getElementById('articulo-'+(index+1));el?.scrollIntoView({block:'start'});el?.querySelector<HTMLElement>('h4')?.focus();},0);return()=>clearTimeout(t);}},[key]);
  function toggle(index:number){if(exporting||disabled)return;setSelected(old=>{if(old.includes(index))return old.filter(n=>n!==index);if(old.length>=30){setMessage('La selección admite hasta treinta artículos. Quitá uno antes de agregar otro.');return old;}return [...old,index];});}

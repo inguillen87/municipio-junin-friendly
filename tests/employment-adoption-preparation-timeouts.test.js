@@ -28,7 +28,7 @@ async function harness(){
  const listeners=new Map(),host=new Element(),field=k=>host.querySelector('[data-ap-'+k+']'),saved=new Map(),calls=[],deadlines=[],statuses=[],transportErrors=[];
  let now=0,plan=()=>({}),uuidCount=0,nextScope=null;
  const review=await sealAdoptionReview(mixedAdoptionRaw());
- const document={hidden:false,createElement:t=>new Element(t),createTextNode:v=>v,getElementById:()=>null,addEventListener:(k,fn)=>listeners.set(k,fn)};
+ const document={hidden:false,createElement:t=>new Element(t),createTextNode:v=>v,getElementById:()=>null,addEventListener:(k,fn)=>listeners.set(k,fn),dispatchEvent:e=>{listeners.get(e.type)?.(e);return true;}};
  for(const k of ['panel','form','pending','history','facts','jurisdiction-panel'])field(k).hidden=true;
  field('form').querySelectorAll=()=>['jurisdiction','reference','reason','confirm','send'].map(field);
  const advance=ms=>{now+=ms;for(const d of deadlines)if(now>=d.at&&!d.controller.signal.aborted)d.controller.abort(new DOMException('Virtual operation deadline','TimeoutError'));};
@@ -62,7 +62,7 @@ async function harness(){
  const fill=()=>{field('reference').value='Resolución enteramente sintética QA';field('reason').value='Propuesta sintética completa para comprobar transporte e idempotencia';field('confirm').checked=true;field('confirm').events.get('change')();};
  fill();
  const submit=async()=>{field('form').events.get('submit')({preventDefault(){}});await settle();};
- return{field,calls,saved,statuses,transportErrors,submit,click,fill,settle,grant,document,review,now:()=>now,uuidCount:()=>uuidCount,setPlan:p=>{plan=p;},async changedScope(){const raw=mixedAdoptionRaw();raw.scope.bindingId='10000000-1000-4000-8000-000000009999';nextScope=await sealAdoptionReview(raw);}};
+ return{privacy:()=>context.MuniControlPagePrivacy,field,calls,saved,statuses,transportErrors,submit,click,fill,settle,grant,document,review,now:()=>now,uuidCount:()=>uuidCount,setPlan:p=>{plan=p;},async changedScope(){const raw=mixedAdoptionRaw();raw.scope.bindingId='10000000-1000-4000-8000-000000009999';nextScope=await sealAdoptionReview(raw);}};
 }
 
 test('separate operation deadlines permit a fully fresh chain longer than thirty seconds with exactly one complete POST',async()=>{
@@ -104,8 +104,11 @@ test('another account prevents lookup; a municipality change after 404 prevents 
  h.grant();h.setPlan(()=>({}));await h.changedScope();const at=h.calls.length;await h.click('recover');assert.deepEqual(h.calls.slice(at).map(r=>r.kind),['access','attempt','access','bootstrap']);assert.equal(h.field('retry').disabled,true);assert.equal(h.field('reference').value,'');assert.equal(h.calls.filter(r=>r.kind==='post').length,1);assert.equal(h.saved.size,0);
 });
 
-test('hiding during a committed send aborts transport and withdraws fields while preserving the exact recoverable attempt',async()=>{
- const h=await harness();h.setPlan(row=>row.kind==='post'?{hide:true}:{});await h.submit();const original=h.calls.find(r=>r.kind==='post');
- assert.equal(h.saved.size,1);assert.equal(h.field('reference').value,'');assert.equal(h.field('reason').value,'');assert.equal(h.field('form').hidden,true);assert.doesNotMatch(h.field('status').textContent,/Propuesta completa guardada/);
- h.document.hidden=false;h.grant();assert.equal(h.field('pending').hidden,false);h.setPlan(()=>({}));await h.click('recover');assert.equal(h.calls.findLast(r=>r.kind==='attempt').key,original.key);assert.equal(h.calls.filter(r=>r.kind==='post').length,1);assert.equal(h.uuidCount(),1);assert.match(h.field('status').textContent,/Propuesta completa guardada/);
+test('hiding the tab during a committed send does not abort it: the receipt is shown, and only past the limit are the fields withdrawn',async()=>{
+ const h=await harness();h.setPlan(row=>row.kind==='post'?{hide:true}:{});await h.submit();
+ assert.equal(h.saved.size,1);assert.equal(h.calls.filter(r=>r.kind==='post').length,1);assert.equal(h.transportErrors.length,0,'el envío no se cortó');
+ assert.match(h.field('status').textContent,/Propuesta completa guardada/);assert.equal(h.privacy().withdrawn(),false);
+ h.privacy().configure({hiddenMs:0});assert.equal(h.privacy().withdrawn(),true);
+ assert.equal(h.field('reference').value,'');assert.equal(h.field('reason').value,'');assert.equal(h.field('form').hidden,true);assert.match(h.field('status').textContent,/estuvo oculta más de 0 segundos: por seguridad se retiraron los datos/);
+ assert.equal(h.calls.filter(r=>r.kind==='post').length,1);assert.equal(h.uuidCount(),1);
 });

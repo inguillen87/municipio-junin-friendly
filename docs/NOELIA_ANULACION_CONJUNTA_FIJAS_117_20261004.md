@@ -1,5 +1,7 @@
 # Revisión conjunta de anulaciones de novedades fijas
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento de M5.5: permite seleccionar varias novedades fijas aprobadas, revisar todos sus valores y proponer su anulación administrativa con un motivo común. La búsqueda y las páginas no recortan la selección. Incluye fichas propias de MuniControl y contratos históricos verificados, conservando su origen.
 
 El operador elige filas o todos los registros disponibles del filtro, abre la revisión completa y confirma que revisó el conjunto. Se comparan los diez campos de cada novedad contra la propuesta. Pendientes, identidades no verificadas y registros con límite de historial conservan su explicación y no pueden seleccionarse. Hasta 500 novedades por conjunto; superar ese límite nunca produce un conjunto parcial.

@@ -67,9 +67,9 @@ try {
     platformAssert(new URL(page.url()).searchParams.get('period') === '2026-08', 'browser report query at ' + width);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: path.join(output, `clean-routes-reports-${width}.png`) });
-    await page.goto(origin + '/inicio');
+    await page.goto(origin + '/junin');
     await page.locator('#dashboard').waitFor({ state: 'visible' });
-    assert.equal(new URL(page.url()).pathname, '/inicio');
+    assert.equal(new URL(page.url()).pathname, '/junin');
     assert.deepEqual(failures, [], 'all referenced assets load');
     assert.deepEqual(errors, [], 'no browser exceptions');
     await page.close();

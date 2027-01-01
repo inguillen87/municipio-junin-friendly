@@ -1,5 +1,7 @@
 # Maestro salarial propio · módulo 6
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Noelia necesita conceptos y escalas completos, con naturaleza, unidad, precisión, vigencia y respaldo municipal. El catálogo administrativo de encuadres y la activación de auxiliares88/90 publicada en #74 no representan ese maestro. Este incremento agrega un registro propio versionado, accesible desde Parámetros en la nómina existente.
 
 Permite preparar conceptos remunerativos, no remunerativos, retenciones, contribuciones y auxiliares, y valores de escala por convenio/clase. Cada fila declara su precisión de0a8decimales; es un límite de almacenamiento, no una escala salarial presumida. Los valores son cadenas decimales exactas: un valor ausente sigue siendo nulo y cero se informa expresamente. La clase/convenio debe existir en el catálogo de encuadres consultado. No se infieren identidades, importes, equivalencias, tasas o vigencias.

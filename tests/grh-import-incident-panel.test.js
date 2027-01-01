@@ -1,5 +1,6 @@
 // Executes the full panel with a minimal DOM double, real models/services and
 // synthetic SQL fixtures. This is integration coverage, not browser/layout QA.
+import {elapseHiddenLimit} from './helpers/page-privacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,10 +47,17 @@ for(const cause of ['file','concept','visibility','pagehide','revocation'])test(
  const h=await panel(t);await h.review();const release=h.hold(),download=h.download();
  if(cause==='file')h.q('file').onchange();
  if(cause==='concept')h.q('concept').oninput();
- if(cause==='visibility'){h.document.hidden=true;h.event('visibilitychange');}
+ if(cause==='visibility')h.hide();
  if(cause==='pagehide')h.dispose();
  if(cause==='revocation')h.event('municontrol:capabilities-ready',{tenantCapabilities:[]});
- release();await download;assert.equal(h.downloads.length,0);assert.equal(h.q('downloadIncidents').disabled,true);assert.equal(h.urls.size,0);
+ release();await download;
+ // Ocultar la pestaña no corta la descarga en curso: termina, y recién después vence el plazo y se retira la previa.
+ if(cause==='visibility'){assert.equal(h.downloads.length,1);elapseHiddenLimit(h.document);assert.equal(h.q('downloadIncidents').disabled,true);return;}
+ assert.equal(h.downloads.length,0);assert.equal(h.q('downloadIncidents').disabled,true);assert.equal(h.urls.size,0);
+});
+test('hiding the tab briefly keeps the verified preview and its download',async t=>{
+ const h=await panel(t);await h.review();assert.equal(h.hideBriefly(),false);assert.equal(h.q('downloadIncidents').disabled,false);
+ await h.download();assert.equal(h.downloads.length,1);
 });
 
 test('download during uncertain save preserves the exact retry body/key and one synthetic write',async t=>{
@@ -79,6 +87,6 @@ for(const cause of ['new-import','revocation','hidden'])test('saved-batch link i
  const h=await panel(t);await h.review();await h.q('saveButton').onclick();
  if(cause==='new-import')h.q('newButton').onclick();
  if(cause==='revocation')h.event('municontrol:capabilities-ready',{tenantCapabilities:[]});
- if(cause==='hidden'){h.document.hidden=true;h.event('visibilitychange');}
+ if(cause==='hidden'){assert.equal(h.hideBriefly(),false);assert.equal(h.q('savedBatchReview').hidden,false,'ocultar un rato conserva el enlace');h.hide();}
  assert.equal(h.q('savedBatchReview').hidden,true);assert.equal(h.q('savedBatchLink').href,undefined);
 });

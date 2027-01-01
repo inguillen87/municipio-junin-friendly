@@ -70,7 +70,7 @@ test('integrationQuality publica GRH disponible y marca las capas futuras como n
   assert.equal(payload.status, 'partial');
   assert.equal(payload.sourcePolicy.laborCore, 'GRH');
   assert.equal(payload.sourcePolicy.auxiliaryRegistry, 'PERSONAS');
-  assert.match(payload.sourcePolicy.rule, /GRH define el estado laboral/);
+  assert.match(payload.sourcePolicy.rule, /El estado laboral surge del legajo/);
   assert.match(payload.sourcePolicy.forbiddenJoin, /No unir GRH y PERSONAS por IDPERSONA/);
 
   assert.deepEqual(payload.workforceControl.administrative, {
@@ -157,7 +157,7 @@ test('integracion-datos.html consume el contrato interno sin cifras incrustadas'
   const html = await readFile(new URL('../integracion-datos.html', import.meta.url), 'utf8');
 
   assert.match(html, /resource=integrationQuality/i);
-  assert.match(html, /GRH es el núcleo laboral/);
+  assert.match(html, /Los legajos son el núcleo laboral/);
   assert.match(html, /PERSONAS es un padrón auxiliar/);
   assert.match(html, /No modifica el estado laboral/);
   assert.match(html, /response\.status === 401/);

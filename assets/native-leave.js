@@ -2,6 +2,7 @@ import {nativeLeaveUuid,nativeLeaveCommand,nativeLeaveSame,validateNativeLeaveBo
 import {nativeLeavePayload,nativeLeaveProfile,nativeLeaveAllocations,NATIVE_LEAVE_STATES,NATIVE_LEAVE_UNITS,NATIVE_LEAVE_POLICY_VERSION} from './native-leave-model.js';
 import {getTitleViCatalog,reasonPolicyMapping} from './mendoza-title-vi.js';
 import {assertNativeLeaveExportSame,nativeLeaveCsv,nativeLeaveXlsx} from './native-leave-export.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const API='/api/internal-native-leave',contexts=new Map(),active=new Set();
 const reasonCodes=['3','4','5','6','7','8','9','10','11','12','13','14','16','19','21','30','31','32','33','36'];
@@ -17,7 +18,7 @@ const civil=v=>v.split('-').reverse().join('/');
 const at=v=>new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'short'}).format(new Date(v));
 if(typeof window!=='undefined'){
  window.addEventListener('pagehide',()=>{for(const close of [...active])close();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const close of [...active])close();});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn())for(const close of [...active])close();});
  window.addEventListener('beforeunload',event=>{if([...contexts.values()].some(s=>s.pending)){event.preventDefault();event.returnValue='';}});
  document.getElementById('logoutButton')?.addEventListener('click',()=>{for(const close of [...active])close();});
 }
@@ -60,8 +61,10 @@ export function mountNativeLeave(host,{contractId,selfService=false}={}){
   if(draft?.entity)for(const key of ['reasonCode','durationUnit']){const n=$('[data-nleave-field="'+key+'"]');if(n)n.disabled=true;}
   if(draft?.kind==='profile'){const n=$('[data-nleave-field="entitledUnits"]');if(n)n.disabled=busy||!!pending||draft.values.mode!=='confirmed';}
  }
- async function request(url,options={}){
+ async function request(url,options={},attempt=0){
   const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{Accept:'application/json',...options.headers},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});let d;try{d=await r.json();}catch{throw issue('CONTRACT_INVALID',503);}
+  // A read that meets another operation on the same legajo (BUSY) is repeated a few times before showing an error.
+  const code=String(d?.code??'');if(r.status===409&&/BUSY$/.test(code)&&(!options.method||options.method==='GET')&&attempt<3){await new Promise(done=>setTimeout(done,400+600*attempt));if(controller.signal.aborted)throw new DOMException('Consulta descartada','AbortError');return request(url,options,attempt+1);}
   if(!r.ok||d?.ok!==true)throw issue(String(d?.code??'UNAVAILABLE').replace(/^NATIVE_LEAVE_/,''),r.status,typeof d?.error==='string'?d.error:null);return d.data??d;
  }
  async function authority(seq){
@@ -71,8 +74,15 @@ export function mountNativeLeave(host,{contractId,selfService=false}={}){
   if(state.actor&&state.actor!==actor){if(!state.pending){state.actor=null;state.scope=null;}clearVisible();throw issue('ACTOR_CHANGED',409);}
   state.actor=actor;authorityCaps=caps;
  }
+ // A read that meets another section's short lock (55P03/40001 → BUSY) is retried quietly; only a persistent conflict is shown.
+ async function readBootstrap(seq){
+  for(let attempt=0;;attempt++){
+   try{return await request(api+'?'+new URLSearchParams({resource:'bootstrap',contractId}));}
+   catch(error){if(error?.code!=='BUSY'||attempt>=3||!valid(seq))throw error;await new Promise(done=>setTimeout(done,350*(attempt+1)+Math.floor(Math.random()*200)));if(!valid(seq))throw new DOMException('Consulta descartada','AbortError');}
+  }
+ }
  async function fresh(seq){
-  const b=validateNativeLeaveBootstrap(await request(api+'?'+new URLSearchParams({resource:'bootstrap',contractId})),contractId);if(!valid(seq))throw new DOMException('Consulta descartada','AbortError');
+  const b=validateNativeLeaveBootstrap(await readBootstrap(seq),contractId);if(!valid(seq))throw new DOMException('Consulta descartada','AbortError');
   if(selfService&&(b.permissions.canProposeProfile||[...b.requests,...b.profileProposals].some(row=>row.canReview)))throw issue('CONTRACT_INVALID',503);
   if(state.scope&&state.scope!==b.scopeVersion){if(!state.pending){state.actor=null;state.scope=null;}clearVisible();throw issue('ACTOR_CHANGED',409);}
   state.scope=b.scopeVersion;bootstrap=b;return b;
@@ -142,13 +152,13 @@ export function mountNativeLeave(host,{contractId,selfService=false}={}){
   try{await authority(seq);await fresh(seq);if(!valid(seq))return;render();say(state.pending?'Hay un envío sin confirmar. Consultá su resultado.':'Consulta completa. Los saldos no implican cálculo de haberes.');}catch(error){if(valid(seq))failure(error);}finally{if(valid(seq)){busy=false;controls();drawRequests();}}
  }
  async function download(format){
-  if(busy||closed||state.pending||!bootstrap||draft||decision||document.hidden)return;
+  if(busy||closed||state.pending||!bootstrap||draft||decision||pageWithdrawn())return;
   const before=structuredClone(bootstrap),seq=++epoch;controller?.abort();controller=new AbortController();busy=true;controls();say('Verificando el registro completo antes de descargar…');
   try{
-   await authority(seq);const after=await fresh(seq);if(!valid(seq)||document.hidden)return;
+   await authority(seq);const after=await fresh(seq);if(!valid(seq)||pageWithdrawn())return;
    try{assertNativeLeaveExportSame(before,after,contractId);}catch(error){render();throw issue('REVIEW_CHANGED',409,error.message);}
    const at=new Date().toISOString(),bytes=format==='csv'?nativeLeaveCsv(after,contractId,at):nativeLeaveXlsx(after,contractId,at);
-   await new Promise(resolve=>setTimeout(resolve,0));if(!valid(seq)||document.hidden||state.pending)return;
+   await new Promise(resolve=>setTimeout(resolve,0));if(!valid(seq)||pageWithdrawn()||state.pending)return;
    const blob=new Blob([bytes],{type:format==='csv'?'text/csv;charset=utf-8':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),link=el('a');link.href=url;link.download='licencias-'+after.subject.legajo+'-'+at.slice(0,10)+'.'+format;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
    say('Registro completo descargado: '+after.requests.length+' solicitudes, sus decisiones y '+after.balances.length+' saldos.');
   }catch(error){if(valid(seq)){if(error.code==='REVIEW_CHANGED')say(error.message,true);else if([401,403].includes(error.status)||['CONTRACT_INVALID','ACTOR_CHANGED'].includes(error.code))failure(error);else say('No se pudo verificar el registro completo. No se descargó. Actualizá la consulta y volvé a intentar la descarga.',true);}}finally{if(valid(seq)){busy=false;controls();drawRequests();}}

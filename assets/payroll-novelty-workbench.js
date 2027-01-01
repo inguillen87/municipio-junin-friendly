@@ -1,5 +1,6 @@
 import './app-routes.js';
 import { createEmployeePicker } from './employee-picker.js';
+import { batchDecisionHint } from './payroll-novelty-batch-hint.js';
 import { noveltySelectionIssue } from './employee-picker-model.js';
 import { mountAttendancePreparte } from './attendance-preparte-panel.js';
 import { mountNoveltySheet } from './payroll-novelty-sheet.js';
@@ -19,6 +20,11 @@ import {mountMonthlyDecisions} from './payroll-monthly-decisions.js';
 import {mountMonthlyAnnul} from './payroll-monthly-annul.js';
 import {mountMonthlyCorrection} from './payroll-monthly-correction.js';
 import {mountOwnPayrollNovelties} from './own-payroll-novelties-panel.js';
+import {mountQuickApprovals} from './approvals-quick.js';
+import {mountSacPrepare} from './sac-prepare-panel.js';
+import {mountApproverBanner} from './novelty-approver-banner.js';
+import {attachConceptHelp,attachCostCenterHelp} from './code-name-help.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const API_URL = '/api/internal-payroll-novelties';
 const LOGIN_URL = globalThis.MuniControlRoutes.loginHref('novedades-nomina.html');
@@ -46,7 +52,7 @@ const TYPE_LABELS = Object.freeze({
 });
 const ISSUE_LABELS = Object.freeze({
   duplicate_business_key: 'Duplicada en el lote',
-  concept_not_observed: 'Concepto aún no observado en GRH publicado',
+  concept_not_observed: 'Concepto que todavía no aparece en los datos del sistema anterior (GRH)',
   cost_center_not_observed: 'Centro de costo aún no observado',
   movement_type_not_observed: 'Tipo de movimiento aún no observado',
   already_observed: 'Novedad ya observada en el período',
@@ -173,6 +179,8 @@ function applyMonthlyLocks() {
   monthlyCorrection?.update();
   byId('refreshButton').disabled = busy || Boolean(monthlyDecisions?.inFlight()) || Boolean(monthlyAnnul?.inFlight()) || Boolean(monthlyCorrection?.inFlight());
   renderPreparationGuide();
+  // Releasing a lock restores the snapshot taken while it was active; the clock pre-report recomputes its own controls.
+  if (!busy && !pendingWrite && !monthlyLocked()) attendancePreparte?.refreshAccess?.();
 }
 function renderPreparationGuide() {
   const help = byId('prepareHelp');
@@ -183,9 +191,9 @@ function renderPreparationGuide() {
     : !hasCapability('payroll.novelty.prepare') ? 'Este acceso no permite crear lotes.'
     : monthlyContractId && !monthlySubject ? 'Actualizá el vínculo elegido antes de validar la novedad.'
     : invalidEntryField ? 'Corregí el campo señalado y volvé a presionar Validar y previsualizar. Todavía no se guardó el lote.'
-    : !preparedDraft ? 'Paso 1: completá la carga y presioná Validar y previsualizar. Paso 2: revisá la previa para habilitar Crear lote trazable.'
-    : nativeSelected() && !nativeMonthlyReview.confirmed(preparedNativeReview) ? 'Revisá todos los datos de la previa y marcá la confirmación para habilitar Crear lote trazable.'
-    : 'Previa lista. Crear lote trazable guarda estas novedades en borrador; no calcula una liquidación ni genera un recibo nuevo.';
+    : !preparedDraft ? 'Paso 1: completá la carga y presioná Validar y previsualizar. Paso 2: revisá la previa para habilitar Guardar lote.'
+    : nativeSelected() && !nativeMonthlyReview.confirmed(preparedNativeReview) ? 'Revisá todos los datos de la previa y marcá la confirmación para habilitar Guardar lote.'
+    : 'Previa lista. Guardar lote deja estas novedades en borrador; no calcula una liquidación ni genera un recibo nuevo.';
   if (help.textContent !== text) help.textContent = text;
 }
 function clearEntryValidation() {
@@ -617,6 +625,15 @@ function stateClass(status) {
     ? status : 'unknown';
 }
 
+function appendBatchHint(host, batch) {
+  const hint = batchDecisionHint(batch, bootstrapState?.principal);
+  if (!hint) return;
+  const note = document.createElement('small');
+  note.className = 'batch-hint' + (hint.yours ? ' is-yours' : '');
+  note.textContent = hint.text;
+  host.appendChild(note);
+}
+
 function renderBatches() {
   const batches = monthlyDecisions && !readBlocked ? monthlyDecisions.view()
     : Array.isArray(bootstrapState?.batches) ? bootstrapState.batches : [];
@@ -625,7 +642,7 @@ function renderBatches() {
   byId('batchEmpty').hidden = batches.length > 0;
   byId('batchEmpty').textContent = bootstrapState?.batches?.length
     ? 'No hay lotes para este filtro. Cambiá la búsqueda o el estado; la selección completa se conserva.'
-    : 'Todavía no hay lotes visibles para esta sesión y binding certificado.';
+    : 'Todavía no hay lotes para mostrar con tu usuario en este municipio.';
   byId('batchTable').hidden = batches.length === 0;
   for (const batchValue of batches) {
     const batch = assertBatchContract(batchValue);
@@ -647,6 +664,7 @@ function renderBatches() {
     badge.className = `status ${stateClass(batch.status)}`;
     badge.textContent = batch.reasonCode === 'annulled_after_review' ? 'Anulado tras revisión' : batch.reasonCode === 'corrected_after_review' ? 'Corregido tras revisión' : STATE_LABELS[batch.status] || batch.status || 'Sin estado';
     status.appendChild(badge);
+    appendBatchHint(status, batch);
     tr.appendChild(status);
     const actionCell = document.createElement('td');
     if (hasCapability('payroll.novelty.nominal.read')) {
@@ -704,7 +722,7 @@ function renderBatchDetail(payload) {
   selectedBatchId = batch.id;
   const native = batch.contractVersion==='payroll-novelty-batch.v2';
   byId('detailExportNote').textContent = native
-    ? 'Excel y CSV de control: conservan la identidad del registro propio y los valores informados. No son una liquidación ni un formato homologado para importar en GRH.'
+    ? 'Excel y CSV de control: conservan la identidad del registro propio y los valores informados. No son una liquidación ni un archivo para cargar en otro sistema.'
     : 'Excel de revisión: conserva legajos, conceptos e importes como texto exacto para abrirlos sin pérdida de precisión. El CSV es la salida técnica de integración; no lo abras y vuelvas a guardar con Excel.';
   byId('detailTitle').textContent = `Lote ${String(batch.id).slice(0, 8).toUpperCase()}`;
   byId('detailState').textContent = batch.reasonCode === 'annulled_after_review' ? 'Anulado tras revisión' : batch.reasonCode === 'corrected_after_review' ? 'Corregido tras revisión' : STATE_LABELS[batch.status] || batch.status;
@@ -719,6 +737,7 @@ function renderBatchDetail(payload) {
   actions.replaceChildren();
   const commands = Array.isArray(batch.allowedCommands) ? batch.allowedCommands : [];
   byId('rejectReasonField').hidden = !commands.includes('reject');
+  appendBatchHint(actions, batch);
   for (const command of commands) actions.appendChild(createActionButton(batch, command));
   if (batch.canExport === true) {
     const excelButton = document.createElement('button');
@@ -734,7 +753,7 @@ function renderBatchDetail(payload) {
     csvButton.addEventListener('click', () => exportBatch(batch.id, 'csv'));
     actions.appendChild(csvButton);
   }
-  if (!actions.childElementCount) {
+  if (!actions.querySelector('button')&&!actions.querySelector('.batch-hint')) {
     const note = document.createElement('span');
     note.className = 'muted';
     note.textContent = 'No hay acciones habilitadas para esta sesión y estado.';
@@ -781,7 +800,7 @@ async function loadBootstrap({ quiet = false } = {}) {
     }
     if (payload.sourceFeatures?.attendancePreparte !== true) attendancePreparte?.clear();
     fixedNovelties?.setAccess({capabilities:[...capabilitySet(payload.principal)],principalKey:principalKey(payload.principal)});
-    byId('sessionScope').textContent = capabilityText(payload.principal);
+    byId('sessionScope').textContent = capabilityText(payload.principal); byId('sessionScope').title = byId('sessionScope').textContent;
     byId('entrySection').hidden = !canPrepare || !mayRestore;
     byId('readOnlySection').hidden = canPrepare;
     byId('maxRows').textContent = String(payload.limits.maxRows);
@@ -796,8 +815,8 @@ async function loadBootstrap({ quiet = false } = {}) {
     if ([...select.options].some(option=>option.value===current)) select.value=current;
     if (handoffRequiresPayrollTypeSelection&&!current) select.value='';
     if (nativeSelected()) select.value='monthly';
-    renderBatches(); renderMonthlySubject();
-    renderAgileRows();sheetEditor?.render();
+    renderBatches(); renderMonthlySubject(); revealReviewableLegacyBatches();
+    renderAgileRows();sheetEditor?.render();attendancePreparte?.refreshAccess?.();
     byId('pageContent').hidden=false;byId('loadingState').hidden=true;
     if (selectedBatchId && hasCapability('payroll.novelty.nominal.read')) await openBatch(selectedBatchId,{quiet:true});
     if (changed) showMessage('info','La sesión o el ámbito cambió','Se descartó el borrador de la sesión anterior. Elegí nuevamente la persona antes de preparar.');
@@ -805,19 +824,19 @@ async function loadBootstrap({ quiet = false } = {}) {
     if (!error.stale) {
       clearConsulted();
       byId('pageContent').hidden=false;byId('loadingState').hidden=true;
-      showMessage('error','No pudimos cargar novedades de nómina',errorMessage(error));
+      showMessage('error','No pudimos consultar los lotes anteriores',errorMessage(error));
     }
   } finally { if (!quiet) setBusy(false); }
 }
 
 async function openBatch(id, { quiet = false } = {}) {
-  if (readBlocked || document.hidden || !hasCapability('payroll.novelty.read') || !hasCapability('payroll.novelty.nominal.read')) return;
+  if (readBlocked || pageWithdrawn() || !hasCapability('payroll.novelty.read') || !hasCapability('payroll.novelty.nominal.read')) return;
   clearBatchDetail();
   const generation = detailReadVersion;
   if (!quiet) setBusy(true, 'Abriendo lote y auditoría…');
   try {
     const payload = await api(`${API_URL}?resource=detail&version=2&id=${encodeURIComponent(id)}`);
-    if (generation !== detailReadVersion || readBlocked || document.hidden) return;
+    if (generation !== detailReadVersion || readBlocked || pageWithdrawn()) return;
     if (payload?.data?.id !== id) throw Error('La respuesta corresponde a otro lote.');
     renderBatchDetail(payload);
   } catch (error) {
@@ -873,12 +892,12 @@ function transitionAttempt(batch, command) {
 }
 
 async function applyTransition(batch, command) {
-  if (pendingWrite || typeof monthlyLocked !== 'undefined' && monthlyLocked() || readBlocked || document.hidden || document.body.dataset.busy==='true'
+  if (pendingWrite || typeof monthlyLocked !== 'undefined' && monthlyLocked() || readBlocked || pageWithdrawn() || document.body.dataset.busy==='true'
       || batch !== reviewedBatch || selectedBatchId !== batch.id || !batch.allowedCommands.includes(command)) return;
   const generation = detailReadVersion, epoch = requestEpoch, scope = principalKey(bootstrapState.principal);
   const reason = byId('rejectReason').value;
   const stillCurrent = () => generation === detailReadVersion && epoch === requestEpoch
-    && !readBlocked && !document.hidden && reviewedBatch === batch && !pendingWrite;
+    && !readBlocked && !pageWithdrawn() && reviewedBatch === batch && !pendingWrite;
   let ready = false;
   setBusy(true,'Comprobando el lote completo y los permisos antes de decidir…');
   try {
@@ -1232,12 +1251,12 @@ async function prepare() {
       }
       if(JSON.stringify(fresh.limits)!==JSON.stringify(bootstrapState.limits)){invalidatePreparedDraft();showMessage('error','Cambió la preparación habilitada','Actualizá la consulta y revisá nuevamente la novedad.');return;}
       const subject=verifyMonthlyEmployee(await api(API_URL+'?resource=employee&version=2&contractId='+encodeURIComponent(review.subject.contractId)),review.subject.contractId);
-      if(epoch!==requestEpoch||readBlocked||document.hidden||preparedNativeReview!==review)return;
+      if(epoch!==requestEpoch||readBlocked||pageWithdrawn()||preparedNativeReview!==review)return;
       if(!sameNativeMonthlySubject(review.subject,subject)){monthlySubject=subject;byId('legajo').value=subject.legajo;invalidatePreparedDraft();renderMonthlySubject();showMessage('error','La persona o el vínculo cambió','Conservamos los datos de la novedad. Validá y revisá nuevamente antes de guardar.');return;}
       ready=true;
     }catch(error){if(!error.stale){monthlySubject=null;invalidatePreparedDraft();renderMonthlySubject();showMessage('error','No se pudo comprobar la preparación',errorMessage(error));}}
     finally{setBusy(false);}
-    if(!ready||epoch!==requestEpoch||readBlocked||document.hidden||preparedNativeReview!==review)return;
+    if(!ready||epoch!==requestEpoch||readBlocked||pageWithdrawn()||preparedNativeReview!==review)return;
   }
   pendingWrite={attempt:monthlyWriteAttempt({url:API_URL+(native?'?version=2':''),command:'prepare',payload:preparedDraft,key:preparedDraftKey,scopeKey:native?review.scopeKey:principalKey(bootstrapState.principal)}),uncertain:false,entryMode:preparedEntryMode,contractVersion:native?'payroll-novelty-batch.v2':'payroll-novelty-batch.v1',...(native?{reviewedSubject:review.subject}:{})};
   await sendPendingWrite();
@@ -1355,16 +1374,67 @@ function syncAmountEntry() {
   byId('amountArs').disabled=!policy.enabled||locked;
   byId('amountArs').required=policy.required;
   if(!policy.enabled)byId('amountArs').value='';
-  byId('amountPolicyHelp').textContent=forced?'Excepción forzada: exige importe, fundamento y segunda aprobación.':policy.enabled?'Importe informado manualmente. Se conserva su origen y revisión.':'Carga habitual por concepto y unidades. La valorización corresponde al motor de liquidación; no se presupone cero.';
+  byId('amountPolicyHelp').textContent=forced?'Importe forzado: necesita el importe, un motivo y la aprobación de otra persona.':policy.enabled?'Importe informado a mano. Se guarda con su origen y su revisión.':'Lo habitual es cargar concepto y unidades: el importe lo calcula la liquidación. Si no informás un importe, queda vacío; no se toma como cero.';
   applyMonthlyLocks();
 }
 
+function legacyNoveltyOperationPending() {
+  // Each tool seals pending before its mutating POST and retains it until an acknowledged or definitive outcome.
+  // busy/locked/inFlight also include GET, comparison and preview-only work; they do not identify an unconfirmed write.
+  return Boolean(pendingWrite)
+    || [monthlyDecisions, monthlyAnnul, monthlyCorrection].some(tool => Boolean(tool?.hasPending?.()));
+}
+
+function revealReviewableLegacyBatches() {
+  if (pageWithdrawn() || readBlocked || !['payroll.novelty.read','payroll.novelty.nominal.read','payroll.novelty.approve'].every(capability => hasCapability(capability))) return false;
+  const batches = Array.isArray(bootstrapState?.batches) ? bootstrapState.batches : [];
+  const reviewable = batches.some(batch => batch.status === 'submitted' && Array.isArray(batch.allowedCommands)
+    && batch.allowedCommands.some(command => command === 'approve' || command === 'reject'));
+  // Lotes esperando una decisión: se marca «Ver y cancelar lotes guardados» (o se abre, si la persona todavía no eligió).
+  if (reviewable) { globalThis.mcNoveltyAreaAttention?.('lotes'); byId('noveltyReferenceWorkspace').open = true; }
+  return reviewable;
+}
+
+// Links from «Pendientes de aprobación» land on the list itself: the page loads above it, so wait for the bootstrap.
+function revealBatchList() {
+  const section = byId('lotes'); if (!section) return;
+  byId('noveltyReferenceWorkspace').open = true;
+  requestAnimationFrame(() => {
+    section.scrollIntoView({ behavior: 'auto', block: 'start' });
+    section.classList.remove('is-arrived'); void section.offsetWidth; section.classList.add('is-arrived');
+    byId('batchesTitle')?.setAttribute('tabindex', '-1'); byId('batchesTitle')?.focus({ preventScroll: true });
+  });
+}
+
+function refreshNoveltyWorkspace() {
+  const reference = byId('noveltyReferenceWorkspace');
+  const ownPending = Boolean(ownBulkNovelties?.hasPending?.()), legacyPending = legacyNoveltyOperationPending();
+  if (ownPending && legacyPending) {
+    reference.open = true;
+    showMessage('info', 'Hay envíos pendientes en ambos espacios', 'Ambos intentos conservan su contenido y clave. No se actualizó ni reenvió ninguno: revisá y recuperá cada uno desde su espacio antes de iniciar otro envío.');
+    return;
+  }
+  // refresh only rechecks access and reads the own bootstrap; recovery/retry remains a separate explicit action.
+  if (ownPending) return ownBulkNovelties.refresh();
+  if (legacyPending) reference.open = true;
+  return reference.open ? loadBootstrap() : ownBulkNovelties?.refresh();
+}
+
+function keepPendingLegacyVisible(event) {
+  const disclosure = event.currentTarget;
+  if (disclosure.open || !legacyNoveltyOperationPending()) return;
+  disclosure.open = true;
+  showMessage('info', 'Hay una operación pendiente', 'Usá Detener o Recuperar según corresponda. Plegar no cancela la operación ni modifica el envío original.');
+}
+
 function initialize() {
+  attachConceptHelp(byId('conceptSourceId'));attachCostCenterHelp(byId('costCenterSourceId'));
   txtOptions = mountNoveltyTxtOptions(byId('bulkImportOptions'), ({encodingChanged}) => {
     invalidatePreparedDraft();
     if (encodingChanged) { byId('bulkSource').value='';byId('bulkFile').value='';showMessage('info','Codificación cambiada','Cargá nuevamente el archivo para decodificar sus bytes con la opción elegida.'); }
   });
   fixedNovelties = mountFixedNovelties(byId('fixedNovelties'), locked => {fixedLocked=locked;applyMonthlyLocks();});
+  {const host=byId('ownNativeBulkNovelties');if(host){const head=document.querySelector('#pageContent > .page-head');if(head){const callout=document.createElement('section');callout.id='para-aprobar';(document.querySelector('[data-novedades-tabs]')??head).after(callout);mountApproverBanner(callout);}const quick=document.createElement('section');quick.id='aprobar';host.before(quick);mountQuickApprovals(quick);const sac=document.createElement('section');sac.id='aguinaldo';host.before(sac);mountSacPrepare(sac);const doc=document.createElement('section');doc.id='docentes';host.before(doc);import('./docentes-enable-panel.js').then(m=>m.mountDocentesEnable(doc)).catch(()=>doc.remove());const dec=document.createElement('section');dec.id='diciembre';host.before(dec);import('./diciembre-2026-panel.js').then(m=>m.mountDecemberPrepare(dec)).catch(()=>dec.remove());const ag=document.createElement('section');ag.id='arraigo-garantia';host.before(ag);import('./arraigo-garantia-panel.js').then(m=>m.mountArraigoGarantia(ag)).catch(()=>ag.remove());const grh=document.createElement('section');grh.id='convivencia-grh';host.before(grh);import('./grh-coexistence-panel.js').then(m=>m.mountGrhCoexistence(grh)).catch(()=>grh.remove());const target=location.hash&&document.getElementById(location.hash.slice(1));if(target&&['aprobar','aguinaldo','docentes','diciembre','arraigo-garantia','convivencia-grh'].includes(target.id))requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));}}
   ownBulkNovelties = mountOwnPayrollNovelties(byId('ownNativeBulkNovelties'), locked => {if(ownBulkLocked!==locked){ownBulkLocked=locked;applyMonthlyLocks();}});
   employeePicker = createEmployeePicker({
     canUse: () => !pendingWrite && !monthlyContractId && document.body.dataset.busy !== 'true' && !byId('entrySection').hidden && hasCapability('payroll.novelty.prepare'),
@@ -1402,6 +1472,7 @@ function initialize() {
   attendancePreparte = mountAttendancePreparte(byId('attendancePreparte'), {
     canUse: () => !pendingWrite && !monthlyContractId && document.body.dataset.busy !== 'true' && !byId('entrySection').hidden &&
       hasCapability('payroll.novelty.prepare') && bootstrapState?.sourceFeatures?.attendancePreparte===true,
+    unavailableReason: () => hasCapability('payroll.novelty.prepare') && bootstrapState && bootstrapState.sourceFeatures?.attendancePreparte!==true ? 'source' : null,
     period: () => byId('periodMonth').value,
     payrollType: () => byId('payrollType').value,
     onDenied: error => { if(error.status===401){sheetEditor.clear();invalidatePreparedDraft();location.replace(LOGIN_URL);} },
@@ -1467,10 +1538,17 @@ function initialize() {
     externalLocked:()=>readBlocked || Boolean(pendingWrite) || Boolean(monthlyDecisions?.locked()) || Boolean(monthlyAnnul?.locked()) || document.body.dataset.busy==='true',
   });
   issuesPanel = mountNoveltyIssues(byId('noveltyIssuesPanel'));
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearConsulted();
-    else if (readBlocked) showMessage('info','Volvé a consultar para continuar','La vista se retiró al salir de la página. Actualizá para verificar el acceso; un envío pendiente conserva su contenido y clave.');
-  });
+  // Leaving the page withdraws what was consulted. Coming back, or opening this block while it is withdrawn, checks the access and
+  // reads it again by itself: nobody has to find «Actualizar» to get the screen back. It is only a read. An unconfirmed send keeps
+  // its content and key, and consulting or resending it stays an explicit action; with a send pending in both spaces nothing is
+  // read, as with «Actualizar».
+  const reconsult = () => {
+    if (pageWithdrawn() || !readBlocked) return;
+    if (ownBulkNovelties?.hasPending?.() && legacyNoveltyOperationPending()) return refreshNoveltyWorkspace();
+    return loadBootstrap({ quiet: true });
+  };
+  document.addEventListener(PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn()) clearConsulted(); else reconsult(); });
+  byId('noveltyReferenceWorkspace').addEventListener('toggle', event => { if (event.currentTarget.open) reconsult(); });
   window.addEventListener('pagehide', () => {
     clearConsulted();
     // A cached page can return with an uncertain request. Keep that exact attempt
@@ -1526,7 +1604,10 @@ function initialize() {
     const button = event.target.closest('button[data-agile-remove]');
     if (button) removeAgileRow(Number(button.dataset.agileRemove));
   });
-  byId('refreshButton').addEventListener('click', () => loadBootstrap());
+  byId('refreshButton').addEventListener('click', refreshNoveltyWorkspace);
+  const legacyDisclosures = new Set(['noveltyReferenceWorkspace', 'monthlyDecisions', 'monthlyAnnul', 'monthlyCorrection']
+    .map(id => byId(id)?.closest('details')).filter(Boolean));
+  for (const disclosure of legacyDisclosures) disclosure.addEventListener('toggle', keepPendingLegacyVisible);
   byId('logoutButton').addEventListener('click', logout);
   byId('closeDetail').addEventListener('click', () => {
     selectedBatchId = null;
@@ -1536,9 +1617,23 @@ function initialize() {
   byId('forced').addEventListener('change',syncAmountEntry);
   syncAmountEntry();
   updateMode();
-  if (!requestedMonthlyContract && !hasRequestedBatch) consumePayrollNoveltyHandoff();
-  loadBootstrap().then(()=> {
+  const handoffRestored = !requestedMonthlyContract && !hasRequestedBatch && consumePayrollNoveltyHandoff();
+  // The native daily workspace has its own access and full bootstrap. A legacy read must not block it.
+  byId('pageContent').hidden=false;byId('loadingState').hidden=true;
+  if (requestedMonthlyContract || hasRequestedBatch || handoffRestored) byId('noveltyReferenceWorkspace').open=true;
+  // Shortcuts open a folded section (and the sections around it) and bring it into view.
+  for (const jump of document.querySelectorAll('[data-novelty-jump]')) jump.addEventListener('click', () => {
+    const target = byId(jump.dataset.noveltyJump); if (!target) return;
+    for (let node = target; node; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
+    target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    target.querySelector('summary')?.focus({ preventScroll: true });
+  });
+  // Owner decision 2026-11-05: the own roster and batches load on open and again when the page becomes visible.
+  const ownAutoRefresh=()=>{if(!pageWithdrawn()&&!ownBulkNovelties?.hasPending?.())ownBulkNovelties?.refresh();};
+  ownAutoRefresh();document.addEventListener(PAGE_PRIVACY_EVENT,ownAutoRefresh);
+  loadBootstrap({ quiet: true }).then(()=> {
     if (hasRequestedBatch) return openRequestedBatch();
+    if (['#lotes','#monthlyDecisions'].includes(location.hash)) revealBatchList();
     if (requestedMonthlyContract && CONTRACT_UUID.test(requestedMonthlyContract)) return chooseMonthlySubject(requestedMonthlyContract);
     if (requestedMonthlyContract) showMessage('error','El enlace no identifica un vínculo válido','Volvé a abrir la ficha de la persona y usá Preparar novedad mensual.');
   });

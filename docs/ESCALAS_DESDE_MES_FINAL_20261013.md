@@ -1,5 +1,7 @@
 # Escalas nuevas desde una vigencia finalizada
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El maestro salarial permite preparar un período nuevo sobre una escala cuyo mes final ya está declarado. Conserva íntegra la escala anterior, sus importes, fechas y respaldo; agrega únicamente las escalas seleccionadas con el nuevo importe exacto y el mes final indicado expresamente.
 
 En **Nómina → Parámetros → Maestro salarial propio**, preparar la nueva versión y abrir el aumento por porcentaje:

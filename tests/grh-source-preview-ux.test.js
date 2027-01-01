@@ -25,7 +25,7 @@ test('Nómina expone una previsualización privada claramente separada de import
   assert.match(html, /no persiste el archivo ni el resultado/);
   assert.equal((html.match(/assets\/grh-source-preview\.js/g) || []).length, 1);
   assert.match(html, /No se pudieron consultar las corridas de nómina/);
-  assert.match(html, /Las herramientas estructurales independientes permanecen visibles y conservan sus propios controles de acceso/);
+  assert.match(html, /No se muestran importes de referencia\. Las tareas de MuniControl siguen disponibles con sus propios permisos/);
 });
 
 function validPayload(overrides = {}) {

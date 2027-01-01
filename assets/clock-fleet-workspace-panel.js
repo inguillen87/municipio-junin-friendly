@@ -1,6 +1,7 @@
 import {assertClockWorkspace,workspaceRows,workspaceSummary,workspaceCsv,WORKSPACE_STATES} from './clock-fleet-workspace-model.js';
 import {clockFleetSites} from './clock-fleet-model.js';
 import {attendancePointLabel} from './attendance-point-label.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 export function mountClockWorkspace(panel){
  if(panel.dataset.mounted==='true')return;panel.dataset.mounted='true';panel.classList.add('fleet-workspace');
  const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(cls)e.className=cls;return e;},fmt=n=>n===null?'Sin verificar':new Intl.NumberFormat('es-AR').format(n);
@@ -21,7 +22,7 @@ export function mountClockWorkspace(panel){
  const result=el('p','','fleet-count');result.dataset.workspace='count';result.setAttribute('role','status');
  const error=el('p','','fleet-error');error.setAttribute('role','alert');error.dataset.workspace='error';error.hidden=true;
  const partial=el('p','','fleet-note');partial.dataset.workspace='partial';partial.setAttribute('role','status');partial.hidden=true;
- const cards=el('div',null,'fleet-cards'),tableWrap=el('div',null,'workspace-table-scroll');cards.dataset.workspace='cards';tableWrap.dataset.workspace='table';tableWrap.tabIndex=0;tableWrap.setAttribute('role','region');tableWrap.setAttribute('aria-label','Control del parque de relojes');tableWrap.hidden=true;
+ const cards=el('div',null,'fleet-cards'),tableWrap=el('div',null,'workspace-table-scroll');cards.dataset.workspace='cards';cards.dataset.mcPager='6';cards.dataset.mcPagerNoun='relojes';cards.dataset.mcPagerSearch='off';tableWrap.dataset.workspace='table';tableWrap.tabIndex=0;tableWrap.setAttribute('role','region');tableWrap.setAttribute('aria-label','Control del parque de relojes');tableWrap.hidden=true;
  const cuts=el('p','','fleet-count');cuts.dataset.workspace='cuts';const exported=el('p','','fleet-count');exported.dataset.workspace='exported';exported.setAttribute('role','status');
  const autoLabel=el('label',null,'workspace-auto'),auto=el('input');auto.type='checkbox';auto.dataset.workspace='auto';autoLabel.append(auto,document.createTextNode('Actualizar cada minuto mientras no esté leyendo un detalle'));
  panel.append(head,summary,note,breakdown,form,result,error,partial,cards,tableWrap,cuts,exported,autoLabel);
@@ -61,7 +62,7 @@ export function mountClockWorkspace(panel){
   const bytes=new Uint8Array(length);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}const {ok,...v}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(ok!==true)throw Error('RESPONSE');return assertClockWorkspace(v);
  }
  async function read(){
-  if(!state.active||state.denied||state.busy||document.hidden)return null;
+  if(!state.active||state.denied||state.busy||document.hidden||pageWithdrawn())return null;
   if(Date.now()-state.lastAttempt<3000){exported.textContent='Esperá unos segundos entre consultas.';return null;}
   state.lastAttempt=Date.now();state.busy=true;error.hidden=true;exported.textContent='';state.controller?.abort();const c=new AbortController(),gen=++state.generation;state.controller=c;controls();
   try{const v=await fetchData(c.signal);if(gen!==state.generation||c.signal.aborted||!state.active)return null;state.data=v;render();map();return v;}
@@ -71,13 +72,15 @@ export function mountClockWorkspace(panel){
  async function exportControl(){const options={search:state.search,state:state.filter};const v=await read();if(!v)return;if(options.search!==state.search||options.state!==state.filter){exported.textContent='Cambió el filtro. Repetí la exportación.';return;}
   const bytes=workspaceCsv(v,options),url=URL.createObjectURL(new Blob([bytes],{type:'text/csv;charset=utf-8'})),a=el('a');a.href=url;a.download='parque-relojes-'+v.checkedAt.slice(0,10)+'.csv';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exported.textContent=fmt(workspaceRows(v,options).length)+' equipos exportados con ambos cortes. Sin datos nominales ni horas pagables.';
  }
- function schedule(){clearTimeout(state.timer);if(state.active&&!state.denied&&auto.checked&&!document.hidden)state.timer=setTimeout(()=>{if(panel.contains(document.activeElement)||panel.querySelector('details[open]')||search.value.trim()!==state.search){schedule();return;}read();},60000);}
+ function schedule(){clearTimeout(state.timer);if(state.active&&!state.denied&&auto.checked&&!document.hidden&&!pageWithdrawn())state.timer=setTimeout(()=>{if(panel.contains(document.activeElement)||panel.querySelector('details[open]')||search.value.trim()!==state.search){schedule();return;}read();},60000);}
  function start(){if(state.active||state.denied)return;state.active=true;panel.hidden=false;read();}
  function stop(){state.active=false;state.generation++;state.controller?.abort();clearTimeout(state.timer);state.busy=false;state.data=null;state.search=search.value='';state.filter=filter.value='all';auto.checked=false;error.hidden=true;exported.textContent='';render();map();panel.hidden=true;}
  form.addEventListener('submit',e=>{e.preventDefault();state.search=search.value.trim();render();});filter.addEventListener('change',()=>{state.filter=filter.value;render();});auto.addEventListener('change',schedule);
  document.addEventListener('mc:attendance-ready',start);document.getElementById('logoutButton')?.addEventListener('click',stop);window.addEventListener('pagehide',stop);
  window.addEventListener('pageshow',e=>{if(e.persisted&&!state.denied)start();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){state.generation++;state.controller?.abort();state.busy=false;clearTimeout(state.timer);controls();}else schedule();});
+ /* Pestaña oculta: sólo se pausa el seguimiento automático; no se corta ni se borra nada. El retiro por privacidad llega por PAGE_PRIVACY_EVENT (page-privacy.js). */
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
+ document.addEventListener(PAGE_PRIVACY_EVENT,()=>{if(pageWithdrawn()){state.generation++;state.controller?.abort();state.busy=false;clearTimeout(state.timer);controls();}else schedule();});
  document.addEventListener('municontrol:capabilities-ready',e=>{if(e.detail?.tenantCapabilities&&!new Set(e.detail.tenantCapabilities).has('attendance.read')){state.denied=true;stop();}});
  new MutationObserver(()=>{if(['denied','checking'].includes(document.documentElement.dataset.mcCapabilityState)){state.denied=true;stop();}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-mc-capability-state']});
  render();if(document.getElementById('appShell')?.hidden===false)start();

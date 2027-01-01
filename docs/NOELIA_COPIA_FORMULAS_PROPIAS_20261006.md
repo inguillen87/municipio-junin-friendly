@@ -1,5 +1,7 @@
 # Módulo 6.4 · copiar una fórmula propia a varios convenios
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El módulo 6 original pide evitar repetir un cambio de fórmula convenio por convenio, por ejemplo para seguros o un bono fijo. Este recorrido trabaja con una regla declarada en el programa propio de MuniControl. Las expresiones archivadas de GRH requieren su homologación separada; no se traducen ni activan por esta copia.
 
 En Nómina → Reglas de cálculo → Preparar reglas, abrir **Copiar una fórmula a varios convenios**:

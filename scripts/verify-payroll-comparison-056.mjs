@@ -185,12 +185,13 @@ try {
   assert.equal(await rows().count(),10); await page.screenshot({ path: out + '/comparison-payroll-task-qa.png', fullPage:true });
   checks.push('Same fully functional comparison task is available in Nómina');
   await page.getByRole('tab',{name:'Comparar liquidaciones',exact:true}).focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
-  assert.equal(await page.getByRole('tab',{name:'Recibos propios',exact:true}).getAttribute('aria-selected'),'true');
-  await page.locator('#task-recibos').waitFor({state:'visible'}); assert.equal(await rows().count(),0);
-  await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+  // Menú por pasos (5 · Cerrar y recibos): cierre, recibos, reportes, comparar. Hacia arriba desde Comparar: Reportes y después Recibos.
   assert.equal(await page.getByRole('tab',{name:'Reportes',exact:true}).getAttribute('aria-selected'),'true');
-  await page.goBack(); await page.locator('#task-recibos').waitFor({state:'visible'});
+  await page.locator('#task-reportes').waitFor({state:'visible'}); assert.equal(await rows().count(),0);
+  await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
   assert.equal(await page.getByRole('tab',{name:'Recibos propios',exact:true}).getAttribute('aria-selected'),'true');
+  await page.goBack(); await page.locator('#task-reportes').waitFor({state:'visible'});
+  assert.equal(await page.getByRole('tab',{name:'Reportes',exact:true}).getAttribute('aria-selected'),'true');
   await page.goBack(); await openHistoricalComparison(); assert.equal(await $('[data-pc-result]').isVisible(),false);
   checks.push('Keyboard and browser-back traverse Comparar, Recibos propios and Reportes without reviving private comparison results');
   assert.deepEqual(errors,[]); checks.push('No unhandled JavaScript errors');

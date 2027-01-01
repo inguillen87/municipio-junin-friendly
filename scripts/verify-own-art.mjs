@@ -8,6 +8,7 @@ import {qaLiteral as q} from './lib/own-payroll-durable-qa.mjs';
 import {createOwnPeriodArtDaysHandler} from '../api/internal-own-art-days.js';
 import {createOwnArtReportHandler} from '../api/internal-own-art-report.js';
 import {prepareOwnArtReport,verifiedOwnArtSource} from '../assets/own-art-report-model.js';
+import {OWN_OSEP_GRH_MAPPING_DRAFT,prepareOwnOsepReport,renderOwnOsepReview} from '../assets/own-osep-report-model.js';
 import {ownArtCsv,ownArtXlsx} from '../assets/own-art-report-export.js';
 import {row as salaryRow} from '../tests/fixtures/native-salary-synthetic.js';
 import {rule,lit,policy} from '../tests/fixtures/own-payroll-synthetic.js';
@@ -50,7 +51,25 @@ export async function verifyOwnArt(options){
   setActor(qa.actors.checker);const ld=await api('liquidation',{query:{resource:'detail',id:run.id}});await api('liquidation',{expected:201,body:{runId:run.id,resultSha256:run.saved.resultSha256,scopeVersion:ld.scopeVersion,stateVersion:ld.stateVersion,command:'confirm',selection:{kind:'all',values:[]},reason:'Confirmación ART exclusivamente sintética QA',reviewConfirmed:true}});
   closeState=await api('close',{query:{resource:'detail',period,liquidationType:'monthly'}});const closed=await api('close',{expected:201,body:{period,liquidationType:'monthly',scopeVersion:closeState.scopeVersion,stateVersion:closeState.stateVersion,selection:{kind:'contracts',values:people.map(p=>p.contractId).sort()},command:'close',groupId:null,reason:'Cierre ART exclusivamente sintético QA',reviewConfirmed:true}});assert.equal(closed.snapshot.employeeCount,count);
   setActor(qa.actors.maker);const missing=prepareOwnArtReport(await verifiedOwnArtSource(await source()));assert.equal(missing.total,count);assert.equal(missing.canExport,false);assert.equal(missing.rows.find(r=>r.contracts.includes(people.at(-1).contractId)).workedDays,null);assert.throws(()=>ownArtXlsx(missing));ok(true,'a missing worked-days declaration on the last page blocks the whole actual-source Excel; nobody is omitted');
-  await approve(await prepare(people.at(-1),'23'));const complete=prepareOwnArtReport(await verifiedOwnArtSource(await source()));assert.equal(complete.total,count);assert.equal(complete.canExport,true);assert.equal(complete.salaryCents,String(BigInt(count)*10003n));assert.equal(complete.rows.find(r=>r.contracts.includes(people[0].contractId)).workedDays,'0');assert.ok(ownArtXlsx(complete).length>1000);assert.equal(ownArtCsv(complete).split('\r\n').length,count+2);ok(true,'real synthetic payroll, independent confirmation and close feed the complete exact 993+995 ART file without any GRH identity');
+  await approve(await prepare(people.at(-1),'23'));
+  const closedSource=await source();
+  const complete=prepareOwnArtReport(await verifiedOwnArtSource(closedSource));assert.equal(complete.total,count);assert.equal(complete.canExport,true);assert.equal(complete.salaryCents,String(BigInt(count)*10003n));assert.equal(complete.rows.find(r=>r.contracts.includes(people[0].contractId)).workedDays,'0');assert.ok(ownArtXlsx(complete).length>1000);assert.equal(ownArtCsv(complete).split('\r\n').length,count+2);ok(true,'real synthetic payroll, independent confirmation and close feed the complete exact 993+995 ART file without any GRH identity');
+  // OSEP consumes the same verified closure. Without a declared jurisdiction or
+  // documentary type, every participation stays visible and the review stays blocked.
+  const osep=await prepareOwnOsepReport(closedSource,{
+    scope:{period,types:['monthly'],jurisdictionCode:null},
+    mapping:OWN_OSEP_GRH_MAPPING_DRAFT,identityDeclarations:null,
+  });
+  assert.equal(osep.total,count);
+  assert.deepEqual(new Set(osep.rows.map(row=>row.contractId)),new Set(people.map(p=>p.contractId)));
+  assert.ok(osep.rows.every(row=>row.sources.some(s=>s.closeId===closed.id)));
+  assert.ok(osep.rows.every(row=>row.issues.some(issue=>issue.code==='DOCUMENT_TYPE_UNRESOLVED')));
+  assert.ok(osep.rows.every(row=>row.values.quotaCents===null));
+  assert.ok(osep.rows.every(row=>row.issues.some(issue=>issue.code==='AMOUNT_SOURCE_MISSING'&&issue.fieldId==='quotaCents')));
+  assert.equal(osep.totalsCents.quotaCents,null);
+  assert.equal(osep.officialSubmissionAllowed,false);
+  assert.throws(()=>renderOwnOsepReview(osep),{code:'OWN_OSEP_REVIEW_BLOCKED'});
+  ok(true,'OSEP preserves every native contract and its actual PostgreSQL close; missing 601 and document type prevent the 206-byte review');
   const facts=await db.run('SELECT to_jsonb(count(*)) FROM own_art_days_event');for(const mutation of["UPDATE own_art_days_event SET actor_label='invalid synthetic QA'",'DELETE FROM own_art_days_event','TRUNCATE own_art_days_event'])await assert.rejects(()=>sql(mutation),/ART_DAYS_IMMUTABLE/);assert.equal(await db.run('SELECT to_jsonb(count(*)) FROM own_art_days_event'),facts);ok(true,'owner UPDATE/DELETE/TRUNCATE cannot erase the declarations, approvals or correction history');
   // Deliberately contend on the disposable fixture relation. A busy result
   // must save nothing and preserve the exact body/key for an explicit re-send.

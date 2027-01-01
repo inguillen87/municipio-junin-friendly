@@ -147,6 +147,18 @@ export function preparePeriodClassification(preparation, definition, reason) {
 }
 
 const digest = async body => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salarySerialized(body))))].map(b => b.toString(16).padStart(2, '0')).join('');
+// Pending proposals for «Aprobar todo». Locating data only: deciding still reads the complete bootstrap and detail.
+export function periodClassificationPending(v) {
+ need(exact(v, ['version', 'proposals']) && v.version === 'own-period-classification-pending.v1' && Array.isArray(v.proposals) && v.proposals.length <= 500, 'No se verificó la lista de encuadres pendientes.', 'CONTRACT_INVALID');
+ const ids = new Set();
+ for (const p of v.proposals) {
+  need(exact(p, ['id', 'contractId', 'period', 'legajo', 'agreementCode', 'categoryCode', 'reason', 'authorLabel', 'createdAt', 'canReview']) && typeof p.canReview === 'boolean' && uuid(p.id) && uuid(p.contractId) && periodClassificationPeriod(p.period)
+   && (p.legajo === null || typeof p.legajo === 'string') && nullable(p.agreementCode, code) && nullable(p.categoryCode, code) && typeof p.reason === 'string' && typeof p.authorLabel === 'string' && typeof p.createdAt === 'string' && !ids.has(p.id),
+   'No se verificó un encuadre pendiente.', 'CONTRACT_INVALID');
+  ids.add(p.id);
+ }
+ return immutable(v);
+}
 export async function periodClassificationHash(v) { return digest(periodClassificationCommand(v)); }
 
 export async function createPeriodClassificationAttempt(v, key) {

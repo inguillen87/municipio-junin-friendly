@@ -1,5 +1,7 @@
 # Maestro salarial propio: carga completa desde CSV
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El módulo 6 permite preparar conceptos y escalas en un archivo, compararlos con el borrador completo y enviarlos por el circuito existente de revisión independiente. Elegir un CSV no guarda una propuesta ni calcula haberes.
 
 En Nómina → Parámetros → Maestro salarial propio:

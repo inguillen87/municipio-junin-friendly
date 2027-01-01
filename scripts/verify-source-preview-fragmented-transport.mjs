@@ -11,6 +11,9 @@ const output = process.argv[2]?.slice('--output='.length) || 'verification/payro
 fs.mkdirSync('verification/payroll-formula-transport', { recursive: true }); fs.mkdirSync(output);
 const source = fs.readFileSync('assets/grh-source-preview.js');
 assert.deepEqual(source, fs.readFileSync('public/assets/grh-source-preview.js'));
+// The module imports page-privacy.js (hidden-tab withdrawal); serve the shipped copy too.
+const privacySource = fs.readFileSync('assets/page-privacy.js');
+assert.deepEqual(privacySource, fs.readFileSync('public/assets/page-privacy.js'));
 const items = new Map(), cases = [];
 const definitions = [...['chunked', 'length'].flatMap(framing => Array.from({ length: 3 }, () => ({ kind: 'complete', framing }))),
   { kind: 'truncated', framing: 'length' }, { kind: 'oversize', framing: 'chunked' }, { kind: 'abort', framing: 'chunked' }];
@@ -18,6 +21,7 @@ const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   if (request.method === 'GET' && url.pathname === '/') return response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }).end('<!doctype html><title>Synthetic fragmented transport</title>');
   if (request.method === 'GET' && url.pathname === '/assets/grh-source-preview.js') return response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(source);
+  if (request.method === 'GET' && url.pathname === '/assets/page-privacy.js') return response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }).end(privacySource);
   const index = Number(url.searchParams.get('case')), item = items.get(index);
   if (!item || !/^\d+$/.test(url.searchParams.get('case') || '') || request.method !== 'POST') return response.writeHead(404).end();
   request.resume();

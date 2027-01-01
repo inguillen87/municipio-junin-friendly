@@ -1,5 +1,7 @@
 # M7: anulación por período y tipo
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En Nómina → **Anular período**, el revisor consulta todas las corridas propias calculadas del período y tipo elegidos. Selecciona legajos, reparticiones, convenios o todos los legajos actualmente confirmados. Búsqueda y páginas sólo filtran la revisión visible; el comando conserva el conjunto completo y sus totales exactos.
 
 Una única decisión registra, dentro de una transacción, los eventos individuales de todas las corridas afectadas y su comprobante consolidado. Conserva cada captura, fecha declarada, resultado, importe y decisión anterior. Las preparaciones sin confirmar y las versiones ya anuladas permanecen en el historial. No se presentan como liquidaciones vigentes ni se convierten en ceros.

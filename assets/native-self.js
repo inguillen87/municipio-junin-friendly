@@ -1,5 +1,6 @@
 import {nativeSelfView} from './native-self-model.js';
 import {mountNativeLeave} from './native-leave.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 
 const capsFor=auth=>auth?.authenticated===true&&Array.isArray(auth.access?.tenantCapabilities)?auth.access.tenantCapabilities:[];
 const ownRead=caps=>['actions.read','leave.request.self.read'].every(cap=>caps.includes(cap));
@@ -16,7 +17,7 @@ export async function mountNativeSelf(host,{auth}={}){
  title.textContent='Mis licencias';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  host.replaceChildren(title,status,help,content);host.hidden=false;
  const control={ownOnly:false,refresh,close};
- const valid=seq=>!closed&&seq===epoch&&host.isConnected&&!document.hidden;
+ const valid=seq=>!closed&&seq===epoch&&host.isConnected&&!pageWithdrawn();
  const clear=()=>{child?.close();child=null;content.replaceChildren();title.textContent='Mis licencias';};
  async function read(url){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(25000)])});let body;try{body=await response.json();}catch{throw error('No se pudo verificar la respuesta.');}if(!response.ok)throw error(body?.error||'Tu acceso cambió. Volvé a ingresar.',response.status);return body;}
  async function refresh(){
@@ -38,12 +39,12 @@ export async function mountNativeSelf(host,{auth}={}){
   }catch(failure){if(!valid(seq)||failure.name==='AbortError')return;clear();status.textContent=failure.message||'No se pudo abrir la consulta. Volvé a comprobar tu acceso.';if([401,403].includes(failure.status)){control.ownOnly=true;close(status.textContent);}else throw failure;}
  }
  function revoke(event){const raw=event.detail?.tenantCapabilities,caps=raw instanceof Set?[...raw]:raw;if(!Array.isArray(caps)||!ownRead(caps))close();}
- function hidden(){if(document.hidden)close();}
+ function hidden(){if(pageWithdrawn())close();}
  function close(message='Se retiraron los datos. Volvé a abrir el Centro de acciones para comprobar acceso.'){
   if(typeof message!=='string')message='Se retiraron los datos. Volvé a abrir el Centro de acciones para comprobar acceso.';
   if(closed)return;closed=true;epoch++;abort?.abort();clear();status.textContent=message;
-  document.removeEventListener('visibilitychange',hidden);document.removeEventListener('municontrol:capabilities-ready',revoke);window.removeEventListener('pagehide',close);document.getElementById('logoutButton')?.removeEventListener('click',close);
+  document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);document.removeEventListener('municontrol:capabilities-ready',revoke);window.removeEventListener('pagehide',close);document.getElementById('logoutButton')?.removeEventListener('click',close);
  }
- document.addEventListener('visibilitychange',hidden);document.addEventListener('municontrol:capabilities-ready',revoke);window.addEventListener('pagehide',close);document.getElementById('logoutButton')?.addEventListener('click',close);
+ document.addEventListener(PAGE_PRIVACY_EVENT,hidden);document.addEventListener('municontrol:capabilities-ready',revoke);window.addEventListener('pagehide',close);document.getElementById('logoutButton')?.addEventListener('click',close);
  try{await refresh();return control;}catch(failure){close();throw failure;}
 }

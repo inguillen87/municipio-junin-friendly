@@ -1,5 +1,7 @@
 # C2 · pantalla de cálculo, recuperación y detalle propios
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Implementado y probado localmente sobre el paquete construido. Sin instalación productiva, publicación ni aceptación municipal.
 
 La tarea **Calcular**, dentro de Nómina (`/nomina#calculo`), conecta la API de captura/resultado123 con una pantalla de producto. El período, tipo y alcance se eligen expresamente. La búsqueda de legajos conserva el selector existente y admite sólo altas propias de MuniControl; las reparticiones y convenios provienen del catálogo103. También permite seleccionar el conjunto completo de legajos propios elegibles. Una búsqueda o página de consulta nunca define la población del cálculo.

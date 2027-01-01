@@ -1,5 +1,7 @@
 # Módulo 4 · Asociaciones contables propias
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 La nómina incorpora **Asociaciones contables** como tarea propia. Permite conservar una matriz anual de conceptos y sus destinos, y las asociaciones de cada contrato municipal con institución y función. Una propuesta registra el conjunto completo; otra persona habilitada lo revisa y decide.
 
 ## Alcance funcional

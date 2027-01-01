@@ -1,5 +1,7 @@
 # Asistencia · revisión conjunta de asignaciones
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En **Tiempo y asistencia → Catálogo de asistencia**, filtrar asignaciones en borrador para enviar a revisión, o en revisión para aprobar/rechazar. Seleccionar las necesarias individualmente o con **Seleccionar asignaciones de esta página**. Cambiar de página o filtro conserva la selección completa. El límite es cien asignaciones; una página que lo exceda se rechaza entera, sin recorte. Contratos distintos no se deduplican por compartir legajo.
 
 **Revisar selección** permite elegir la acción y su fundamento. **Comparar decisiones** reconsulta el acceso y cada asignación. Todavía no escribe. La comparación muestra todos los destinatarios, fechas, revisiones/versiones y las configuraciones completas de turno, calendario y reglas; los valores exactos y sus unidades se conservan. Una configuración compartida se muestra una vez y cada asignación indica su referencia dentro de la comparación.

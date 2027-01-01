@@ -61,9 +61,9 @@ export async function verifyClassificationUseBrowser(h){
   await input.setInputFiles({name:'columnas-invalidas.csv',mimeType:'text/csv',buffer:Buffer.from(csv.replace('"nuevas_altas"','"importe"'))});await compare.click();
   await dialog.getByText('La cabecera no coincide. No se admiten columnas de empleados, importes o fórmulas.',{exact:true}).waitFor();assert.equal(await apply.isDisabled(),true);
   await input.setInputFiles({name:'encuadres-exclusivamente-sinteticos.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});await compare.click();await page.waitForFunction(()=>document.querySelector('[data-ec-file-apply]')?.disabled===false);
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   assert.equal(await input.inputValue(),'');assert.equal(await apply.isDisabled(),true);
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});((p)=>{document.dispatchEvent(new Event('visibilitychange'));if(!p)return;if(document.hidden){if(!p.busy())p.configure({hiddenMs:0});}else{p.reload();p.configure({hiddenMs:900000});}})(window.MuniControlPagePrivacy);});
   check(true,'hidden document withdraws the file and verified comparison without issuing a save');
   await dialog.getByLabel('Buscar código o descripción',{exact:true}).fill('10059');
   for(const width of[1440,390,320]){

@@ -1,5 +1,7 @@
 # Credicoop desde la nómina propia — 09/10/2026
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Nómina → Salida bancaria → Credicoop permite preparar el TXT de acreditación de 30 posiciones y descargar Excel/CSV de control. Parte de una emisión propia aprobada, cada cierre original y las cuentas propias aprobadas vigentes en la fecha declarada. No requiere un empleado en GRH ni archivos previamente calculados por ese sistema.
 
 El operador elige expresamente jurisdicción 42 o 55 y todas las cuentas, caja de ahorro o cuenta corriente. El CBU aprobado identifica el destino bancario 191; el tipo de cuenta procede del dato aprobado. La sucursal, cuenta y verificador deben estar declarados en el número aprobado como `SSS-NNNNNN-V`, con constancia y revisión independiente. No se extraen del CBU, del legajo o del nombre, ni se calcula un verificador no documentado. Una corrección se prepara en Cuentas bancarias, conservando el circuito de aprobación e historial existente.

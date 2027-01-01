@@ -1,0 +1,29 @@
+.own-office{color:#163e50;background:#fff;border:1px solid #cbdedc;border-top:4px solid #008278;border-radius:14px;padding:24px;font-size:15px;line-height:1.6;min-width:0;margin-top:24px}
+.own-office *{box-sizing:border-box}
+.own-office .office-eyebrow{font-size:11px;font-weight:800;color:#00766f;letter-spacing:1px;text-transform:uppercase;margin:0}
+.own-office h2{font-size:26px;margin:0 0 6px}
+.own-office h3{font-size:18px;margin:18px 0 6px}
+.own-office fieldset{min-width:0;border:1px solid #cbdedc;border-radius:8px;padding:16px;margin:14px 0}
+.own-office legend,.own-office label{font-weight:700}
+.own-office label{display:grid;gap:6px;margin:8px 0;flex:1 1 220px}
+.own-office label.office-check{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px}
+.own-office .office-row{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+.own-office .office-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}
+.own-office :is(input,select,textarea,button){font:inherit}
+.own-office :is(input,select,button){min-height:44px}
+.own-office :is(input:not([type=checkbox]),select,textarea){max-width:100%;width:100%;border:1px solid #9fbebc;border-radius:7px;padding:10px;background:#fff;color:inherit}
+.own-office input[type=checkbox]{width:22px;height:22px;min-height:0}
+.own-office button{padding:10px 15px;border:1px solid #9fbebc;border-radius:7px;background:#fff;color:#163e50;cursor:pointer;font-weight:700}
+.own-office button.office-primary{background:#007d75;color:#fff;border-color:#007d75}
+.own-office button:disabled{opacity:.5;cursor:not-allowed}
+.own-office :is(button,input,select,textarea,a,summary):focus-visible{outline:3px solid #a5660d;outline-offset:3px}
+.own-office [hidden]{display:none!important}
+.own-office [data-office-status]{padding:10px 14px;border-radius:7px;background:#eef6f5;border-left:4px solid #6aa9a3;font-weight:600}
+.own-office [data-office-status][data-state=ok]{background:#e9f6ee;border-left-color:#2c8a4e}
+.own-office [data-office-status][data-state=warn],.own-office [data-office-coverage][data-state=warn]{background:#fff6e5;border-left:4px solid #a5660d;padding:8px 12px;border-radius:7px}
+.own-office .office-hint{color:#48626c;font-size:14px;margin:6px 0}
+.own-office .office-what{margin:6px 0}
+.own-office details{border:1px solid #cbdedc;border-radius:8px;padding:6px 16px;margin:12px 0}
+.own-office summary{cursor:pointer;font-weight:800;font-size:17px;padding:8px 0}
+.own-office [data-office-missing]{margin:6px 0;padding-left:20px}
+@media(max-width:640px){.own-office{padding:16px}.own-office .office-row{display:grid;grid-template-columns:1fr}}

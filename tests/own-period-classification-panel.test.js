@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { mountOwnPeriodClassification } from '../assets/own-period-classification-panel.js';
 import * as model from '../assets/own-period-classification-model.js';
+import {hidePageBeyondLimit,hidePageBriefly,returnAndReload,elapseHiddenLimit} from './helpers/page-privacy.js';
 
 const id=n=>'aaaaaaaa-0000-4000-8000-'+String(n).padStart(12,'0');
 const sha=n=>String(n).repeat(64),version='own-period-classification.v1';
@@ -56,9 +57,9 @@ function harness(t){
  const edit=async(patch={})=>{for(const [key,value]of Object.entries({...definition(),...patch})){q(key).value=value??'';await q(key).emit('input');}q('reason').value=reason;await q('reason').emit('input');};
  const prepare=async(patch={})=>{await edit(patch);await q('prepare').emit('click');q('confirm').checked=true;await q('confirm').emit('change');};
  const proposal=async({canReview=true,patch={},current=true}={})=>{const p=state.boot.preparation,b=model.preparePeriodClassification(p,{...definition(),...patch},reason),s={id:id(21),requestSha256:await model.periodClassificationHash(b),baseVersion:b.baseVersion,sourceVersion:b.sourceVersion,classificationVersion:b.classificationVersion,reason:b.reason,createdAt:'2026-10-14T12:00:00Z',authorLabel:'Otra persona sintética QA',canReview,status:'pending',decision:null};state.boot.proposals=[s];state.detail={version,scopeVersion:p.scopeVersion,proposal:s,body:b,baseDefinition:null,source:p.source,classification:p.classification,current};};
- const hide=()=>{document.hidden=true;docEvents.dispatch('visibilitychange');},show=()=>{document.hidden=false;docEvents.dispatch('visibilitychange');};
+ const hide=()=>{hidePageBeyondLimit(document,docEvents.dispatch);},show=()=>{returnAndReload(document,docEvents.dispatch);},elapse=()=>elapseHiddenLimit(document);
  t.after(()=>{mounted.dispose();for(const [key,descriptor]of before)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];});
- return {root,q,state,requests,start,edit,prepare,proposal,hide,show,event:docEvents.dispatch,mounted,pickerOptions:()=>pickerOptions,receipt};
+ return {root,q,state,requests,start,edit,prepare,proposal,hide,show,elapse,event:docEvents.dispatch,mounted,pickerOptions:()=>pickerOptions,receipt};
 }
 
 test('explicit own selection, original codes and null dates begin blank; provenance does not supply vigency',async t=>{
@@ -98,8 +99,8 @@ test('correction recovers an existing original receipt instead of retiring the a
  const h=harness(t);await h.start();await h.prepare();h.state.postError={status:409,code:'PERIOD_CLASSIFICATION_SOURCE_CHANGED'};await h.q('send').emit('click');const first=h.requests.find(r=>r.method==='POST');h.state.missing=true;await h.q('recover').emit('click');h.state.missing=false;h.state.receipt=await h.receipt(JSON.parse(first.body).payload,first.headers['Idempotency-Key']);h.state.receipt.replayed=true;await h.q('correct').emit('click');assert.equal(h.q('receipt').hidden,false);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('new').hidden,false);assert.match(h.q('status').textContent,/original recuperado/);assert.equal(h.requests.filter(r=>r.method==='POST').length,1);
 });
 
-test('correction withdraws a late source and retains the attempt when visibility changes',async t=>{
- const h=harness(t);await h.start();await h.prepare();h.state.postError={status:422,code:'PERIOD_CLASSIFICATION_NO_CHANGES'};await h.q('send').emit('click');h.state.missing=true;await h.q('recover').emit('click');let release,entered;const started=new Promise(resolve=>entered=resolve);h.state.hold=async url=>{if(url.includes('resource=bootstrap')){entered();await new Promise(resolve=>release=resolve);}};const correcting=h.q('correct').emit('click');await started;h.hide();release();await correcting;assert.equal(h.q('content').hidden,true);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('correct').hidden,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,1);h.state.hold=null;h.show();await h.q('access').emit('click');await h.q('recover').emit('click');assert.equal(h.q('correct').hidden,false);
+test('a correction read in flight is not cut by hiding the tab; past the limit its view is withdrawn without sending anything',async t=>{
+ const h=harness(t);await h.start();await h.prepare();h.state.postError={status:422,code:'PERIOD_CLASSIFICATION_NO_CHANGES'};await h.q('send').emit('click');h.state.missing=true;await h.q('recover').emit('click');let release,entered;const started=new Promise(resolve=>entered=resolve);h.state.hold=async url=>{if(url.includes('resource=bootstrap')){entered();await new Promise(resolve=>release=resolve);}};const correcting=h.q('correct').emit('click');await started;h.hide();release();await correcting;h.elapse();assert.equal(h.q('content').hidden,true);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('correct').hidden,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,1);h.state.hold=null;h.show();await h.q('access').emit('click');assert.equal(h.requests.filter(r=>r.method==='POST').length,1,'la corrección terminada no reenvía nada');
 });
 
 test('correction retains the old declaration for comparison but does not apply it to a changed identity',async t=>{
@@ -114,17 +115,17 @@ test('correction rechecks permissions after its fresh source and attempt404 befo
  const h=harness(t);await h.start();await h.prepare();h.state.postError={status:409,code:'PERIOD_CLASSIFICATION_SOURCE_CHANGED'};await h.q('send').emit('click');h.state.missing=true;await h.q('recover').emit('click');const count=h.state.authCount;h.state.onAuth=async current=>{if(current===count+2)h.state.caps=h.state.caps.filter(c=>c!=='payroll.parameter.prepare');};await h.q('correct').emit('click');assert.equal(h.q('fields').disabled,true);assert.equal(h.q('content').hidden,true);assert.equal(h.q('previous').hidden,true);assert.equal(h.q('correct').hidden,true);assert.equal(h.requests.filter(r=>r.method==='POST').length,1);h.state.onAuth=null;h.state.caps=[...capList];await h.q('access').emit('click');await h.q('recover').emit('click');assert.equal(h.q('correct').hidden,false);
 });
 
-test('late bootstrap and late access responses cannot restore a hidden nominal view',async t=>{
- const h=harness(t);await h.start();let release,entered;const started=new Promise(resolve=>entered=resolve);h.state.hold=async()=>{entered();await new Promise(resolve=>release=resolve);};const pending=h.q('refresh').emit('click');await started;h.hide();release();await pending;assert.equal(h.q('content').hidden,true);assert.equal(h.q('subject').textContent,'No hay un legajo seleccionado.');assert.equal(h.q('provenance').textContent,'');h.show();assert.equal(h.q('access').hidden,false);
- let releaseAuth,authEntered;const authStarted=new Promise(resolve=>authEntered=resolve);h.state.onAuth=async()=>{authEntered();await new Promise(resolve=>releaseAuth=resolve);};const auth=h.q('access').emit('click');await authStarted;h.hide();releaseAuth();await auth;h.show();assert.equal(h.q('access').hidden,false);assert.equal(h.q('target').disabled,true);
+test('reads in flight finish while the tab is hidden; past the limit no nominal view remains',async t=>{
+ const h=harness(t);await h.start();let release,entered;const started=new Promise(resolve=>entered=resolve);h.state.hold=async()=>{entered();await new Promise(resolve=>release=resolve);};const pending=h.q('refresh').emit('click');await started;h.hide();release();await pending;h.elapse();assert.equal(h.q('content').hidden,true);assert.equal(h.q('subject').textContent,'No hay un legajo seleccionado.');assert.equal(h.q('provenance').textContent,'');h.show();assert.equal(h.q('access').hidden,false);
+ let releaseAuth,authEntered;const authStarted=new Promise(resolve=>authEntered=resolve);h.state.onAuth=async()=>{authEntered();await new Promise(resolve=>releaseAuth=resolve);};const auth=h.q('access').emit('click');await authStarted;h.hide();releaseAuth();await auth;h.elapse();h.show();assert.equal(h.q('access').hidden,false);assert.equal(h.q('target').disabled,true);
 });
 
-test('capture is withdrawn on hiding and restored only after the same context is rechecked',async t=>{
+test('capture is withdrawn when the tab stays hidden past the limit and restored only after the same context is rechecked',async t=>{
  const h=harness(t);await h.start();await h.edit();h.hide();assert.equal(h.q('startDate').value,'');assert.equal(h.q('reason').value,'');h.show();await h.q('access').emit('click');assert.equal(h.q('period').value,'2026-09');await h.q('refresh').emit('click');assert.equal(h.q('categoryCode').value,'007');assert.equal(h.q('startDate').value,'2020-02-29');assert.equal(h.q('reason').value,reason);h.state.boot.preparation.source.version=sha('7');await h.q('refresh').emit('click');assert.equal(h.q('startDate').value,'');assert.equal(h.q('reason').value,'');
 });
 
-test('a late receipt after visibility withdrawal stays undisplayed and recovers the same attempt',async t=>{
- const h=harness(t);await h.start();await h.prepare();let release,entered;const posted=new Promise(resolve=>entered=resolve);h.state.onPost=async()=>{entered();await new Promise(resolve=>release=resolve);};const sending=h.q('send').emit('click');await posted;const post=h.requests.find(r=>r.method==='POST');h.hide();release();await sending;assert.equal(h.q('receipt').hidden,true);assert.equal(h.q('content').hidden,true);h.state.receipt=await h.receipt(JSON.parse(post.body).payload,post.headers['Idempotency-Key']);h.state.receipt.replayed=true;h.show();await h.q('access').emit('click');await h.q('recover').emit('click');assert.equal(h.q('receipt').hidden,false);assert.match(h.q('status').textContent,/original recuperado/);assert.equal(h.requests.filter(r=>r.method==='POST').length,1);
+test('hiding the tab during a send does not cut it: the receipt is shown; past the limit it is withdrawn and the same attempt is recovered',async t=>{
+ const h=harness(t);await h.start();await h.prepare();let release,entered;const posted=new Promise(resolve=>entered=resolve);h.state.onPost=async()=>{entered();await new Promise(resolve=>release=resolve);};const sending=h.q('send').emit('click');await posted;const post=h.requests.find(r=>r.method==='POST');h.hide();release();await sending;assert.equal(h.q('receipt').hidden,false,'el envío en curso termina y muestra su comprobante');h.elapse();assert.equal(h.q('receipt').hidden,true);assert.equal(h.q('content').hidden,true);h.state.receipt=await h.receipt(JSON.parse(post.body).payload,post.headers['Idempotency-Key']);h.state.receipt.replayed=true;h.show();await h.q('access').emit('click');await h.q('recover').emit('click');assert.equal(h.q('receipt').hidden,false);assert.match(h.q('status').textContent,/original recuperado/);assert.equal(h.requests.filter(r=>r.method==='POST').length,1);
 });
 
 test('changed account and revoked capabilities retire fields and cannot replay an old send',async t=>{
@@ -154,4 +155,14 @@ test('capability withdrawal clears catalog options and a late decision detail ca
 
 test('panel markup has full comparison and mobile stacking without private persistence',()=>{
  const js=fs.readFileSync(new URL('../assets/own-period-classification-panel.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../assets/own-period-classification-panel.css',import.meta.url),'utf8');assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB/);assert.match(js,/data-classification-before/);assert.match(js,/data-classification-after/);assert.match(js,/aria-live="polite"/);assert.match(css,/@media\(max-width:620px\)/);assert.match(css,/min-height:46px/);assert.match(css,/grid-template-columns:minmax\(0,1fr\)/);
+});
+
+import { periodClassificationPending } from '../assets/own-period-classification-model.js';
+test('pending classification list for «Aprobar todo» is exact and locating only', () => {
+ const row = {id:'11111111-1111-4111-8111-111111111111',contractId:'22222222-2222-4222-8222-222222222222',period:'2026-11',legajo:'1199',agreementCode:'2',categoryCode:'51',reason:'Pasó al convenio 2',authorLabel:'Preparador',createdAt:'2026-11-30T23:00:00Z',canReview:true};
+ const ok = periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[row]});
+ assert.equal(ok.proposals[0].agreementCode,'2');
+ assert.throws(()=>periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[{...row,extra:1}]}));
+ assert.throws(()=>periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[{...row,canReview:'yes'}]}));
+ assert.throws(()=>periodClassificationPending({version:'own-period-classification-pending.v1',proposals:[row,row]}));
 });

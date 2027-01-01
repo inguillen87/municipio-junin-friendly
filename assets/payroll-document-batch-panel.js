@@ -3,6 +3,7 @@ import {payrollSourceReport,sourceReportTypeLabel} from './payroll-source-report
 import {mountDocumentCatalogFilters} from './payroll-document-catalog-filters.js';
 import {mountPayrollDocumentExport} from './payroll-document-export-panel.js';
 import {openPayrollDetail} from './payroll-detail-panel.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn,pageWithdrawnMessage} from './page-privacy.js';
 export const PAYROLL_BATCH_READ_POLICY=Object.freeze({deadlineMs:25000,retryDelaysMs:Object.freeze([150,450,900])});
 async function readBatchJson(response,limit,signal){
  if(!response.headers.get('content-type')?.includes('application/json')||!response.headers.get('cache-control')?.includes('no-store'))throw Error('La respuesta no pudo verificarse.');
@@ -128,15 +129,15 @@ export function mountPayrollDocumentBatch(host,{request=readPayrollBatch}={}){
  document.addEventListener('municontrol:capabilities-ready',changed);
  const authorization=window.MuniControlCapabilityGate?.ready??request('/api/internal-auth').then(p=>{if(p.authenticated!==true)throw Error('Sesión no válida');return p.access;});
  Promise.resolve(authorization).then(p=>{if(active)permissions(p);}).catch(()=>{if(active)permissions(null);});
- const hidden=()=>{if(document.hidden)clear('Aplicá nuevamente la selección al volver.');};
+ const hidden=()=>{if(pageWithdrawn())clear(pageWithdrawnMessage('Aplicá nuevamente la selección.'));};
  const exit=()=>{clear();active=false;};
  const resume=e=>{if(e.persisted)location.reload();};
- document.addEventListener('visibilitychange',hidden);
+ document.addEventListener(PAGE_PRIVACY_EVENT,hidden);
  window.addEventListener('pagehide',exit);window.addEventListener('pageshow',resume);
  controls();
  return {clear,destroy(){
   exit();document.removeEventListener('municontrol:capabilities-ready',changed);
-  document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',exit);
+  document.removeEventListener(PAGE_PRIVACY_EVENT,hidden);window.removeEventListener('pagehide',exit);
   window.removeEventListener('pageshow',resume);host.replaceChildren();
  }};
 }

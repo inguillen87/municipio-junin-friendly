@@ -12,6 +12,9 @@ fs.mkdirSync('verification/payroll-formula-transport', { recursive: true });
 fs.mkdirSync(out, { recursive: false });
 const source = fs.readFileSync('assets/grh-source-preview.js');
 assert.deepEqual(source, fs.readFileSync('public/assets/grh-source-preview.js'));
+// The module imports page-privacy.js (hidden-tab withdrawal); serve the shipped copy too.
+const privacySource = fs.readFileSync('assets/page-privacy.js');
+assert.deepEqual(privacySource, fs.readFileSync('public/assets/page-privacy.js'));
 const expected = { ok: true, synthetic: true, count: 2, padding: 'x'.repeat(2048) };
 const payload = Buffer.from(JSON.stringify(expected));
 const serverEvents = [];
@@ -20,6 +23,10 @@ const server = http.createServer((request, response) => {
   if (request.url === '/assets/grh-source-preview.js' && request.method === 'GET') {
     response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
     return response.end(source);
+  }
+  if (request.url === '/assets/page-privacy.js' && request.method === 'GET') {
+    response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
+    return response.end(privacySource);
   }
   if (request.url === '/' && request.method === 'GET') {
     response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' });

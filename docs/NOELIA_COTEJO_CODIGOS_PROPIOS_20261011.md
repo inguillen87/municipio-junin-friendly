@@ -1,5 +1,7 @@
 # Módulo 6: cotejo completo de códigos propios
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 En **Nómina → Reglas de cálculo**, abrir **Cotejar todos los códigos del maestro con las reglas**, elegir período y tipo, y revisar el conjunto completo. La consulta usa el maestro y programa aprobados recibidos por la API existente. No incorpora el borrador ni evalúa fórmulas.
 
 Por convenio y código distingue regla vigente, uso como entrada, valor auxiliar declarado, ausencia de ambas referencias, definición inactiva y vigencia fuera del período. Conserva códigos de conceptos y auxiliares separados, incluidos antecedentes con códigos auxiliares en el espacio antiguo. Las escalas son fuentes de entrada; se cuentan por separado y no se presentan como fórmulas faltantes. Sólo se consideran entradas usadas por reglas del mes y tipo elegido.

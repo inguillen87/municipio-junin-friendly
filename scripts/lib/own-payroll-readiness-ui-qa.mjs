@@ -37,12 +37,26 @@ export async function installOwnPayrollReadinessUiQa(db,qa){
  if(missing.count===0){const counts=await db.run('SELECT jsonb_build_object('+tables.map(name=>q(name)+',(SELECT count(*) FROM '+name+')').join(',')+')');assert.ok(Object.values(counts).every(n=>n===0),'Read row-type dependencies must remain empty');}
  return {installed:true,canonicalReadersVerified:true,existingSourcesPreserved:true,sourceSha256:createHash('sha256').update(source).digest('hex')};
 }
+// The roster reads every contract of the municipality in one pass through a function installed in production outside the
+// numbered migrations. Older fixtures get the same exact definition (pinned by hash), once, after their canonical readers.
+const ROSTER_BATCH='native_employee_roster_projection_batch_v1',ROSTER_BATCH_SHA256='3b27f0b7be40a279f9b63009f9a50cafdf2921aadaddf18a7ab839bec79a843e';
+export async function installOwnRosterBatchQa(db,qa){
+ requireQa(qa);const source=fs.readFileSync(new URL('../../tests/fixtures/own-collective-installed-roster.sql.txt',import.meta.url),'utf8');
+ assert.equal(createHash('sha256').update(source).digest('hex'),ROSTER_BATCH_SHA256,'QA_ROSTER_BATCH_SOURCE_CHANGED');
+ const present=await db.run(`SELECT jsonb_build_object('count',(SELECT count(*) FROM pg_proc WHERE pronamespace=${q(qa.schema)}::regnamespace AND proname=${q(ROSTER_BATCH)}))`);
+ assert.ok([0,1].includes(present.count),'QA_ROSTER_BATCH_AMBIGUOUS');if(present.count===1)return {installed:false,sourceSha256:ROSTER_BATCH_SHA256};
+ await db.run([relocate(source,qa),`REVOKE ALL ON FUNCTION ${qa.schema}.${ROSTER_BATCH}(jsonb) FROM PUBLIC`,`GRANT EXECUTE ON FUNCTION ${qa.schema}.${ROSTER_BATCH}(jsonb) TO municontrol_actions_runtime_app`].join(';')+";SELECT '{}'::jsonb");
+ return {installed:true,sourceSha256:ROSTER_BATCH_SHA256};
+}
 export function createOwnPayrollReadinessSql(db,qa){
  requireQa(qa);return {query:async(query,values)=>{
   const roster=noeliaCircuitRosterRead(query,values,qa.schema);if(roster)return await db.run(roster);
-  assert.ok(['SELECT public.native_employee_directory_snapshot_v1($1::jsonb) AS result','SELECT public.own_program_bootstrap_v1($1::jsonb) AS result'].includes(query),'QA_READINESS_QUERY_NOT_CANONICAL');
-  assert.ok(Array.isArray(values)&&values.length===1&&typeof values[0]==='string');
-  const statement=query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,n)=>{assert.equal(Number(n),1);return q(values[0]);});
+  // 312: la lectura del programa pide primero sólo las propuestas que conserva; sin esa función en el esquema QA, la de siempre.
+  const recent=query==='SELECT public.own_program_bootstrap_recent_v1($1::jsonb,$2::integer,$3::boolean) AS result';
+  assert.ok(recent||['SELECT public.native_employee_directory_snapshot_v1($1::jsonb) AS result','SELECT public.own_program_bootstrap_v1($1::jsonb) AS result','SELECT public.own_program_pending_v1($1::jsonb) AS result'].includes(query),'QA_READINESS_QUERY_NOT_CANONICAL');
+  assert.ok(Array.isArray(values)&&values.length===(recent?3:1)&&typeof values[0]==='string');
+  if(recent)assert.ok(Number.isSafeInteger(values[1])&&values[1]>=0&&typeof values[2]==='boolean');
+  const statement=query.replaceAll('public.',qa.schema+'.').replace(/\$(\d+)/g,(_,n)=>{assert.ok(Number(n)>=1&&Number(n)<=values.length);return Number(n)===1?q(values[0]):String(values[Number(n)-1]);});
   return [{result:await db.run(statement,true)}];
  }};
 }

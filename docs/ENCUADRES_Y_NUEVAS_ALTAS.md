@@ -1,5 +1,7 @@
 # Encuadres propios y nuevas altas
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 El catálogo conserva convenios, categorías, sectores y reparticiones que necesitan los contratos existentes y las referencias salariales. Cada opción de una versión nueva declara por separado si puede utilizarse para una nueva alta. Cerrar una opción para nuevas altas no cambia el contrato de una persona ni elimina su referencia salarial.
 
 En Personas, **Catálogo de encuadres** permite consultar, preparar cambios, comparar el conjunto completo y enviarlo a una persona diferente para su revisión. **Permite nuevas altas** es una declaración explícita. Una categoría no puede habilitarse si su convenio está cerrado. Las opciones agregadas comienzan cerradas; cambiar un código exige volver a declarar su uso.

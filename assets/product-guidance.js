@@ -28,14 +28,14 @@ export const SECTION_CATALOG = deepFreeze([
     id: 'personas', label: 'Personas', targetPath: '/internal-dashboard#legajos',
     purpose: 'Buscar legajos y consultar fichas laborales individuales con su trazabilidad disponible.',
     actions: ['buscar por apellido, número de legajo o documento', 'filtrar el directorio', 'abrir una ficha'],
-    limits: ['la ficha informa datos y evidencia; no modifica GRH ni resuelve por sí sola casos administrativos'],
+    limits: ['la ficha informa datos y evidencia; no resuelve por sí sola casos administrativos ni altera los datos históricos del sistema anterior (GRH)'],
     aliases: ['persona', 'personas', 'empleado', 'empleados', 'legajo', 'legajos', 'directorio'],
   },
   {
     id: 'acciones', label: 'Centro de acciones', targetPath: '/centro-acciones',
     purpose: 'Crear, enviar y resolver solicitudes administrativas con permisos explícitos, control de versión e historial inmutable.',
     actions: ['crear una solicitud de licencia', 'consultar la bandeja autorizada', 'enviar un borrador', 'revisar o decidir cuando la sesión tiene esa capacidad'],
-    limits: ['la aprobación siempre requiere una decisión humana autorizada', 'no calcula saldos, horas trabajadas ni impacto salarial sin libros y reglas homologados', 'una aprobación en MuniControl no implica aplicación automática en GRH o nómina'],
+    limits: ['la aprobación siempre requiere una decisión humana autorizada', 'no calcula saldos, horas trabajadas ni impacto salarial sin libros y reglas homologados', 'aprobar una solicitud no la aplica automáticamente en la liquidación'],
     aliases: ['acciones', 'centro de acciones', 'solicitud', 'solicitudes', 'tramite interno', 'licencia operativa', 'aprobar licencia'],
   },
   {
@@ -54,16 +54,16 @@ export const SECTION_CATALOG = deepFreeze([
   },
   {
     id: 'estructura', label: 'Estructura', targetPath: '/estructura',
-    purpose: 'Explorar asignaciones agregadas de organizaciones, sectores, cargos y catálogos de GRH.',
+    purpose: 'Explorar asignaciones agregadas de organizaciones, sectores, cargos y catálogos incorporados del sistema anterior (GRH).',
     actions: ['buscar una asignación', 'filtrar grupos activos o inactivos', 'alternar entre organizaciones, sectores y catálogos'],
-    limits: ['no presenta una jerarquía cuando GRH no informa relaciones parentales completas'],
+    limits: ['no presenta una jerarquía cuando los datos incorporados no informan relaciones parentales completas'],
     aliases: ['estructura', 'organigrama', 'organizacion', 'organizaciones', 'sector', 'sectores', 'cargo', 'cargos'],
   },
   {
     id: 'integracion', label: 'Integración', targetPath: '/integracion-datos',
-    purpose: 'Revisar la separación entre la autoridad laboral GRH y el enriquecimiento auxiliar de PERSONAS.',
+    purpose: 'Revisar cómo se vinculan los legajos con el padrón auxiliar PERSONAS, que sólo complementa identidad y territorio.',
     actions: ['consultar el control administrativo frente a la corrida', 'revisar coincidencias, ambigüedades y casos sin vínculo', 'leer reglas y límites del crosswalk'],
-    limits: ['PERSONAS no cambia estados laborales, liquidaciones ni bajas de GRH', 'la pantalla no confirma manualmente coincidencias ambiguas'],
+    limits: ['PERSONAS no cambia estados laborales, liquidaciones ni bajas de los legajos', 'la pantalla no confirma manualmente coincidencias ambiguas'],
     aliases: ['integracion', 'crosswalk', 'coincidencia', 'coincidencias', 'identidad', 'padron'],
   },
   {
@@ -77,12 +77,12 @@ export const SECTION_CATALOG = deepFreeze([
     id: 'novedades', label: 'Novedades de nómina', targetPath: '/novedades-nomina',
     purpose: 'Preparar novedades individuales o masivas, validarlas, enviarlas a aprobación y exportar únicamente los lotes aprobados.',
     actions: ['cargar una novedad individual', 'previsualizar un CSV de hasta 500 filas', 'enviar un lote a aprobación', 'aprobar, rechazar o cancelar según capacidades', 'exportar un lote aprobado'],
-    limits: ['la aprobación habilita exportación pero no calcula haberes', 'no escribe en GRH, calculo ni employment_movement', 'los legajos y capacidades se validan en el backend contra el binding certificado'],
+    limits: ['la aprobación habilita exportación pero no calcula haberes', 'cargar o aprobar novedades no liquida ni registra movimientos de personal', 'los legajos y los permisos se verifican en el servidor al guardar'],
     aliases: ['novedad', 'novedades', 'novedades de nomina', 'carga masiva', 'lote de novedades', 'importar novedades'],
   },
   {
     id: 'gestiones', label: 'Comparar gestiones', targetPath: '/gestion-comparativa',
-    purpose: 'Comparar dos períodos de gobierno con la misma cantidad de días, años de gestión y meses de nómina cerrada respaldados por GRH.',
+    purpose: 'Comparar dos períodos de gobierno con la misma cantidad de días, años de gestión y meses de nómina cerrada, sobre los datos históricos incorporados del sistema anterior (GRH).',
     actions: ['contrastar altas, bajas y balance registral', 'comparar años de gestión equivalentes', 'revisar eventos por contrato-mes cerrado', 'alternar sectores literales y la agrupación reversible de jardines'],
     limits: ['la gestión actual es parcial y no se anualiza ni proyecta', 'los eventos por 100 contrato-mes no son una tasa de ausentismo', 'el presupuesto aprobado está disponible en su módulo; la ejecución permanece pendiente de una fuente oficial'],
     aliases: ['gestion', 'gestiones', 'comparar gestiones', 'gestion anterior', 'gestion actual', 'periodos de gobierno'],
@@ -103,15 +103,15 @@ export const SECTION_CATALOG = deepFreeze([
   },
   {
     id: 'ausentismo', label: 'Ausentismo', targetPath: '/ausentismo-control',
-    purpose: 'Analizar eventos administrativos de ausencia de GRH por período, motivo y sector, con acceso autorizado a la ficha laboral.',
+    purpose: 'Analizar eventos administrativos de ausencia incorporados del sistema anterior (GRH) por período, motivo y sector, con acceso autorizado a la ficha laboral.',
     actions: ['filtrar un período verificable', 'comparar eventos y legajos alcanzados', 'revisar motivos y sectores', 'abrir el detalle de un evento en su ficha'],
-    limits: ['los días declarados por GRH no equivalen automáticamente a jornadas perdidas', 'sin turnos y fichadas actuales no existe una tasa de presentismo homologada'],
+    limits: ['los días declarados en el sistema anterior (GRH) no equivalen automáticamente a jornadas perdidas', 'sin turnos y fichadas actuales no existe una tasa de presentismo homologada'],
     aliases: ['ausentismo', 'ausencia', 'ausencias', 'evento de ausencia', 'eventos de ausencia'],
   },
   {
     id: 'licencias', label: 'Licencias normativas', targetPath: '/licencias-control',
-    purpose: 'Contrastar el Titulo VI de la Ley 5811 con la evidencia disponible en GRH y obtener referencias condicionadas, nunca una aprobacion automatica.',
-    actions: ['consultar reglas y fuentes oficiales', 'revisar conflictos entre motivos GRH y norma', 'obtener una referencia anual condicionada por legajo', 'identificar hechos y documentos faltantes'],
+    purpose: 'Contrastar el Titulo VI de la Ley 5811 con la evidencia histórica incorporada del sistema anterior (GRH) y obtener referencias condicionadas, nunca una aprobacion automatica.',
+    actions: ['consultar reglas y fuentes oficiales', 'revisar conflictos entre los motivos del sistema anterior (GRH) y la norma', 'obtener una referencia anual condicionada por legajo', 'identificar hechos y documentos faltantes'],
     limits: ['no calcula saldos vigentes ni autoriza licencias', 'horas trabajadas y presentismo no son calculables sin horarios, fichadas y calendario actuales', 'los casos medicos, sensibles o ambiguos requieren validacion humana'],
     aliases: ['licencias normativas', 'ley 5811', 'titulo vi', 'regimen de licencias', 'licencia anual', 'normativa de licencias'],
   },
@@ -166,9 +166,9 @@ export const TASK_CATALOG = deepFreeze([
     steps: ['Abrí Estructura.', 'Elegí Organizaciones, Sectores o Cargos y catálogos.', 'Usá la búsqueda y el filtro de situación para acotar los grupos.', 'Leé las definiciones de la vista antes de interpretar relaciones jerárquicas.'],
   },
   {
-    id: 'revisar_integracion', label: 'Revisar la integración GRH–PERSONAS', sectionId: 'integracion',
+    id: 'revisar_integracion', label: 'Revisar el vínculo de los legajos con PERSONAS', sectionId: 'integracion',
     aliases: ['revisar integracion', 'revisar crosswalk', 'ver coincidencias', 'casos ambiguos', 'sin coincidencia'],
-    steps: ['Abrí Integración.', 'Revisá primero el control de dotación y su estado de reconciliación.', 'Consultá la cobertura del crosswalk y separá coincidencias confirmadas, ambiguas y sin vínculo.', 'Leé las reglas y límites: PERSONAS sólo enriquece identidad y territorio; GRH conserva la autoridad laboral.'],
+    steps: ['Abrí Integración.', 'Revisá primero el control de dotación y su estado de reconciliación.', 'Consultá la cobertura del crosswalk y separá coincidencias confirmadas, ambiguas y sin vínculo.', 'Leé las reglas y límites: PERSONAS sólo enriquece identidad y territorio; no cambia legajos ni estados laborales.'],
   },
   {
     id: 'controlar_nomina', label: 'Controlar una corrida de nómina', sectionId: 'nomina',
@@ -183,17 +183,17 @@ export const TASK_CATALOG = deepFreeze([
   {
     id: 'revisar_ausentismo', label: 'Revisar los eventos de ausentismo', sectionId: 'ausentismo',
     aliases: ['revisar ausentismo', 'ver ausentismo', 'revisar ausencias', 'ver ausencias', 'consultar ausentismo'],
-    steps: ['Abrí Ausentismo desde el portal interno.', 'Elegí un período y, si corresponde, filtrá por motivo o sector.', 'Revisá por separado eventos, legajos alcanzados y días declarados por GRH.', 'Usá la bandeja para abrir la ficha laboral sin perder de vista la fuente y el corte.', 'No conviertas los valores en jornadas perdidas, productividad ni tasa de presentismo: esos indicadores no están homologados.'],
+    steps: ['Abrí Ausentismo desde el portal interno.', 'Elegí un período y, si corresponde, filtrá por motivo o sector.', 'Revisá por separado eventos, legajos alcanzados y días declarados en el sistema anterior (GRH).', 'Usá la bandeja para abrir la ficha laboral sin perder de vista la fuente y el corte.', 'No conviertas los valores en jornadas perdidas, productividad ni tasa de presentismo: esos indicadores no están homologados.'],
   },
   {
     id: 'revisar_licencias_normativas', label: 'Revisar una licencia con el Titulo VI', sectionId: 'licencias',
     aliases: ['revisar licencia', 'calcular licencia anual', 'ley 5811', 'titulo vi', 'regimen de licencias'],
-    steps: ['Abri Licencias normativas.', 'Confirma la version legal, la categoria de revista y el perfil municipal aplicable.', 'Busca el legajo si necesitas una referencia anual individual.', 'Lee por separado la escala legal, los eventos observados en GRH y los hechos faltantes.', 'No interpretes la referencia como saldo, aprobacion, diagnostico ni acto administrativo.'],
+    steps: ['Abri Licencias normativas.', 'Confirma la version legal, la categoria de revista y el perfil municipal aplicable.', 'Busca el legajo si necesitas una referencia anual individual.', 'Lee por separado la escala legal, los eventos históricos del sistema anterior (GRH) y los hechos faltantes.', 'No interpretes la referencia como saldo, aprobacion, diagnostico ni acto administrativo.'],
   },
   {
     id: 'comparar_gestiones', label: 'Comparar gestiones con períodos equivalentes', sectionId: 'gestiones',
     aliases: ['comparar gestiones', 'gestion actual versus anterior', 'comparar mandatos', 'año de gestion'],
-    steps: ['Abrí Comparar gestiones.', 'Confirmá el corte GRH y que ambas ventanas comparables tengan la misma cantidad de días.', 'Leé por separado altas, bajas y balance al grano legajo por empresa.', 'Compará los años de gestión; el año parcial sólo se contrasta contra igual cantidad de días.', 'Para ausencias usá eventos por 100 contrato-mes cerrados, nunca tasa de presentismo o productividad.', 'Alterná la vista literal y Jardines; la agrupación es analítica, reversible y no modifica GRH.'],
+    steps: ['Abrí Comparar gestiones.', 'Confirmá la fecha de corte de los datos del sistema anterior (GRH) y que ambas ventanas comparables tengan la misma cantidad de días.', 'Leé por separado altas, bajas y balance al grano legajo por empresa.', 'Compará los años de gestión; el año parcial sólo se contrasta contra igual cantidad de días.', 'Para ausencias usá eventos por 100 contrato-mes cerrados, nunca tasa de presentismo o productividad.', 'Alterná la vista literal y Jardines; la agrupación es analítica, reversible y no modifica los datos.'],
   },
   {
     id: 'revisar_presupuesto_aprobado', label: 'Revisar el presupuesto aprobado', sectionId: 'presupuesto',
@@ -213,21 +213,21 @@ export const TASK_CATALOG = deepFreeze([
 ]);
 
 export const GLOSSARY = deepFreeze([
-  { id: 'grh', label: 'GRH', aliases: ['grh'], definition: 'Base central y autoridad laboral de MuniControl para personas laborales, legajos, estructura y liquidación.', relatedSectionIds: ['personas', 'estructura', 'nomina', 'integracion'] },
-  { id: 'personas_auxiliar', label: 'PERSONAS', aliases: ['personas', 'padron personas', 'base personas'], definition: 'Padrón municipal auxiliar usado para enriquecer identidad, domicilios y territorio. No reemplaza GRH ni gobierna estados laborales.', relatedSectionIds: ['integracion', 'personas'] },
-  { id: 'crosswalk', label: 'Crosswalk de persona', aliases: ['crosswalk', 'tabla puente', 'vinculacion de identidad'], definition: 'Vínculo versionado entre identificadores originales de GRH y PERSONAS construido con evidencia de identidad; los casos ambiguos no se confirman automáticamente.', relatedSectionIds: ['integracion', 'calidad'] },
+  { id: 'grh', label: 'GRH', aliases: ['grh'], definition: 'Sistema anterior de personal y liquidación del municipio. MuniControl incorporó sus datos históricos hasta la fecha de corte y los conserva para consulta y comparación; el trabajo diario se hace en MuniControl.', relatedSectionIds: ['personas', 'estructura', 'nomina', 'integracion'] },
+  { id: 'personas_auxiliar', label: 'PERSONAS', aliases: ['personas', 'padron personas', 'base personas'], definition: 'Padrón municipal auxiliar usado para enriquecer identidad, domicilios y territorio. No reemplaza los legajos ni define estados laborales.', relatedSectionIds: ['integracion', 'personas'] },
+  { id: 'crosswalk', label: 'Crosswalk de persona', aliases: ['crosswalk', 'tabla puente', 'vinculacion de identidad'], definition: 'Vínculo versionado entre los identificadores originales del sistema anterior (GRH) y los de PERSONAS, construido con evidencia de identidad; los casos ambiguos no se confirman automáticamente.', relatedSectionIds: ['integracion', 'calidad'] },
   { id: 'legajo', label: 'Legajo', aliases: ['legajo', 'legajo historico'], definition: 'Registro laboral de una relación de empleo. Una persona puede tener más de un legajo histórico, por lo que legajos y personas no son conteos equivalentes.', relatedSectionIds: ['personas'] },
-  { id: 'activo_administrativo', label: 'Activo administrativo', aliases: ['activo administrativo', 'activos administrativos'], definition: 'Clasificación laboral derivada del estado administrativo disponible en GRH. Debe distinguirse de la inclusión efectiva en una corrida de nómina.', relatedSectionIds: ['integracion', 'personas'] },
+  { id: 'activo_administrativo', label: 'Activo administrativo', aliases: ['activo administrativo', 'activos administrativos'], definition: 'Clasificación laboral derivada del estado administrativo del legajo. Debe distinguirse de la inclusión efectiva en una corrida de nómina.', relatedSectionIds: ['integracion', 'personas'] },
   { id: 'activo_liquidable', label: 'Activo liquidable', aliases: ['activo liquidable', 'liquidable', 'incluido en corrida'], definition: 'Legajo incluido en la corrida operativa informada. No es sinónimo automático de activo administrativo y una corrida abierta no es un KPI financiero publicable.', relatedSectionIds: ['nomina', 'integracion'] },
   { id: 'corrida_cerrada', label: 'Corrida cerrada', aliases: ['corrida cerrada', 'nomina cerrada', 'liquidacion cerrada'], definition: 'Período de nómina cuyo estado de cierre y controles de conciliación permiten tratarlo como referencia publicable según la decisión informada por la API.', relatedSectionIds: ['nomina'] },
   { id: 'corrida_abierta', label: 'Corrida abierta', aliases: ['corrida abierta', 'nomina abierta', 'preliquidacion'], definition: 'Período todavía en curso. Puede usarse para control interno, pero sus importes no se presentan como KPI financiero cerrado.', relatedSectionIds: ['nomina'] },
   { id: 'dato_nominal', label: 'Dato nominal', aliases: ['dato nominal', 'datos nominales', 'informacion nominal', 'informacion personal'], definition: 'Información que identifica o describe a una persona o legajo individual. Las consultas nominales del asistente permanecen en la base local y no se envían al proveedor externo.', relatedSectionIds: ['personas', 'asistente'] },
-  { id: 'evento_ausencia', label: 'Evento administrativo de ausencia', aliases: ['evento de ausencia', 'ausencia administrativa', 'dias declarados', 'día declarado'], definition: 'Registro informado por GRH para un legajo y una fecha. Su cantidad o días declarados no equivalen por sí solos a jornadas perdidas, horas no trabajadas ni tasa de presentismo.', relatedSectionIds: ['ausentismo', 'calidad'] },
+  { id: 'evento_ausencia', label: 'Evento administrativo de ausencia', aliases: ['evento de ausencia', 'ausencia administrativa', 'dias declarados', 'día declarado'], definition: 'Registro incorporado del sistema anterior (GRH) para un legajo y una fecha. Su cantidad o días declarados no equivalen por sí solos a jornadas perdidas, horas no trabajadas ni tasa de presentismo.', relatedSectionIds: ['ausentismo', 'calidad'] },
   { id: 'referencia_licencia', label: 'Referencia normativa de licencia', aliases: ['referencia de licencia', 'calculo orientativo', 'licencia normativa'], definition: 'Resultado condicionado que aplica una regla versionada a los datos disponibles y enumera lo que falta. No equivale a saldo, concesion ni acto administrativo.', relatedSectionIds: ['licencias', 'ausentismo'] },
   { id: 'anio_gestion', label: 'Año de gestión', aliases: ['año de gestion', 'ano de gestion', 'año de mandato'], definition: 'Ventana anual contada desde la fecha exacta de inicio de una gestión. Evita que un año calendario de transición mezcle dos gobiernos.', relatedSectionIds: ['gestiones'] },
   { id: 'contrato_mes', label: 'Contrato-mes liquidado', aliases: ['contrato mes', 'contrato-mes', 'legajo mes'], definition: 'Unidad formada por un legajo y un mes con liquidación cerrada. Se usa como denominador comparable de eventos registrados; no equivale a horas trabajadas ni presentismo.', relatedSectionIds: ['gestiones', 'nomina', 'ausentismo'] },
   { id: 'presupuesto_aprobado', label: 'Presupuesto aprobado', aliases: ['presupuesto aprobado', 'credito aprobado', 'presupuesto 2026'], definition: 'Autorización anual de gastos y estimación de recursos y financiamiento fijada por ordenanza. No equivale a ejecución: para medir desvíos hacen falta modificaciones, compromiso, devengado y pagado de una fuente oficial.', relatedSectionIds: ['presupuesto', 'gestiones'] },
-  { id: 'caso_administrativo', label: 'Caso administrativo', aliases: ['caso administrativo', 'solicitud administrativa', 'expediente de accion'], definition: 'Unidad operativa con responsable, estado, versión e historial inmutable. Registra decisiones humanas; no modifica por sí sola la fuente GRH ni sustituye un acto administrativo externo.', relatedSectionIds: ['acciones', 'licencias'] },
+  { id: 'caso_administrativo', label: 'Caso administrativo', aliases: ['caso administrativo', 'solicitud administrativa', 'expediente de accion'], definition: 'Unidad operativa con responsable, estado, versión e historial inmutable. Registra decisiones humanas; no modifica por sí sola el legajo ni la liquidación, ni sustituye un acto administrativo externo.', relatedSectionIds: ['acciones', 'licencias'] },
   { id: 'marcacion_canonica', label: 'Marcación canónica', aliases: ['marcacion canonica', 'fichada normalizada', 'evento de reloj'], definition: 'Evento recibido de un reloj o archivo autorizado, normalizado e inmutable. Puede quedar sin vínculo o pendiente de revisión y no equivale por sí solo a horas efectivamente trabajadas.', relatedSectionIds: ['marcaciones', 'ausentismo'] },
 ]);
 

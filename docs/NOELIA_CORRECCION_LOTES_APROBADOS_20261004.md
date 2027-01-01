@@ -1,5 +1,7 @@
 # Corrección de lotes aprobados · módulo 5
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Estado de preparación del candidato, 04/10: pantalla, modelo, API y SQL121 implementados y probados localmente con datos sintéticos. **La preparación no acredita instalación o publicación.** La producción de partida conserva la anulación administrativa de #100. No se declara cerrado el módulo 5 completo ni el cálculo del módulo 7. El resultado posterior del despliegue debe comprobarse contra el mismo commit.
 
 ## Recorrido

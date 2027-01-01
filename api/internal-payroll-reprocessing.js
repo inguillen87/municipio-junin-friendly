@@ -30,7 +30,7 @@ const SAFE_LIBRARY_MESSAGES = Object.freeze({
   PAYROLL_REPROCESSING_SESSION_BUSY: 'El acceso se está actualizando; reintentá en un momento',
   PAYROLL_REPROCESSING_SESSION_INVALID: 'La sesión operativa ya no es válida',
   PAYROLL_REPROCESSING_RELEASE_NOT_CERTIFIED: 'El contrato de datos activo no está certificado',
-  PAYROLL_REPROCESSING_BINDING_REQUIRED: 'El binding GRH certificado no está disponible',
+  PAYROLL_REPROCESSING_BINDING_REQUIRED: 'MuniControl no pudo verificar la configuración de datos del municipio. Probá de nuevo en unos minutos; si sigue igual, avisá al administrador de MuniControl.',
   PAYROLL_REPROCESSING_CONTRACT_DRIFT: 'El contrato de anulación/reliquidación no es seguro',
   TENANT_IAM_SOD_CONFLICT: 'La membresía combina capacidades incompatibles',
 });

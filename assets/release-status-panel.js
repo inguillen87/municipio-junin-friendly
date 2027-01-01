@@ -1,4 +1,5 @@
 import { verifyRelease, compareRelease, releaseLabel } from './release-status-model.js';
+import {PAGE_PRIVACY_EVENT,pageWithdrawn} from './page-privacy.js';
 const ENDPOINT = '/release-info.json';
 export async function readPublishedRelease(fetcher, signal) {
   const response = await fetcher(ENDPOINT, { credentials: 'omit', cache: 'no-store',
@@ -108,10 +109,10 @@ const host = globalThis.document?.getElementById('releaseStatus');
 if (host) {
   const shell = document.getElementById('platformAdminShell');
   let loaded = null; try { loaded = JSON.parse(document.querySelector('meta[name="municontrol-release"]')?.content || 'null'); } catch {}
-  const ui = mountReleaseStatus(host, { loaded, available: () => !!shell && !shell.hidden && !document.hidden });
+  const ui = mountReleaseStatus(host, { loaded, available: () => !!shell && !shell.hidden && !pageWithdrawn() });
   new MutationObserver(() => { if (shell.hidden) ui.invalidate(); else ui.refreshAvailability(); })
     .observe(shell, { attributes: true, attributeFilter: ['hidden'] });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) ui.invalidate(); else ui.refreshAvailability(); });
+  document.addEventListener(PAGE_PRIVACY_EVENT, () => { if (pageWithdrawn()) ui.invalidate(); else ui.refreshAvailability(); });
   window.addEventListener('pagehide', ui.invalidate);
   window.addEventListener('pageshow', ui.refreshAvailability);
 }

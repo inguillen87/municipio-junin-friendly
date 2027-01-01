@@ -1,5 +1,7 @@
 # Planilla bancaria propia por repartición y banco
 
+> Actualización 03/12/2026: ocultar la pestaña ya no retira los datos en el acto. Se retiran sólo si queda oculta más de 15 minutos sin operaciones en curso; ver [PRIVACIDAD_PESTANA_OCULTA_20261203.md](PRIVACIDAD_PESTANA_OCULTA_20261203.md).
+
 Incremento del módulo 2, REP-01 de los módulos 1–2 de Noelia. En **Nómina → Salida bancaria**, elegir **Planilla Excel / CSV de control completo**. Consultar el período, elegir una emisión aprobada, declarar moneda y acreditación, revisar el conjunto y confirmar la descarga. El control no requiere convenio, cuenta ordenante, envío ni calendario BNA. La alternativa TXT BNA conserva su perfil y todas sus verificaciones.
 
 El Excel contiene tres hojas: **Planilla**, **Por repartición y banco** y **Control y procedencia**. Incluye todos los recibos de la emisión elegida, sus cuentas vigentes aprobadas, los netos originales y sus observaciones. El resumen conserva por separado repartición, rótulo bancario, tipo de cuenta, jurisdicción y tipo de liquidación. La búsqueda y la paginación sólo afectan la pantalla. El CSV conserva el detalle completo.
