@@ -94,3 +94,38 @@ test('mes sin calcular: avisa si falta preparar o aprobar', async () => {
   assert.equal(shouldAdvance(closed, new Date(2026, 11, 28)), null);
   assert.equal(shouldAdvance({...closed, closed: 800}, new Date(2027, 0, 5)), null);
 });
+
+test('los convenios del mes, en orden de trabajo: por confirmar, por cerrar, cerrados', async () => {
+  const {agreementRows, rowAction} = await import('../assets/month-next-step.js');
+  const status = { ...base, previous: { agreements: [{ agreement: 'OBRAS', net: '90', people: 9 }] }, agreements: [
+    { agreement: 'PLANTA PERMANENTE', people: 300, closed: 300, net: '400' }, { agreement: 'OBRAS', people: 10, confirmedOpen: 10, net: '100' },
+    { agreement: 'PERSONAL DE SALUD', people: 158, confirmedOpen: 118, calculatedPending: 40, net: '200' }, { agreement: null, people: 1, calculatedPending: 1 }] };
+  const rows = agreementRows(status);
+  assert.deepEqual(rows.map(r => [r.name, r.state, r.left]), [['Personal de Salud', 'calc', 40], ['Sin Convenio del Mes', 'calc', 1], ['Obras', 'open', 10], ['Planta Permanente', 'closed', 0]]);
+  assert.equal(rows[2].before.net, '90'); assert.equal(rows[0].before, null); assert.equal(rows[1].agreement, null);
+  const todo = { step: 'confirm', tone: 'todo' }, wait = { step: 'confirm', tone: 'wait' };
+  assert.deepEqual(rowAction(rows[0], todo), { task: 'confirm', label: 'Confirmar 40' });
+  assert.deepEqual(rowAction(rows[2], todo), { task: 'close', label: 'Cerrar 10' });
+  assert.equal(rowAction(rows[3], todo), null);
+  // Lo que calculó quien mira lo confirma otra persona: ese renglón va sin botón, pero lo que falta cerrar sí lo tiene.
+  assert.equal(rowAction(rows[0], wait), null); assert.equal(rowAction(rows[2], wait).task, 'close');
+  assert.equal(rowAction(rows[2], { step: 'close', tone: 'wait' }), null);
+  assert.deepEqual(agreementRows({}), []);
+});
+
+test('un enlace o un botón con tarea manda sobre lo guardado, y no se pierde si el padrón se está trayendo', async () => {
+  const {readFileSync} = await import('node:fs'); const src = readFileSync(new URL('../assets/payroll-batch-calc.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(saved && typeof saved === 'object' && !\(linkTask && validPeriod\(link\.get\('periodo'\)\)\)\)/);
+  assert.match(src, /if \(busy\) \{ if \(!fetching\) return false; waiting = \[task, period, type, agreement\]; return true; \}/);
+  assert.match(src, /if \(waiting\) \{ const asked = waiting; waiting = null; openTask\(\.\.\.asked\); \}/);
+});
+
+test('todas las hojas de estilo cierran sus llaves (una sin cerrar deja sin diseño a todo lo que sigue)', async () => {
+  const {readdirSync, readFileSync} = await import('node:fs'); const dir = new URL('../assets/', import.meta.url), bad = [];
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.css'))) {
+    const s = readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/"[^"\n]*"|'[^'\n]*'/g, ''); let depth = 0, extra = false;
+    for (const c of s) { if (c === '{') depth++; else if (c === '}' && --depth < 0) { extra = true; break; } }
+    if (depth || extra) bad.push(f);
+  }
+  assert.deepEqual(bad, []);
+});

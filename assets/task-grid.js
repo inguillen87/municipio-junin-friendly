@@ -2,12 +2,12 @@
 // <button> real con aria-pressed (el elegido queda marcado) y aria-controls hacia los bloques que muestra. La pantalla
 // decide qué hace cada botón (onPick); la grilla sólo dibuja, marca y avisa. Sólo presentación: no pide datos ni guarda nada.
 let serial = 0;
-export function mountTaskGrid({ host, items, onPick, title = '¿Qué querés hacer?', label = null, idPrefix = 'mcTab-' }) {
+export function mountTaskGrid({ host, items, onPick, title = '¿Qué querés hacer?', label = null, idPrefix = 'mcTab-', dense = false }) {
   if (!host || !Array.isArray(items) || !items.length) return null;
   const doc = host.ownerDocument;
   const href = new URL('task-grid.css', import.meta.url).href;
   if (![...doc.querySelectorAll('link[rel=stylesheet]')].some(l => l.href === href)) { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = href; doc.head.append(link); }
-  const nav = doc.createElement('nav'); nav.className = 'mc-task-grid';
+  const nav = doc.createElement('nav'); nav.className = 'mc-task-grid' + (dense ? ' is-dense' : '');
   const heading = doc.createElement('h2'); heading.className = 'mc-task-grid-title'; heading.id = 'mcTaskGridTitle' + (++serial); heading.textContent = title;
   nav.setAttribute('aria-labelledby', heading.id); if (label) nav.setAttribute('aria-label', label);
   const list = doc.createElement('div'); list.className = 'mc-task-grid-list';
