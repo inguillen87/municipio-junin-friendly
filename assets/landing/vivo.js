@@ -1,5 +1,6 @@
 // MuniControl en vivo: la pantalla. Todo pasa en el navegador: no guarda ni envía nada.
 import * as M from './vivo-modelo.js';
+import { pantallasDeMas } from './vivo-mas.js';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
 const espera = ms => new Promise(r => setTimeout(r, quieto ? 0 : ms)), ahora = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }), { pesos, corto } = M;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], PERIODO = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 7), mes = p => `${MESES[Number(p.slice(5)) - 1]} de ${p.slice(0, 4)}`, cant = (n, uno, varios) => `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}`;
@@ -13,9 +14,11 @@ const personas = M.padron(), BASE = M.novedadesDe(personas, 77), conv2 = persona
 BASE.get(HORAS.id).extras50 = 46; Object.assign(BASE.get(AUSENTE.id), { ausencias: 2 }); for (const [p] of JORNADAS) BASE.get(p.id).ausencias = 0;
 const LICENCIAS = [[AUSENTE, 'Enfermedad', 2, 30, 4, 'Certificado adjunto. Hoy figura con 2 días sin justificar.'], [personas[130], 'Vacaciones', 10, 21, 0, 'Pide del 18 al 27. En su sector quedan 9 personas.'], [personas[170], 'Examen', 1, 12, 3, 'Presenta constancia de la universidad.'], [personas[95], 'Cuidado de familiar', 3, 10, 9, 'Le queda 1 día y pide 3.']];
 const LOTES = [['horas', 'Horas extra', 'Salen de los relojes', ['extras50', 'extras100'], 'horas'], ['guardias', 'Guardias de salud', 'Las informa el Centro de salud', ['guardias'], 'guardias'], ['ausencias', 'Ausencias sin justificar', 'Lo que quedó sin licencia', ['ausencias'], 'días'], ['embargos', 'Embargos judiciales', 'Oficios recibidos', ['embargo'], '% del sueldo']];
-const GENTE = { pablo: ['Pablo R.', 'Prepara'], sofia: ['Sofía T.', 'Aprueba'], marta: ['Marta G.', 'Conduce'] };
+const GENTE = { pablo: ['Pablo R.', 'Prepara'], sofia: ['Sofía T.', 'Aprueba'], marta: ['Marta G.', 'Conduce'], trabaja: [HORAS.nombre, 'Trabaja'] };
 const NORMAS = [['Ordenanza 1204', 'Escala salarial del año', 'Vigente', 'Fija los básicos por categoría y autoriza actualizarlos por acta paritaria.', 'Se usa en el sueldo básico de los cuatro convenios.', null], ['Decreto 318', 'Régimen de horas extra', 'Vigente', 'Tope de 30 horas por mes y por persona, con autorización escrita del área.', 'Una persona lo supera este mes: está marcada en Controlar.', null], ['Contrato 77', 'Mantenimiento de relojes', 'Vence en 12 días', 'Servicio técnico de los cinco equipos, con repuestos.', 'Si no se renueva, el servicio queda sin cobertura.', 12], ['Resolución 45', 'Licencias por cuidado de familiar', 'Vigente', 'Hasta 10 días por año, con certificado.', 'Se usa para controlar el saldo en Licencias.', null], ['Expediente 2026-0193', 'Compra de ropa de trabajo', 'Espera firma', 'Pasó por Compras y Legales. Falta la firma de Hacienda.', 'Lleva 6 días en la misma oficina.', 6]];
-const inicial = () => ({ vista: 'tablero', quien: 'pablo', marcas: {}, licencias: {}, lotes: {}, calc: null, tipo: 'monthly', sac: null, sel: HORAS.id, concepto: '120', busca: '', revisados: new Set(), aprobado: '', publicados: false, punto: null, norma: 0, par: { porcentaje: 8, fija: 0, convenios: [1, 2, 3, 4] } });
+/** Los pedidos de la demo son cuatro; lo que se pida desde el celular se agrega y se va al empezar de nuevo. */
+const inicial = () => { LICENCIAS.length = 4; return nuevo(); };
+const nuevo = () => ({ vista: 'tablero', quien: 'pablo', marcas: {}, licencias: {}, lotes: {}, calc: null, tipo: 'monthly', sac: null, sel: HORAS.id, concepto: '120', busca: '', revisados: new Set(), aprobado: '', publicados: false, punto: null, norma: 0, par: { porcentaje: 8, fija: 0, convenios: [1, 2, 3, 4] } });
 let e = inicial(), historia = null, limpiar = [], paso = -1;
 const hechas = o => Object.keys(o).length, faltanMarcas = () => JORNADAS.length - hechas(e.marcas), faltanLic = () => LICENCIAS.length - hechas(e.licencias), faltanLotes = () => LOTES.length - hechas(e.lotes), avisos = () => (e.calc ? e.calc.cambios.filter(c => Math.abs(c.variacion) >= 11) : []), faltanAvisos = () => avisos().filter(a => !e.revisados.has(a.f.p.id)).length;
 function novedades() {
@@ -25,7 +28,8 @@ function novedades() {
   return m;
 }
 const padronHoy = () => (e.lotes.embargos ? personas : personas.map(p => (p.embargo ? { ...p, embargo: 0 } : p)));
-function prepararHistoria() { historia ??= [5, 4, 3, 2, 1].map(k => { const f = { 5: 84, 4: 84, 3: 92, 2: 92, 1: 100 }[k]; return M.liquidar(personas, M.novedadesDe(personas, 70 + k), { periodo: M.mesMenos(PERIODO, k), extra: p => ({ basico: Math.round(p.basico * f / 100) }) }); }); return historia; }
+const FACTOR = { 5: 84, 4: 84, 3: 92, 2: 92, 1: 100 };   // el básico de cada mes anterior, en % del actual
+function prepararHistoria() { historia ??= [5, 4, 3, 2, 1].map(k => { const f = FACTOR[k]; return M.liquidar(personas, M.novedadesDe(personas, 70 + k), { periodo: M.mesMenos(PERIODO, k), extra: p => ({ basico: Math.round(p.basico * f / 100) }) }); }); return historia; }
 function calcular() {
   const antes = prepararHistoria().at(-1), nov = novedades(), r = M.liquidar(padronHoy(), nov, { periodo: PERIODO });
   r.novedades = nov; r.porId = new Map(r.filas.map(f => [f.p.id, f])); r.cambios = M.comparar(r, antes); e.calc = r; e.revisados = new Set(); e.aprobado = ''; e.publicados = false;
@@ -38,16 +42,18 @@ let reloj = 0; function avisar(t) { const a = $('#aviso'); a.textContent = t; a.
 const VISTAS = {
   tablero: ['Tablero', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z', () => ''], relojes: ['Relojes y horas', 'M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z', () => faltanMarcas() || 'ok'], licencias: ['Licencias', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4', () => faltanLic() || 'ok'], novedades: ['Novedades', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3', () => faltanLotes() || 'ok'],
   calcular: ['Calcular', 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01', () => (e.calc ? 'ok' : '')], controlar: ['Controlar', 'M4 20V4M4 20h16M8 15l4-5 3 3 5-7', () => (e.calc ? faltanAvisos() || 'ok' : '')], aprobar: ['Aprobar y cerrar', 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', () => (e.aprobado ? 'ok' : '')], recibos: ['Recibos', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', () => (e.publicados ? 'ok' : '')],
+  otras: ['Altas, bajas y ajustes', 'M4 7h9M10 4l3 3-3 3M20 17h-9M14 14l-3 3 3 3', () => ''], presupuesto: ['Presupuesto', 'M4 20V10M10 20V4M16 20v-7M22 20H2', () => ''], micuenta: ['Mi cuenta', 'M7 3h10v18H7zM11 18h2', () => ''],
   banco: ['Banco y retenciones', 'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18', () => ''], contabilidad: ['Contabilidad', 'M12 4v16M5 8h14M5 8l-2 6h5zM19 8l-3 6h5zM8 20h8', () => ''], paritarias: ['Paritarias', 'M4 8h10M18 8h2M4 16h2M10 16h10M14 5v6M8 13v6', () => ''], personas: ['Personas', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7s7 3 7 7M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-5-5', () => ''], normas: ['Normas y expedientes', 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5', () => ''],
 };
 const MES = ['relojes', 'licencias', 'novedades', 'calcular', 'controlar', 'aprobar', 'recibos', 'banco', 'contabilidad'];
-const CONDUCCION = ['tablero', 'paritarias', 'normas'];   // quien conduce ve el estado y los totales, no los sueldos
-function ir(v) { if (e.quien === 'marta' && !CONDUCCION.includes(v)) { avisar('Marta ve cómo va el mes, no el sueldo de cada persona. Para entrar, cambiá de usuario.'); return; } e.vista = v; pintar(); $('#vista').focus({ preventScroll: true }); $('#vista').scrollTop = 0; }
+const CONDUCCION = ['tablero', 'paritarias', 'presupuesto', 'normas'], PROPIO = ['micuenta'];   // quien conduce ve el estado y los totales, no los sueldos
+const deQuien = q => (q === 'marta' ? CONDUCCION : q === 'trabaja' ? PROPIO : null);
+function ir(v) { if (e.quien === 'trabaja' && !PROPIO.includes(v)) { avisar('Quien trabaja ve lo suyo y nada más. Para entrar, cambiá de usuario.'); return; } if (e.quien === 'marta' && !CONDUCCION.includes(v)) { avisar('Marta ve cómo va el mes, no el sueldo de cada persona. Para entrar, cambiá de usuario.'); return; } e.vista = v; pintar(); $('#vista').focus({ preventScroll: true }); $('#vista').scrollTop = 0; }
 function pintarMarco() {
   $('#organismo').textContent = M.MUNICIPIO; $('#periodo').textContent = mes(PERIODO);
-  $('#gente').replaceChildren(...Object.entries(GENTE).map(([id, [n, d]]) => el('button', { type: 'button', 'aria-pressed': String(e.quien === id), title: `${n}: ${d.toLowerCase()}`, onclick: () => { e.quien = id; if (id === 'marta' && !CONDUCCION.includes(e.vista)) e.vista = 'tablero'; pintar(); avisar(`Ahora estás como ${n}. ${{ pablo: 'Prepara, pero no aprueba lo propio.', sofia: 'Aprueba lo que preparó otra persona.', marta: 'Ve el tablero, sin nombres ni sueldos de nadie.' }[id]}`); } }, el('i', { 'aria-hidden': 'true' }, n[0]), el('span', {}, el('b', {}, n), d))));
+  $('#gente').replaceChildren(...Object.entries(GENTE).map(([id, [n, d]]) => el('button', { type: 'button', 'aria-pressed': String(e.quien === id), title: `${n}: ${d.toLowerCase()}`, onclick: () => { e.quien = id; const suyas = deQuien(id); if (suyas ? !suyas.includes(e.vista) : e.vista === 'micuenta') e.vista = suyas?.[0] ?? 'tablero'; pintar(); avisar(`Ahora estás como ${n.split(' ')[0]}. ${{ pablo: 'Prepara, pero no aprueba lo propio.', sofia: 'Aprueba lo que preparó otra persona.', marta: 'Ve el tablero, sin nombres ni sueldos de nadie.', trabaja: 'Ve su recibo y pide sus licencias.' }[id]}`); } }, el('i', { 'aria-hidden': 'true' }, n[0]), el('span', {}, el('b', {}, n), d))));
   const item = id => { const [t, d, f] = VISTAS[id], x = f(); return el('button', { type: 'button', 'aria-current': e.vista === id ? 'page' : null, onclick: () => ir(id) }, ico(d), el('span', {}, t), x === 'ok' ? el('em', { clase: 'ok', 'aria-label': 'listo' }, '✓') : x ? el('em', {}, String(x)) : null); };
-  $('#menu').replaceChildren(...(e.quien === 'marta' ? CONDUCCION.map(item) : [item('tablero'), el('h2', {}, 'El mes'), ...MES.map(item), el('h2', {}, 'Siempre a mano'), ...['paritarias', 'personas', 'normas'].map(item)]));
+  $('#menu').replaceChildren(...(deQuien(e.quien) ? deQuien(e.quien).map(item) : [item('tablero'), el('h2', {}, 'El mes'), ...MES.map(item), el('h2', {}, 'Siempre a mano'), ...['otras', 'paritarias', 'presupuesto', 'personas', 'normas'].map(item)]));
   $('#menu [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 const cabeza = (t, d, ...acciones) => el('div', { clase: 'cabeza' }, el('div', {}, el('h1', {}, t), el('p', {}, d)), el('div', { clase: 'acciones' }, acciones));
@@ -56,9 +62,9 @@ const vacio = (t, d, b, v) => el('div', { clase: 'vacio' }, el('h2', {}, t), el(
 const soloSofia = (texto, hacer, clase = 'teal') => (e.quien === 'sofia' ? boton(texto, hacer, clase) : boton(`Cambiar a Sofía para ${texto[0].toLowerCase() + texto.slice(1)}`, () => { e.quien = 'sofia'; pintar(); avisar('Ahora estás como Sofía. Quien prepara no aprueba lo propio.'); }, 'linea'));
 const barra = (n, max, c = '') => el('span', { clase: 'barra ' + c, 'aria-hidden': 'true' }, el('i', { style: `width:${Math.max(1, n / max * 100)}%` }));
 
-function grafico(valores, rotulos, alto = 150) {
-  const W = 520, max = Math.max(...valores) * 1.06, min = Math.min(...valores) * 0.86, x = i => 24 + i * (W - 48) / (valores.length - 1), y = v => alto - 26 - (v - min) / (max - min) * (alto - 56), d = valores.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(''), cartel = el('div', { clase: 'cartel', hidden: true }), guia = s('line', { y1: 8, y2: alto - 24, clase: 'guia' }), puntos = valores.map((v, i) => s('circle', { cx: x(i), cy: y(v), r: 5 }));
-  const svg = s('svg', { viewBox: `0 0 ${W} ${alto}`, role: 'img', 'aria-label': valores.map((v, i) => `${rotulos[i]}: ${corto(v)}`).join('. ') }, s('path', { d: d + `L${x(valores.length - 1)} ${alto - 24}L24 ${alto - 24}Z`, clase: 'area' }), s('path', { d, clase: 'trazo', pathLength: 1 }), guia, puntos, rotulos.map((r, i) => s('text', { x: x(i), y: alto - 6, 'text-anchor': i === 0 ? 'start' : i === rotulos.length - 1 ? 'end' : 'middle' }, r.slice(0, 3))));
+function grafico(valores, rotulos, alto = 150, tope = null) {   // tope: una línea cortada con el límite
+  const W = 520, max = Math.max(...valores, tope ?? 0) * 1.06, min = Math.min(...valores) * 0.86, x = i => 24 + i * (W - 48) / (valores.length - 1), y = v => alto - 26 - (v - min) / (max - min) * (alto - 56), d = valores.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(''), cartel = el('div', { clase: 'cartel', hidden: true }), guia = s('line', { y1: 8, y2: alto - 24, clase: 'guia' }), puntos = valores.map((v, i) => s('circle', { cx: x(i), cy: y(v), r: 5 }));
+  const svg = s('svg', { viewBox: `0 0 ${W} ${alto}`, role: 'img', 'aria-label': valores.map((v, i) => `${rotulos[i]}: ${corto(v)}`).join('. ') }, s('path', { d: d + `L${x(valores.length - 1)} ${alto - 24}L24 ${alto - 24}Z`, clase: 'area' }), s('path', { d, clase: 'trazo', pathLength: 1 }), tope != null && s('line', { x1: 24, x2: W - 24, y1: y(tope), y2: y(tope), clase: 'tope' }), guia, puntos, rotulos.map((r, i) => s('text', { x: x(i), y: alto - 6, 'text-anchor': i === 0 ? 'start' : i === rotulos.length - 1 ? 'end' : 'middle' }, r.slice(0, 3))));
   const caja = el('div', { clase: 'grafico', onpointermove: ev => { const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(valores.length - 1, Math.round(((ev.clientX - r.left) / r.width * W - 24) / ((W - 48) / (valores.length - 1))))); guia.setAttribute('x1', x(i)); guia.setAttribute('x2', x(i)); caja.classList.add('mira'); puntos.forEach((p, k) => p.setAttribute('r', k === i ? 8 : 5)); cartel.hidden = false; cartel.replaceChildren(el('b', {}, corto(valores[i])), el('span', {}, rotulos[i])); cartel.style.left = `${Math.max(14, Math.min(86, x(i) / W * 100))}%`; cartel.style.top = `${y(valores[i]) / alto * 100}%`; }, onpointerleave: () => { caja.classList.remove('mira'); cartel.hidden = true; puntos.forEach(p => p.setAttribute('r', 5)); } }, svg, cartel); return caja;
 }
 
@@ -174,6 +180,8 @@ const pantallas = {
   },
 };
 
+Object.assign(pantallas, pantallasDeMas({ el, s, boton, tarjeta, cabeza, soloSofia, estado: () => e, pintar: () => pintar(), avisar, ir, cant, mes, grafico, personas, historia: prepararHistoria, novedadesBase: () => BASE, factorDelMes: k => FACTOR[k], PERIODO, LICENCIAS, empleada: HORAS }));
+
 // ── Descargas ──
 const bajar = (texto, hacer) => boton(texto, async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = 'Armando…'; await new Promise(r => setTimeout(r, 30)); try { await hacer(); avisar('Listo, se bajó el archivo.'); } catch { avisar('No se pudo armar el archivo. Probá de nuevo.'); } b.textContent = texto; b.disabled = false; }, 'linea');
 async function descargar(nombre, armarlo) { const url = URL.createObjectURL(new Blob([await armarlo(await import('./demo-informes.js'))], { type: nombre.endsWith('pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); el('a', { href: url, download: nombre }).click(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
@@ -190,9 +198,12 @@ const GUION = [
   ['controlar', 'pablo', 'Nadie cobra de más sin que se vea', 'Cada punto es una persona. Los rojos se alejaron de su sueldo anterior, y al lado dice por qué.', () => {}],
   ['aprobar', 'sofia', 'Cuatro comprobaciones y una firma', 'Las cuentas se controlan solas. La decisión es de una persona distinta, con su nombre y la hora.', todo.revision],
   ['recibos', 'sofia', 'Recibos para todos', 'Uno por persona, en PDF o en su cuenta. Nadie ve el de otro.', todo.aprobacion],
+  ['micuenta', 'trabaja', 'Y así lo ve quien trabaja', 'Su recibo con cada importe explicado, y el pedido de licencia desde el celular con el saldo a la vista.', () => { e.publicados = true; e.concepto = '120'; }],
   ['banco', 'sofia', 'Banco y organismos', 'Lo que se paga y lo que se retiene, con la suma controlada contra los recibos.', () => { e.publicados = true; }],
   ['contabilidad', 'sofia', 'El asiento, al centavo', 'Debe y haber salen de la misma liquidación. Nadie vuelve a cargar nada.', () => {}],
+  ['otras', 'sofia', 'Lo que no es el sueldo del mes', 'Una baja, un alta, un retroactivo o un recibo mal pagado: cada uno con su cálculo, su aprobación y su recibo.', () => { e.otra = null; }],
   ['paritarias', 'marta', '¿Y si hay aumento?', 'Mové las perillas: se liquidan los 240 sueldos de nuevo y ves el costo antes de firmar.', () => {}],
+  ['presupuesto', 'marta', '¿Alcanza el presupuesto?', 'El mismo aumento, contra lo votado para el año: qué sector no llega y hasta qué mes alcanza.', () => { e.conParitaria = true; }],
   ['tablero', 'marta', 'Y la conducción ve todo el mes', 'Cuánto se gasta, en qué sector y qué falta. Sin nombres ni sueldos de nadie.', () => {}],
 ];
 function presentar(n) {
