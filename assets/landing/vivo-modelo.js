@@ -27,9 +27,9 @@ export function padron() {
 }
 
 // ── Reglas: el mismo lenguaje que usa la plataforma ──
-const num = (value, unit = 'coefficient') => ({ op: 'literal', value: String(value), unit }), dato = (key, unit = 'money') => ({ op: 'input', key, unit }), con = code => ({ op: 'concept', code, stage: 'rounded' }), aux = code => ({ ...con(code) });
-const por = (left, right) => ({ op: 'multiply', left, right }), mas = (...x) => x.reduce((left, right) => ({ op: 'add', left, right })), menos = (left, right) => ({ op: 'subtract', left, right }), sobre = (left, right) => ({ op: 'divide', left, right }), si = (left, operator, right, a, b) => ({ op: 'choose', condition: { op: 'compare', operator, left, right }, then: a, else: b });
-const veces = (key, unit) => ({ op: 'convert', value: dato(key, unit), unit: 'coefficient', factor: '1', conversionReference: 'Cantidad sin unidad' });
+export const num = (value, unit = 'coefficient') => ({ op: 'literal', value: String(value), unit }), dato = (key, unit = 'money') => ({ op: 'input', key, unit }), con = code => ({ op: 'concept', code, stage: 'rounded' }), aux = code => ({ ...con(code) });
+export const por = (left, right) => ({ op: 'multiply', left, right }), mas = (...x) => x.reduce((left, right) => ({ op: 'add', left, right })), menos = (left, right) => ({ op: 'subtract', left, right }), sobre = (left, right) => ({ op: 'divide', left, right }), si = (left, operator, right, a, b) => ({ op: 'choose', condition: { op: 'compare', operator, left, right }, then: a, else: b });
+export const veces = (key, unit) => ({ op: 'convert', value: dato(key, unit), unit: 'coefficient', factor: '1', conversionReference: 'Cantidad sin unidad' });
 const TODOS = [1, 2, 3, 4], PIE = 'Ejemplo de la demo, sin norma real';
 // código, nombre, naturaleza, convenios, expresión por convenio
 export const CONCEPTOS = [
@@ -70,11 +70,11 @@ export function novedadesDe(personas, semilla) {
   return m;
 }
 const entrada = (key, unit, value) => ({ key, unit, value: String(value), sourceReference: 'Dato inventado de la demo' });
-const empleado = (p, v, extra = {}) => ({ contractId: p.id, employeeNumber: String(p.legajo), agreementCode: String(p.convenio), departmentCode: String(p.sector + 1), inputs: [entrada('basico', 'money', plata(extra.basico ?? p.basico)), entrada('anios', 'units', p.anios), entrada('jornada', 'hours', p.jornada), entrada('titulo', 'percent', p.titulo), entrada('hijos', 'units', p.hijos), entrada('afiliado', 'units', p.afiliado ? 1 : 0), entrada('embargo', 'percent', p.embargo), entrada('sumafija', 'money', plata(extra.sumafija ?? 0)), entrada('mejor', 'money', plata(extra.mejor ?? 0)), entrada('extras50', 'hours', v.extras50), entrada('extras100', 'hours', v.extras100), entrada('guardias', 'units', v.guardias), entrada('ausencias', 'days', v.ausencias)] });
+const empleado = (p, v, extra = {}) => ({ contractId: p.id, employeeNumber: String(p.legajo), agreementCode: String(p.convenio), departmentCode: String(p.sector + 1), inputs: [entrada('basico', 'money', plata(extra.basico ?? p.basico)), entrada('anios', 'units', p.anios), entrada('jornada', 'hours', p.jornada), entrada('titulo', 'percent', p.titulo), entrada('hijos', 'units', p.hijos), entrada('afiliado', 'units', p.afiliado ? 1 : 0), entrada('embargo', 'percent', p.embargo), entrada('sumafija', 'money', plata(extra.sumafija ?? 0)), entrada('mejor', 'money', plata(extra.mejor ?? 0)), entrada('extras50', 'hours', v.extras50), entrada('extras100', 'hours', v.extras100), entrada('guardias', 'units', v.guardias), entrada('ausencias', 'days', v.ausencias), ...(extra.datos ?? []).map(d => entrada(...d))] });
 const H = ['a', 'b', 'c'].map(x => x.repeat(64));
 /** Corre el motor de la plataforma. Devuelve por persona sus conceptos en centavos y los totales. */
-export function liquidar(personas, novedades, { periodo = '2027-01', tipo = 'monthly', extra = () => ({}) } = {}) {
-  const t0 = performance.now(), r = calculateOwnPayroll({ version: 'own-payroll-input.v1', period: periodo, liquidationType: tipo, populationComplete: true, totalsPrecision: 2, selection: { kind: 'all', values: [] }, sourceVersions: { population: H[0], rules: H[1], novelties: H[2] }, rules: REGLAS, employees: personas.map(p => empleado(p, novedades.get(p.id) ?? VACIA, extra(p))) });
+export function liquidar(personas, novedades, { periodo = '2027-01', tipo = 'monthly', extra = () => ({}), reglas = REGLAS } = {}) {
+  const t0 = performance.now(), r = calculateOwnPayroll({ version: 'own-payroll-input.v1', period: periodo, liquidationType: tipo, populationComplete: true, totalsPrecision: 2, selection: { kind: 'all', values: [] }, sourceVersions: { population: H[0], rules: H[1], novelties: H[2] }, rules: reglas, employees: personas.map(p => empleado(p, novedades.get(p.id) ?? VACIA, extra(p))) });
   const filas = new Map(personas.map(p => [p.id, { p, conceptos: new Map() }]));
   for (const x of r.rows) if (x.nature !== 'auxiliary') filas.get(x.contractId).conceptos.set(x.conceptCode, centavos(x.amount));
   for (const t of r.employeeTotals) Object.assign(filas.get(t.contractId), { bruto: centavos(t.gross), remunerativo: centavos(t.remuneration), descuentos: centavos(t.deduction), neto: centavos(t.net), patronal: centavos(t.employer_contribution) });
@@ -85,19 +85,19 @@ export const costo = f => f.bruto + f.patronal;
 export const porConcepto = (filas, codigo) => filas.reduce((s, f) => s + (f.conceptos.get(codigo) ?? 0), 0);
 
 // ── Explicar un importe: recorre la regla con los datos de esa persona ──
-const DATOS = { basico: 'básico de la escala', anios: 'años de antigüedad', jornada: 'horas de jornada', titulo: 'título', hijos: 'hijos', afiliado: 'afiliación', embargo: 'embargo', extras50: 'horas al 50 %', extras100: 'horas al 100 %', guardias: 'guardias', ausencias: 'días sin justificar', sumafija: 'suma fija', mejor: 'mejor sueldo del semestre' };
+const DATOS = { basico: 'básico de la escala', anios: 'años de antigüedad', jornada: 'horas de jornada', titulo: 'título', hijos: 'hijos', afiliado: 'afiliación', embargo: 'embargo', extras50: 'horas al 50 %', extras100: 'horas al 100 %', guardias: 'guardias', ausencias: 'días sin justificar', sumafija: 'suma fija', mejor: 'mejor sueldo del semestre', dias: 'días trabajados', semestre: 'días del semestre', pendientes: 'días sin usar', corridos: 'días de vacaciones', diferencia: 'diferencia de todos los meses', bono: 'bono por persona' };
 export const pesos = c => { const [e, d] = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '- ' : '') + '$ ' + e.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + d; };
 export const corto = c => { const m = c / 1e8; return Math.abs(m) >= 1 ? `$ ${m.toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : `$ ${Math.round(c / 1e5).toLocaleString('es-AR')} mil`; };
 const numero = t => Number(t).toLocaleString('es-AR', { maximumFractionDigits: 4 });
 /** [{ texto, nombre }] con cada pieza de la cuenta, en el orden en que se lee. */
-export function explicar(fila, novedad, codigo, { tipo = 'monthly', extra = {} } = {}) {
-  const regla = REGLAS.find(r => r.code === codigo && r.agreementCode === String(fila.p.convenio) && r.liquidationTypes[0] === tipo), datos = new Map(empleado(fila.p, novedad, extra).inputs.map(i => [i.key, i])), piezas = [];
-  const valor = n => evaluatePayrollExpression(n, { consume() {}, inputs: datos, reference: x => { const r = REGLAS.find(y => y.code === x.code && y.agreementCode === String(fila.p.convenio) && y.liquidationTypes[0] === tipo), v = quantize(valor(r.expression), r.rounding).value; return { exact: v, value: v }; }, referenceName: x => x.code, trace: [] });
+export function explicar(fila, novedad, codigo, { tipo = 'monthly', extra = {}, reglas = REGLAS, nombres = {} } = {}) {
+  const regla = reglas.find(r => r.code === codigo && r.agreementCode === String(fila.p.convenio) && r.liquidationTypes[0] === tipo), datos = new Map(empleado(fila.p, novedad, extra).inputs.map(i => [i.key, i])), piezas = [];
+  const valor = n => evaluatePayrollExpression(n, { consume() {}, inputs: datos, reference: x => { const r = reglas.find(y => y.code === x.code && y.agreementCode === String(fila.p.convenio) && y.liquidationTypes[0] === tipo), v = quantize(valor(r.expression), r.rounding).value; return { exact: v, value: v }; }, referenceName: x => x.code, trace: [] });
   const SIGNO = { add: '+', subtract: '−', multiply: '×', divide: '÷' };
   const leer = n => {
     if (n.op === 'literal') piezas.push({ texto: n.unit === 'money' ? pesos(centavos(n.value)) : Number(n.value) < 1 && Number(n.value) > 0 ? `${numero(Number(n.value) * 100)} %` : numero(n.value), nombre: '' });
     else if (n.op === 'input') { const i = datos.get(n.key); piezas.push({ texto: n.unit === 'money' ? pesos(centavos(i.value)) : n.unit === 'percent' ? `${numero(i.value)} %` : numero(i.value), nombre: DATOS[n.key] }); }
-    else if (n.op === 'concept') piezas.push({ texto: pesos(centavos(quantize(valor(n), { mode: 'half_up', precision: 2 }).amount)), nombre: NOMBRE[n.code].toLowerCase() });
+    else if (n.op === 'concept') piezas.push({ texto: pesos(centavos(quantize(valor(n), { mode: 'half_up', precision: 2 }).amount)), nombre: (nombres[n.code] ?? NOMBRE[n.code]).toLowerCase() });
     else if (n.op === 'convert') leer(n.value);
     else if (n.op === 'choose') leer(valor(n.condition) ? n.then : n.else);
     else { const abre = ['multiply', 'divide'].includes(n.op) && ['add', 'subtract'].includes(n.left.op); if (abre) piezas.push({ signo: '(' }); leer(n.left); if (abre) piezas.push({ signo: ')' }); piezas.push({ signo: SIGNO[n.op] }); leer(n.right); }
