@@ -87,7 +87,8 @@ export function mountOwnReceiptMonth(section,hooks){
   $('reviewed').textContent=reviewed&&reviewedRows?`Revisadas en esta pantalla: ${howMany(reviewed.length,'parte','partes')}, ${howMany(reviewedRows.length,'recibo','recibos')}, neto total ${formatOwnRunDecimal(ownReceiptMonthNet(reviewedRows))}. Para ver el detalle de una parte, usá «Abrir».`:'Todavía no revisaste las partes en esta pantalla. Primero tocá «Revisar todas las partes»: cuando termine se habilita la casilla de abajo.';
   // Quien preparó no puede aprobar: decirlo antes de que intente, para que no quede trabado frente a una casilla gris.
   {const waiting=emissions.filter(e=>e.state==='prepared'),mine=waiting.length>0&&waiting.every(e=>!e.permissions.canApprove);
-   if(mine)$('reviewed').textContent='Tu usuario no puede aprobar estas partes: quien las preparó no puede aprobarlas, y hace falta el permiso de aprobar recibos. Las tiene que revisar y aprobar otra persona desde su sesión.';
+   // Lo que ya revisó (cantidad y neto) queda a la vista: el aviso se agrega, no lo reemplaza.
+   if(mine)$('reviewed').textContent=(reviewed&&reviewedRows?$('reviewed').textContent+' ':'')+'Tu usuario no puede aprobar estas partes: quien las preparó no puede aprobarlas, y hace falta el permiso de aprobar recibos. Las tiene que revisar y aprobar otra persona desde su sesión.';
    section.dataset.monthMine=mine?'1':'';}
   $('prepare').textContent=status.missing.length?`Conservar lo que falta del mes (${howMany(status.missing.length,'recibo','recibos')})`:'Conservar lo que falta del mes';
   const pending=emissions.filter(emission=>emission.state==='prepared').length;

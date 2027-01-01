@@ -55,10 +55,19 @@ export const CONCEPTOS = [
   ['620', 'Riesgos del trabajo', 'employer_contribution', TODOS, () => por(con('900'), num('0.032'))],
 ];
 const AGUINALDO = [['180', 'Aguinaldo', 'remuneration', () => por(dato('mejor'), num('0.5'))], ['500', 'Jubilación', 'deduction', () => por(con('180'), num('0.11'))], ['510', 'Obra social', 'deduction', () => por(con('180'), num('0.03'))], ['600', 'Contribución jubilatoria', 'employer_contribution', () => por(con('180'), num('0.16'))], ['610', 'Contribución obra social', 'employer_contribution', () => por(con('180'), num('0.06'))]];
-export const NOMBRE = Object.fromEntries([...CONCEPTOS, ...AGUINALDO].map(c => [c[0], c[1]]));
+// Lo que se paga fuera del sueldo del mes. Cada tipo tiene sus reglas; los descuentos salen de la parte remunerativa.
+const cargas = (...codigos) => { const base = () => mas(...codigos.map(con)); return [['500', 'Jubilación', 'deduction', () => por(base(), num('0.11'))], ['510', 'Obra social', 'deduction', () => por(base(), num('0.03'))], ['520', 'Cuota sindical', 'deduction', () => por(por(base(), num('0.02')), veces('afiliado', 'units'))], ['530', 'Embargo judicial', 'deduction', () => por(menos(menos(base(), con('500')), con('510')), { op: 'convert', value: dato('embargo', 'percent'), unit: 'coefficient', factor: '0.01', conversionReference: 'Porcentaje a coeficiente' })], ['600', 'Contribución jubilatoria', 'employer_contribution', () => por(base(), num('0.16'))], ['610', 'Contribución obra social', 'employer_contribution', () => por(base(), num('0.06'))], ['620', 'Riesgos del trabajo', 'employer_contribution', () => por(base(), num('0.032'))]]; };
+const OTRAS = {
+  supplementary: [['185', 'Retroactivo', 'remuneration', () => mas(dato('retro1'), dato('retro2'), dato('retro3'))], ...cargas('185')],
+  vacation: [['190', 'Plus por vacaciones', 'remuneration', () => por(menos(sobre(dato('sueldo'), num('25')), sobre(dato('sueldo'), num('30'))), veces('diasvac', 'days'))], ...cargas('190')],
+  other: [['195', 'Bono sin aportes', 'non_remuneration', () => dato('bono')], ['196', 'Bono con aportes', 'remuneration', () => dato('bonorem')], ...cargas('196')],
+  final: [['200', 'Días trabajados', 'remuneration', () => por(sobre(dato('sueldo'), num('30')), veces('diasmes', 'days'))], ['201', 'Aguinaldo proporcional', 'remuneration', () => por(sobre(dato('mejor'), num('360')), veces('diassem', 'days'))], ['202', 'Vacaciones no gozadas', 'non_remuneration', () => por(sobre(dato('sueldo'), num('25')), veces('diasvac', 'days'))], ...cargas('200', '201')],
+};
+export const NOMBRE = Object.fromEntries([...CONCEPTOS, ...AGUINALDO, ...Object.values(OTRAS).flat()].map(c => [c[0], c[1]]));
 export const REGLAS = [
   ...CONCEPTOS.flatMap(([code, , nature, cs, e]) => cs.map(c => ({ code, agreementCode: String(c), nature, unit: 'money', validFrom: '2024-01', validUntil: null, liquidationTypes: ['monthly'], ruleReference: PIE, rounding: { mode: 'half_up', precision: 2 }, expression: e(c) }))),
   ...AGUINALDO.flatMap(([code, , nature, e]) => TODOS.map(c => ({ code, agreementCode: String(c), nature, unit: 'money', validFrom: '2024-01', validUntil: null, liquidationTypes: ['sac'], ruleReference: PIE, rounding: { mode: 'half_up', precision: 2 }, expression: e(c) }))),
+  ...Object.entries(OTRAS).flatMap(([tipo, lista]) => lista.flatMap(([code, , nature, e]) => TODOS.map(c => ({ code, agreementCode: String(c), nature, unit: 'money', validFrom: '2024-01', validUntil: null, liquidationTypes: [tipo], ruleReference: PIE, rounding: { mode: 'half_up', precision: 2 }, expression: e(c) })))),
 ];
 
 // ── Novedades ──
@@ -70,22 +79,22 @@ export function novedadesDe(personas, semilla) {
   return m;
 }
 const entrada = (key, unit, value) => ({ key, unit, value: String(value), sourceReference: 'Dato inventado de la demo' });
-const empleado = (p, v, extra = {}) => ({ contractId: p.id, employeeNumber: String(p.legajo), agreementCode: String(p.convenio), departmentCode: String(p.sector + 1), inputs: [entrada('basico', 'money', plata(extra.basico ?? p.basico)), entrada('anios', 'units', p.anios), entrada('jornada', 'hours', p.jornada), entrada('titulo', 'percent', p.titulo), entrada('hijos', 'units', p.hijos), entrada('afiliado', 'units', p.afiliado ? 1 : 0), entrada('embargo', 'percent', p.embargo), entrada('sumafija', 'money', plata(extra.sumafija ?? 0)), entrada('mejor', 'money', plata(extra.mejor ?? 0)), entrada('extras50', 'hours', v.extras50), entrada('extras100', 'hours', v.extras100), entrada('guardias', 'units', v.guardias), entrada('ausencias', 'days', v.ausencias)] });
+const empleado = (p, v, extra = {}) => ({ contractId: p.id, employeeNumber: String(p.legajo), agreementCode: String(p.convenio), departmentCode: String(p.sector + 1), inputs: [entrada('basico', 'money', plata(extra.basico ?? p.basico)), entrada('anios', 'units', p.anios), entrada('jornada', 'hours', p.jornada), entrada('titulo', 'percent', p.titulo), entrada('hijos', 'units', p.hijos), entrada('afiliado', 'units', p.afiliado ? 1 : 0), entrada('embargo', 'percent', p.embargo), entrada('sumafija', 'money', plata(extra.sumafija ?? 0)), entrada('mejor', 'money', plata(extra.mejor ?? 0)), entrada('extras50', 'hours', v.extras50), entrada('extras100', 'hours', v.extras100), entrada('guardias', 'units', v.guardias), entrada('ausencias', 'days', v.ausencias), ...(extra.datos ?? []).map(([k, u, x]) => entrada(k, u, u === 'money' ? plata(x) : x))] });
 const H = ['a', 'b', 'c'].map(x => x.repeat(64));
 /** Corre el motor de la plataforma. Devuelve por persona sus conceptos en centavos y los totales. */
-export function liquidar(personas, novedades, { periodo = '2027-01', tipo = 'monthly', extra = () => ({}) } = {}) {
-  const t0 = performance.now(), r = calculateOwnPayroll({ version: 'own-payroll-input.v1', period: periodo, liquidationType: tipo, populationComplete: true, totalsPrecision: 2, selection: { kind: 'all', values: [] }, sourceVersions: { population: H[0], rules: H[1], novelties: H[2] }, rules: REGLAS, employees: personas.map(p => empleado(p, novedades.get(p.id) ?? VACIA, extra(p))) });
+export function liquidar(personas, novedades, { periodo = '2027-01', tipo = 'monthly', extra = () => ({}), alcance = { kind: 'all', values: [] } } = {}) {
+  const t0 = performance.now(), r = calculateOwnPayroll({ version: 'own-payroll-input.v1', period: periodo, liquidationType: tipo, populationComplete: true, totalsPrecision: 2, selection: alcance, sourceVersions: { population: H[0], rules: H[1], novelties: H[2] }, rules: REGLAS, employees: personas.map(p => empleado(p, novedades.get(p.id) ?? VACIA, extra(p))) });
   const filas = new Map(personas.map(p => [p.id, { p, conceptos: new Map() }]));
   for (const x of r.rows) if (x.nature !== 'auxiliary') filas.get(x.contractId).conceptos.set(x.conceptCode, centavos(x.amount));
   for (const t of r.employeeTotals) Object.assign(filas.get(t.contractId), { bruto: centavos(t.gross), remunerativo: centavos(t.remuneration), descuentos: centavos(t.deduction), neto: centavos(t.net), patronal: centavos(t.employer_contribution) });
-  return { periodo, tipo, filas: [...filas.values()], ms: performance.now() - t0, renglones: r.rowCount };
+  return { periodo, tipo, filas: [...filas.values()].filter(f => f.neto !== undefined), ms: performance.now() - t0, renglones: r.rowCount };
 }
 export const sumar = (filas, k) => filas.reduce((s, f) => s + (typeof k === 'string' ? f[k] : k(f)), 0);
 export const costo = f => f.bruto + f.patronal;
 export const porConcepto = (filas, codigo) => filas.reduce((s, f) => s + (f.conceptos.get(codigo) ?? 0), 0);
 
 // ── Explicar un importe: recorre la regla con los datos de esa persona ──
-const DATOS = { basico: 'básico de la escala', anios: 'años de antigüedad', jornada: 'horas de jornada', titulo: 'título', hijos: 'hijos', afiliado: 'afiliación', embargo: 'embargo', extras50: 'horas al 50 %', extras100: 'horas al 100 %', guardias: 'guardias', ausencias: 'días sin justificar', sumafija: 'suma fija', mejor: 'mejor sueldo del semestre' };
+const DATOS = { basico: 'básico de la escala', anios: 'años de antigüedad', jornada: 'horas de jornada', titulo: 'título', hijos: 'hijos', afiliado: 'afiliación', embargo: 'embargo', extras50: 'horas al 50 %', extras100: 'horas al 100 %', guardias: 'guardias', ausencias: 'días sin justificar', sumafija: 'suma fija', mejor: 'mejor sueldo del semestre', sueldo: 'sueldo habitual', diasvac: 'días de vacaciones', diasmes: 'días del último mes', diassem: 'días del semestre', bono: 'importe del bono', bonorem: 'importe del bono' };
 export const pesos = c => { const [e, d] = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '- ' : '') + '$ ' + e.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + d; };
 export const corto = c => { const m = c / 1e8; return Math.abs(m) >= 1 ? `$ ${m.toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : `$ ${Math.round(c / 1e5).toLocaleString('es-AR')} mil`; };
 const numero = t => Number(t).toLocaleString('es-AR', { maximumFractionDigits: 4 });
@@ -95,14 +104,15 @@ export function explicar(fila, novedad, codigo, { tipo = 'monthly', extra = {} }
   const valor = n => evaluatePayrollExpression(n, { consume() {}, inputs: datos, reference: x => { const r = REGLAS.find(y => y.code === x.code && y.agreementCode === String(fila.p.convenio) && y.liquidationTypes[0] === tipo), v = quantize(valor(r.expression), r.rounding).value; return { exact: v, value: v }; }, referenceName: x => x.code, trace: [] });
   const SIGNO = { add: '+', subtract: '−', multiply: '×', divide: '÷' };
   const leer = n => {
-    if (n.op === 'literal') piezas.push({ texto: n.unit === 'money' ? pesos(centavos(n.value)) : Number(n.value) < 1 && Number(n.value) > 0 ? `${numero(Number(n.value) * 100)} %` : numero(n.value), nombre: '' });
-    else if (n.op === 'input') { const i = datos.get(n.key); piezas.push({ texto: n.unit === 'money' ? pesos(centavos(i.value)) : n.unit === 'percent' ? `${numero(i.value)} %` : numero(i.value), nombre: DATOS[n.key] }); }
+    if (n.op === 'literal') piezas.push({ texto: n.unit === 'money' ? pesos(centavos(n.value)) : Number(n.value) < 1 && Number(n.value) > 0 ? `${numero(Number(n.value) * 100)} %` : numero(n.value), nombre: { 25: 'divisor de vacaciones', 30: 'días del mes', 360: 'días del año' }[n.value] ?? '' });
+    else if (n.op === 'input') { const i = datos.get(n.key); piezas.push({ texto: n.unit === 'money' ? pesos(centavos(i.value)) : n.unit === 'percent' ? `${numero(i.value)} %` : numero(i.value), nombre: extra.nombres?.[n.key] ?? DATOS[n.key], cero: n.key.startsWith('retro') && Number(i.value) === 0 }); }
     else if (n.op === 'concept') piezas.push({ texto: pesos(centavos(quantize(valor(n), { mode: 'half_up', precision: 2 }).amount)), nombre: NOMBRE[n.code].toLowerCase() });
     else if (n.op === 'convert') leer(n.value);
     else if (n.op === 'choose') leer(valor(n.condition) ? n.then : n.else);
     else { const abre = ['multiply', 'divide'].includes(n.op) && ['add', 'subtract'].includes(n.left.op); if (abre) piezas.push({ signo: '(' }); leer(n.left); if (abre) piezas.push({ signo: ')' }); piezas.push({ signo: SIGNO[n.op] }); leer(n.right); }
   };
-  leer(regla.expression); return { piezas, condicion: regla.expression.op === 'choose' ? (codigo === '110' ? (novedad.ausencias ? 'Tuvo ausencias sin justificar: no corresponde.' : 'No tuvo ausencias sin justificar: corresponde.') : 'El valor por hijo depende del total remunerativo.') : '', total: fila.conceptos.get(codigo) ?? 0 };
+  leer(regla.expression); for (let i = piezas.findIndex(p => p.cero); i >= 0; i = piezas.findIndex(p => p.cero)) piezas.splice(i ? i - 1 : 0, Math.min(2, piezas.length));   // un mes sin diferencia no se muestra
+  return { piezas, condicion: regla.expression.op === 'choose' ? (codigo === '110' ? (novedad.ausencias ? 'Tuvo ausencias sin justificar: no corresponde.' : 'No tuvo ausencias sin justificar: corresponde.') : 'El valor por hijo depende del total remunerativo.') : '', total: fila.conceptos.get(codigo) ?? 0 };
 }
 
 // ── Control, banco y contabilidad ──
@@ -124,4 +134,18 @@ export function asiento(filas) {
 export function paritaria(personas, novedades, { porcentaje = 0, fija = 0, convenios = TODOS, periodo } = {}) {
   const va = p => convenios.includes(p.convenio);
   return liquidar(personas, novedades, { periodo, extra: p => va(p) ? { basico: Math.round(p.basico * (100 + porcentaje) / 100), sumafija: fija } : {} });
+}
+
+// ── Otras liquidaciones ──
+/** Días de vacaciones por antigüedad (escala de ejemplo). */
+export const diasDeVacaciones = p => (p.anios < 5 ? 14 : p.anios < 10 ? 21 : p.anios < 20 ? 28 : 35);
+/** La cuenta de una baja: días del mes, del semestre y vacaciones sin tomar, con meses de 30 días. */
+export function diasDeBaja(p, periodo, dia) {
+  const m = Number(periodo.slice(5)) - 1, d = Math.min(dia, 30), anterior = p.legajo * 7 % 12, deEste = Math.floor(diasDeVacaciones(p) * (m * 30 + d) / 360);
+  return { mes: d, semestre: m % 6 * 30 + d, anterior, deEste, vacaciones: anterior + deEste };
+}
+/** Diferencia de un mes ya pagado si el básico hubiera sido otro: se liquida de nuevo y se resta lo que cobró. */
+export function diferencia(personas, pagado, porcentaje, alcance) {
+  const antes = new Map(pagado.filas.map(f => [f.p.id, f.remunerativo])), r = liquidar(personas, pagado.novedades, { periodo: pagado.periodo, alcance, extra: p => ({ basico: Math.round(Math.round(p.basico * pagado.factor / 100) * (100 + porcentaje) / 100) }) });
+  return new Map(r.filas.map(f => [f.p.id, f.remunerativo - antes.get(f.p.id)]));
 }

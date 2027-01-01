@@ -34,3 +34,38 @@ test('en vivo: el aguinaldo es medio mejor sueldo y la paritaria sólo toca a qu
 test('en vivo: comparar explica todo el cambio de cada persona', () => {
   for (const c of M.comparar(mes, M.liquidar(personas, M.novedadesDe(personas, 71)))) assert.equal(c.partes.reduce((s, p) => s + p.cambio, 0), c.ahora - c.antes);
 });
+
+// ── Otras liquidaciones: retroactivo, vacaciones, bono y baja ──
+const pagado = k => { const novedades = M.novedadesDe(personas, 70 + k), factor = { 3: 92, 2: 92, 1: 100 }[k]; return Object.assign(M.liquidar(personas, novedades, { periodo: M.mesMenos('2027-01', k), extra: p => ({ basico: Math.round(p.basico * factor / 100) }) }), { novedades, factor }); }, TODO = { kind: 'all', values: [] };
+const otra = (tipo, datos, alcance = TODO, periodo = '2027-01') => M.liquidar(personas, new Map(), { periodo, tipo, alcance, extra: datos });
+test('en vivo: el retroactivo paga exactamente la diferencia de cada mes, sólo a quien se elige', () => {
+  const meses = [3, 2, 1].map(pagado), dif = meses.map(h => M.diferencia(personas, h, 8, TODO)), datos = p => ({ nombres: { retro1: 'de octubre' }, datos: dif.map((d, i) => [`retro${i + 1}`, 'money', d.get(p.id)]) }), r = otra('supplementary', datos);
+  assert.equal(r.filas.length, 240); for (const f of r.filas) assert.equal(f.bruto, dif.reduce((s, d) => s + d.get(f.p.id), 0));
+  assert.ok([...M.diferencia(personas, meses[0], 0, TODO).values()].every(v => v === 0), 'sin aumento no hay nada atrasado');
+  const sector = otra('supplementary', datos, { kind: 'departments', values: ['2', '3'] }), de = personas.filter(p => [1, 2].includes(p.sector)); assert.deepEqual(new Set(sector.filas.map(f => f.p.id)), new Set(de.map(p => p.id)));
+  const una = otra('supplementary', datos, { kind: 'contracts', values: [personas[5].id] }); assert.deepEqual(una.filas.map(f => f.p.id), [personas[5].id]); assert.equal(una.filas[0].neto, r.filas[5].neto);
+  const corto = M.explicar(r.filas[0], {}, '185', { tipo: 'supplementary', extra: { datos: [['retro1', 'money', 100], ['retro2', 'money', 0], ['retro3', 'money', 0]] } }); assert.deepEqual(corto.piezas.map(p => p.texto), ['$ 1,00'], 'los meses sin diferencia no se muestran');
+});
+test('en vivo: una baja se puede verificar a mano', () => {
+  const p = { ...personas[62], anios: 12, legajo: 1000, afiliado: true, embargo: 0 }, d = M.diasDeBaja(p, '2027-02', 12); assert.deepEqual(d, { mes: 12, semestre: 42, anterior: 4, deEste: 3, vacaciones: 7 });
+  assert.equal(M.diasDeBaja(p, '2027-07', 31).semestre, 30, 'en julio el semestre vuelve a empezar'); assert.equal(M.diasDeBaja(p, '2027-12', 31).semestre, 180);
+  const [f] = M.liquidar([p], new Map(), { periodo: '2027-02', tipo: 'final', extra: () => ({ mejor: 180000000, datos: [['sueldo', 'money', 150000000], ['diasmes', 'days', d.mes], ['diassem', 'days', d.semestre], ['diasvac', 'days', d.vacaciones]] }) }).filas, c = k => f.conceptos.get(k);
+  // 1.500.000 ÷ 30 × 12 = 600.000; 1.800.000 ÷ 360 × 42 = 210.000; 1.500.000 ÷ 25 × 7 = 420.000. Las vacaciones no gozadas no llevan descuentos.
+  assert.deepEqual(['200', '201', '202'].map(c), [60000000, 21000000, 42000000]); assert.deepEqual(['500', '510', '520'].map(c), [8910000, 2430000, 1620000]); assert.equal(f.neto, 123000000 - 12960000);
+});
+test('en vivo: vacaciones paga la diferencia entre dividir por 25 y por 30, y el bono con o sin aportes', () => {
+  const v = otra('vacation', () => ({ datos: [['sueldo', 'money', 150000000], ['diasvac', 'days', 14]] })); assert.ok(v.filas.every(f => f.bruto === 14000000));
+  const sin = otra('other', () => ({ datos: [['bono', 'money', 10000000], ['bonorem', 'money', 0]] })), con = otra('other', () => ({ datos: [['bono', 'money', 0], ['bonorem', 'money', 10000000]] }));
+  assert.ok(sin.filas.every(f => f.neto === 10000000 && f.patronal === 0)); assert.deepEqual(M.retenciones(sin.filas), []); assert.ok(con.filas.every(f => f.neto <= 8600000 && f.patronal === 2520000));
+});
+test('en vivo: cada tipo de liquidación cierra con el banco y el asiento, y explica cada renglón', () => {
+  const casos = { supplementary: () => ({ datos: [1, 2, 3].map(n => [`retro${n}`, 'money', 1234567 * n]) }), sac: () => ({ mejor: 123456789 }), vacation: p => ({ datos: [['sueldo', 'money', p.basico], ['diasvac', 'days', 7 + p.legajo % 21]] }), other: () => ({ datos: [['bono', 'money', 0], ['bonorem', 'money', 7777777]] }), final: p => ({ mejor: p.basico, datos: [['sueldo', 'money', p.basico], ['diasmes', 'days', 1 + p.legajo % 30], ['diassem', 'days', 1 + p.legajo % 180], ['diasvac', 'days', p.legajo % 35]] }) };
+  for (const [tipo, datos] of Object.entries(casos)) {
+    const { filas } = otra(tipo, datos), a = M.asiento(filas), neto = M.sumar(filas, 'neto'); assert.equal(a.debe, a.haber, tipo); assert.equal(M.BANCOS.reduce((s, _, i) => s + M.sumar(filas.filter(f => f.p.banco === i), 'neto'), 0), neto, tipo);
+    for (const f of filas.filter((_, i) => i % 13 === 0)) { assert.equal(f.neto, f.bruto - f.descuentos); for (const [c, v] of f.conceptos) { const x = M.explicar(f, {}, c, { tipo, extra: datos(f.p) }); assert.equal(x.total, v); assert.ok(M.NOMBRE[c] && x.piezas.length, `${tipo} ${c}`); } }
+  }
+});
+test('en vivo: con el mes cerrado no se cambia una novedad sin anular antes', () => {
+  const pantalla = fs.readFileSync(new URL('../assets/landing/vivo.js', import.meta.url), 'utf8');
+  assert.match(pantalla, /elegir = x => \{ if \(cerrado\(\)\) return;/); assert.match(pantalla, /if \(i === 0 && cerrado\(\)\) return;/); assert.match(pantalla, /anuladas\.push\(\{ titulo: 'Sueldo del mes'/);
+});
