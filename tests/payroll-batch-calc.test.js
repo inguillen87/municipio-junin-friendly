@@ -252,3 +252,11 @@ test('mes con el que abre: día 20, o el mes más nuevo con cálculos sin pasar 
   assert.equal(batchCalcDefaultPeriod(at('2027-01-05'), [{ period: '2026-12' }]), '2026-12');
   assert.equal(batchCalcDefaultPeriod(at('2027-01-05')), '2026-12');
 });
+
+test('el mes que trae un enlace no lo pisa el mes sugerido, aunque la lista de corridas llegue antes que el padrón', () => {
+  const source = fs.readFileSync(new URL('../assets/payroll-batch-calc.js', import.meta.url), 'utf8');
+  const open = source.slice(source.indexOf('const openTask ='), source.indexOf("host.addEventListener('mc:open-task'"));
+  assert.match(open, /periodTouched = true;\n\s+setPeriod\(period\)/, 'abrir una tarea deja marcado que el mes ya está elegido');
+  assert.match(source, /if \(!\(saved && validPeriod\(saved\.period\)\) && !periodTouched\)/, 'la sugerencia sólo corre si nadie eligió mes');
+  assert.doesNotMatch(source, /location\.search\)\.get\('periodo'\)\)/, 'no se vuelve a mirar la dirección: a esa altura ya se limpió');
+});

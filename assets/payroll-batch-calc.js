@@ -797,6 +797,9 @@ export function mountBatchCalc(host) {
   // El bloque «Tu próximo paso» pide lo mismo sin enlace: evento mc:open-task con {task, period, type, agreement}.
   const openTask = (task, period, type, agreement) => {
     if (!['confirm', 'annul', 'close', 'calc'].includes(task) || !validPeriod(period)) return false;
+    // El mes que pide el enlace o «Tu próximo paso» manda. La dirección se limpia enseguida, así que no sirve para
+    // recordarlo: sin esta marca, la lista de corridas podía llegar antes que el padrón y pisarlo con el mes sugerido.
+    periodTouched = true;
     setPeriod(period); if (BATCH_CALC_TYPES.some(t => t.value === type)) $('type').value = type;
     $('only').value = ''; $('excluded').value = ''; setMode(task);
     const wanted = String(agreement ?? '').slice(0, 200);
@@ -808,7 +811,7 @@ export function mountBatchCalc(host) {
     const q = new URLSearchParams(location.search), task = { confirmar: 'confirm', anular: 'annul', cerrar: 'close', calcular: 'calc' }[q.get('tarea')];
     if (task && openTask(task, q.get('periodo'), q.get('tipo'), q.get('convenio'))) { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* sin historial */ } }
   }
-  if (!(saved && validPeriod(saved.period)) && !new URLSearchParams(location.search).get('periodo'))
+  if (!(saved && validPeriod(saved.period)) && !periodTouched)
     getJson(OWN_LIQ_DETAIL_ENDPOINT + '?resource=bootstrap').then(b => { if (periodTouched || rows) return; const p = batchCalcDefaultPeriod(new Date(), b?.runs); if (p !== $('period').value) { setPeriod(p); saveForm(); } }).catch(() => { /* sin lista: queda la regla del día 20 */ });
   controls();
   return { load, arrange, run, setMode };

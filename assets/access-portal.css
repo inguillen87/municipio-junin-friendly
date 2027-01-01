@@ -226,6 +226,10 @@
   .access-page .access-seal { left: 22px; }
   .access-page .login-form { padding: 20px 22px 22px; }
 }
+@media (max-width: 350px) {
+  .access-page .header-inner { gap: 10px; }
+  .access-page .site-header .brand .brand-name { width: 150px; background-size: contain; background-repeat: no-repeat; background-position: left center; }
+}
 @media (forced-colors: active) {
   .access-page h1 { background: none; color: CanvasText; }
   .access-page .site-header .brand .brand-name { background: none; }
