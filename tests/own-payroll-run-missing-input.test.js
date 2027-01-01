@@ -63,7 +63,8 @@ test('lo que no es una entrada faltante con clave válida se deja como estaba', 
 
 test('la interfaz del servidor y el panel usan el aviso validado, nunca texto libre', () => {
   const api = readFileSync('api/internal-own-payroll-run.js', 'utf8'), panel = readFileSync('assets/own-payroll-run-panel.js', 'utf8'), lib = readFileSync('lib/internal-own-payroll-run.js', 'utf8');
-  assert.match(api, /const missing = safe\.code === 'OWN_RUN_INPUT_MISSING' \? ownRunMissing\(safe\.missing\) : null;\n\s+return res\.status\(safe\.status\)\.json\(\{ ok: false, code: safe\.code, error: safe\.message, \.\.\.\(missing \? \{ missing \} : \{\}\) \}\);/);
+  assert.match(api, /const missing = safe\.code === 'OWN_RUN_INPUT_MISSING' \? ownRunMissing\(safe\.missing\) : null;\n\s+return res\.status\(safe\.status\)\.json\(\{ ok: false, code: safe\.code, error: safe\.message, \.\.\.\(missing \? \{ missing \} : \{\}\), \.\.\.\(typeof safe\.support === 'string' \? \{ support: safe\.support \} : \{\}\) \}\);/);
+  assert.ok(lib.includes(String.raw`.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+){2,}\b/); if (m && known[1] === 422) err.support = m[0];`), 'a soporte sólo viaja un código técnico en mayúsculas, nunca el texto de la base');
   assert.match(panel, /Error\(\(payload\?\.code==='OWN_RUN_INPUT_MISSING'\?ownRunMissingMessage\(payload\.missing\):null\)\?\?errors\[payload\?\.code\]\?\?\(/);
   assert.doesNotMatch(panel, /payload\??\.error\b/, 'el panel no muestra el texto del servidor');
   assert.match(lib, /catch \(e\) \{ throw ownRunMissingInput\(e, input, payload\.programState\.program\.definition, calculate\); \}/);

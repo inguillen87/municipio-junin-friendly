@@ -12,6 +12,14 @@ export const BANCOS = ['Banco Ejemplo', 'Banco Modelo'];
 const NOMBRES = 'Ana Luis Marta Carla Diego Sofía Pablo Elena Jorge Lucía Martín Rosa Andrés Julia Raúl Paula Hugo Nora Iván Clara Tomás Silvia Bruno Irene Oscar Alma Félix Vera Simón Inés'.split(' '), LETRAS = 'ABCDEFGHILMNOPQRSTVZ';
 const azar = s => () => { s = (s + 0x6D2B79F5) | 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 const plata = c => `${Math.trunc(c / 100)}.${String(Math.abs(c) % 100).padStart(2, '0')}`, centavos = t => Math.round(Number(t) * 100), idDe = n => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+/** El mes que se está liquidando: hasta el día 14 todavía es el anterior. Así ningún ejemplo cae en un día que no llegó. */
+export const mesEnCurso = hoy => { const d = new Date(hoy.getTime() - 3 * 36e5); d.setUTCDate(d.getUTCDate() - 14); return d.toISOString().slice(0, 7); };
+const FERIADOS = new Set(['01-01', '03-24', '04-02', '05-01', '05-25', '06-20', '07-09', '10-12', '12-08', '12-25', '2027-02-08', '2027-02-09']), DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+/** Cuatro días hábiles del mes, con el nombre que les toca en el calendario. */
+export function diasHabiles(periodo) {
+  const r = []; for (let d = 3; r.length < 6; d++) { const f = new Date(Date.UTC(Number(periodo.slice(0, 4)), Number(periodo.slice(5)) - 1, d)), iso = f.toISOString().slice(0, 10); if (![0, 6].includes(f.getUTCDay()) && !FERIADOS.has(iso) && !FERIADOS.has(iso.slice(5))) r.push(`${DIAS[f.getUTCDay()]} ${d}`); }
+  return [r[1], r[2], r[4], r[5]];
+}
 export const mesMenos = (p, n) => { const d = new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5)) - 1 - n, 1)); return d.toISOString().slice(0, 7); };
 
 // ── Padrón ──
@@ -55,10 +63,20 @@ export const CONCEPTOS = [
   ['620', 'Riesgos del trabajo', 'employer_contribution', TODOS, () => por(con('900'), num('0.032'))],
 ];
 const AGUINALDO = [['180', 'Aguinaldo', 'remuneration', () => por(dato('mejor'), num('0.5'))], ['500', 'Jubilación', 'deduction', () => por(con('180'), num('0.11'))], ['510', 'Obra social', 'deduction', () => por(con('180'), num('0.03'))], ['600', 'Contribución jubilatoria', 'employer_contribution', () => por(con('180'), num('0.16'))], ['610', 'Contribución obra social', 'employer_contribution', () => por(con('180'), num('0.06'))]];
-export const NOMBRE = Object.fromEntries([...CONCEPTOS, ...AGUINALDO].map(c => [c[0], c[1]]));
+const sobreTotal = parte => () => por(con('900'), num(parte)), TERCEROS_EXTRA = [['500', 'Jubilación', 'deduction', sobreTotal('0.11')], ['510', 'Obra social', 'deduction', sobreTotal('0.03')], ['600', 'Contribución jubilatoria', 'employer_contribution', sobreTotal('0.16')], ['610', 'Contribución obra social', 'employer_contribution', sobreTotal('0.06')]];
+// Lo que se debe de meses anteriores cuando un aumento se firma tarde.
+const RETROACTIVO = [['190', 'Retroactivo por aumento', 'remuneration', () => menos(dato('corresponde'), dato('cobrado'))], ['900', 'Total remunerativo', 'auxiliary', () => con('190')], ...TERCEROS_EXTRA, ['520', 'Cuota sindical', 'deduction', () => por(por(con('900'), num('0.02')), veces('afiliado', 'units'))]];
+// Lo que se paga cuando alguien se va.
+const FINAL = [
+  ['200', 'Días trabajados', 'remuneration', () => por(sobre(dato('mensual'), num('30')), veces('diasmes', 'days'))],
+  ['210', 'Aguinaldo proporcional', 'remuneration', () => por(sobre(por(dato('mejor'), num('0.5')), num('180')), veces('diassemestre', 'days'))],
+  ['220', 'Vacaciones sin gozar', 'non_remuneration', () => por(sobre(dato('mensual'), num('25')), veces('diasvacaciones', 'days'))],
+  ['900', 'Total remunerativo', 'auxiliary', () => mas(con('200'), con('210'))], ...TERCEROS_EXTRA,
+];
+export const NOMBRE = Object.fromEntries([...CONCEPTOS, ...AGUINALDO, ...RETROACTIVO, ...FINAL].map(c => [c[0], c[1]]));
 export const REGLAS = [
   ...CONCEPTOS.flatMap(([code, , nature, cs, e]) => cs.map(c => ({ code, agreementCode: String(c), nature, unit: 'money', validFrom: '2024-01', validUntil: null, liquidationTypes: ['monthly'], ruleReference: PIE, rounding: { mode: 'half_up', precision: 2 }, expression: e(c) }))),
-  ...AGUINALDO.flatMap(([code, , nature, e]) => TODOS.map(c => ({ code, agreementCode: String(c), nature, unit: 'money', validFrom: '2024-01', validUntil: null, liquidationTypes: ['sac'], ruleReference: PIE, rounding: { mode: 'half_up', precision: 2 }, expression: e(c) }))),
+  ...[['sac', AGUINALDO], ['supplementary', RETROACTIVO], ['final', FINAL]].flatMap(([tipo, lista]) => lista.flatMap(([code, , nature, e]) => TODOS.map(c => ({ code, agreementCode: String(c), nature, unit: 'money', validFrom: '2024-01', validUntil: null, liquidationTypes: [tipo], ruleReference: PIE, rounding: { mode: 'half_up', precision: 2 }, expression: e(c) })))),
 ];
 
 // ── Novedades ──
@@ -70,7 +88,7 @@ export function novedadesDe(personas, semilla) {
   return m;
 }
 const entrada = (key, unit, value) => ({ key, unit, value: String(value), sourceReference: 'Dato inventado de la demo' });
-const empleado = (p, v, extra = {}) => ({ contractId: p.id, employeeNumber: String(p.legajo), agreementCode: String(p.convenio), departmentCode: String(p.sector + 1), inputs: [entrada('basico', 'money', plata(extra.basico ?? p.basico)), entrada('anios', 'units', p.anios), entrada('jornada', 'hours', p.jornada), entrada('titulo', 'percent', p.titulo), entrada('hijos', 'units', p.hijos), entrada('afiliado', 'units', p.afiliado ? 1 : 0), entrada('embargo', 'percent', p.embargo), entrada('sumafija', 'money', plata(extra.sumafija ?? 0)), entrada('mejor', 'money', plata(extra.mejor ?? 0)), entrada('extras50', 'hours', v.extras50), entrada('extras100', 'hours', v.extras100), entrada('guardias', 'units', v.guardias), entrada('ausencias', 'days', v.ausencias)] });
+const empleado = (p, v, extra = {}) => ({ contractId: p.id, employeeNumber: String(p.legajo), agreementCode: String(p.convenio), departmentCode: String(p.sector + 1), inputs: [entrada('basico', 'money', plata(extra.basico ?? p.basico)), entrada('anios', 'units', p.anios), entrada('jornada', 'hours', p.jornada), entrada('titulo', 'percent', p.titulo), entrada('hijos', 'units', p.hijos), entrada('afiliado', 'units', p.afiliado ? 1 : 0), entrada('embargo', 'percent', p.embargo), entrada('sumafija', 'money', plata(extra.sumafija ?? 0)), entrada('mejor', 'money', plata(extra.mejor ?? 0)), entrada('extras50', 'hours', v.extras50), entrada('extras100', 'hours', v.extras100), entrada('guardias', 'units', v.guardias), entrada('ausencias', 'days', v.ausencias), ...['corresponde', 'cobrado', 'mensual'].filter(k => k in extra).map(k => entrada(k, 'money', plata(extra[k]))), ...['diasmes', 'diassemestre', 'diasvacaciones'].filter(k => k in extra).map(k => entrada(k, 'days', extra[k]))] });
 const H = ['a', 'b', 'c'].map(x => x.repeat(64));
 /** Corre el motor de la plataforma. Devuelve por persona sus conceptos en centavos y los totales. */
 export function liquidar(personas, novedades, { periodo = '2027-01', tipo = 'monthly', extra = () => ({}) } = {}) {
@@ -85,9 +103,9 @@ export const costo = f => f.bruto + f.patronal;
 export const porConcepto = (filas, codigo) => filas.reduce((s, f) => s + (f.conceptos.get(codigo) ?? 0), 0);
 
 // ── Explicar un importe: recorre la regla con los datos de esa persona ──
-const DATOS = { basico: 'básico de la escala', anios: 'años de antigüedad', jornada: 'horas de jornada', titulo: 'título', hijos: 'hijos', afiliado: 'afiliación', embargo: 'embargo', extras50: 'horas al 50 %', extras100: 'horas al 100 %', guardias: 'guardias', ausencias: 'días sin justificar', sumafija: 'suma fija', mejor: 'mejor sueldo del semestre' };
-export const pesos = c => { const [e, d] = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '- ' : '') + '$ ' + e.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + d; };
-export const corto = c => { const m = c / 1e8; return Math.abs(m) >= 1 ? `$ ${m.toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : `$ ${Math.round(c / 1e5).toLocaleString('es-AR')} mil`; };
+const DATOS = { basico: 'básico de la escala', anios: 'años de antigüedad', jornada: 'horas de jornada', titulo: 'título', hijos: 'hijos', afiliado: 'afiliación', embargo: 'embargo', extras50: 'horas al 50 %', extras100: 'horas al 100 %', guardias: 'guardias', ausencias: 'días sin justificar', sumafija: 'suma fija', mejor: 'mejor sueldo del semestre', corresponde: 'lo que correspondía', cobrado: 'lo que cobró', mensual: 'sueldo habitual', diasmes: 'días trabajados', diassemestre: 'días del semestre', diasvacaciones: 'días sin gozar' };
+export const pesos = c => { const [e, d] = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '-\u00a0' : '') + '$\u00a0' + e.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + d; };
+export const corto = c => { const m = c / 1e8; return Math.abs(m) >= 1 ? `$\u00a0${m.toLocaleString('es-AR', { maximumFractionDigits: 1 })}\u00a0M` : `$\u00a0${Math.round(c / 1e5).toLocaleString('es-AR')}\u00a0mil`; };
 const numero = t => Number(t).toLocaleString('es-AR', { maximumFractionDigits: 4 });
 /** [{ texto, nombre }] con cada pieza de la cuenta, en el orden en que se lee. */
 export function explicar(fila, novedad, codigo, { tipo = 'monthly', extra = {} } = {}) {
@@ -124,4 +142,14 @@ export function asiento(filas) {
 export function paritaria(personas, novedades, { porcentaje = 0, fija = 0, convenios = TODOS, periodo } = {}) {
   const va = p => convenios.includes(p.convenio);
   return liquidar(personas, novedades, { periodo, extra: p => va(p) ? { basico: Math.round(p.basico * (100 + porcentaje) / 100), sumafija: fija } : {} });
+}
+/** Retroactivo: por cada mes ya pagado, lo que correspondía con el aumento menos lo que cobró. */
+export function retroactivo(personas, meses, { porcentaje = 0, convenios = TODOS, periodo } = {}) {
+  const total = (lista, id) => lista.reduce((t, m) => t + m.get(id), 0), porId = r => new Map(r.filas.map(f => [f.p.id, f.remunerativo])), cobrado = meses.map(porId);
+  const corresponde = meses.map(m => porId(liquidar(personas, m.novedades, { periodo: m.periodo, extra: p => ({ basico: Math.round(m.basicoDe(p) * (convenios.includes(p.convenio) ? 100 + porcentaje : 100) / 100) }) })));
+  const extra = p => ({ corresponde: total(corresponde, p.id), cobrado: total(cobrado, p.id) }); return { ...liquidar(personas, new Map(), { periodo, tipo: 'supplementary', extra }), extra };
+}
+/** Liquidación final de una persona: días del mes, aguinaldo proporcional y vacaciones sin gozar. */
+export function liquidacionFinal(p, { periodo, dia, vacaciones, mensual, mejor = mensual }) {
+  const extra = { mensual, mejor, diasmes: Math.min(30, dia), diassemestre: Math.min(180, (Number(periodo.slice(5)) - 1) % 6 * 30 + Math.min(30, dia)), diasvacaciones: vacaciones }; return { ...liquidar([p], new Map(), { periodo, tipo: 'final', extra: () => extra }), extra };
 }

@@ -34,3 +34,28 @@ test('en vivo: el aguinaldo es medio mejor sueldo y la paritaria sólo toca a qu
 test('en vivo: comparar explica todo el cambio de cada persona', () => {
   for (const c of M.comparar(mes, M.liquidar(personas, M.novedadesDe(personas, 71)))) assert.equal(c.partes.reduce((s, p) => s + p.cambio, 0), c.ahora - c.antes);
 });
+test('en vivo: los días de ejemplo existen, son hábiles y ya pasaron', () => {
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  for (let n = 0; n < 800; n++) { // dos años largos, día por día
+    const hoy = new Date(Date.UTC(2026, 10, 1 + n, 15)), periodo = M.mesEnCurso(hoy), dias = M.diasHabiles(periodo); assert.equal(new Set(dias).size, 4);
+    for (const t of dias) { const [nombre, d] = t.split(' '), f = new Date(`${periodo}-${d.padStart(2, '0')}T12:00:00Z`); assert.equal(DIAS[f.getUTCDay()], nombre); assert.ok(f.getUTCDay() % 6, `${periodo} ${t} es fin de semana`); assert.ok(f < hoy, `${periodo} ${t} todavía no llegó`); }
+  }
+  assert.equal(M.mesEnCurso(new Date('2027-01-01T12:00:00Z')), '2026-12'); assert.equal(M.mesEnCurso(new Date('2027-01-15T12:00:00Z')), '2027-01'); assert.ok(!M.diasHabiles('2026-12').includes('martes 8'), 'el 8 de diciembre es feriado');
+});
+test('en vivo: la liquidación final se puede verificar a mano', () => {
+  const p = { ...personas[5], embargo: 0 }, { filas: [f], extra } = M.liquidacionFinal(p, { periodo: '2027-01', dia: 18, vacaciones: 12, mensual: 150000000 });
+  // 1.500.000 / 30 x 18 = 900.000; la mitad / 180 x 18 = 75.000; 1.500.000 / 25 x 12 = 720.000; se retiene 14 % sólo de 975.000
+  assert.deepEqual(['200', '210', '220', '500', '510'].map(c => f.conceptos.get(c)), [90000000, 7500000, 72000000, 10725000, 2925000]); assert.equal(f.neto, 169500000 - 13650000);
+  for (const [c, v] of f.conceptos) assert.equal(M.explicar(f, {}, c, { tipo: 'final', extra }).total, v);
+  const dias = (periodo, dia) => M.liquidacionFinal(p, { periodo, dia, vacaciones: 0, mensual: 150000000 }).extra.diassemestre; assert.deepEqual([dias('2027-01', 1), dias('2027-06', 31), dias('2027-07', 1), dias('2026-12', 30)], [1, 180, 1, 180]);
+});
+test('en vivo: el retroactivo paga sólo la diferencia, y a quien le toca', () => {
+  const meses = [71, 72].map(k => { const novedades = M.novedadesDe(personas, k); return { ...M.liquidar(personas, novedades, { periodo: '2026-11' }), novedades, basicoDe: p => p.basico }; }), sube = M.retroactivo(personas, meses, { porcentaje: 10, convenios: [3], periodo: '2026-12' });
+  assert.equal(M.sumar(M.retroactivo(personas, meses, { porcentaje: 0, periodo: '2026-12' }).filas, 'neto'), 0);
+  for (const f of sube.filas) { const { corresponde, cobrado } = sube.extra(f.p); assert.equal(f.bruto, corresponde - cobrado); assert.equal(f.bruto > 0, f.p.convenio === 3); assert.equal(f.neto, f.bruto - f.descuentos); }
+});
+test('en vivo: quien trabaja ve sólo lo suyo, y lo que promete existe en la plataforma', () => {
+  const leer = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), pantalla = leer('assets/landing/vivo.js');
+  assert.match(pantalla, /ACCESO = \{ marta: CONDUCCION, carla: \['cuenta'\] \}/); assert.match(pantalla, /if \(!puede\(e\.quien, v\)\)/);
+  assert.match(leer('assets/own-payroll-receipt-self.js'), /Mis recibos propios/); assert.match(leer('assets/native-self.js'), /Mis licencias/); assert.match(leer('assets/own-payroll-run-workspace-model.js'), /supplementary:'Suplementaria',final:'Liquidación final'/);
+});
