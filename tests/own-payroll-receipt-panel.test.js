@@ -426,14 +426,14 @@ test('«Mes entero» conserva todo el mes por partes aunque se oculte la pestañ
  assert.match(h.month('status').textContent,/El mes tiene sus 35 recibos conservados/);assert.match(h.month('summary').textContent,/Faltan conservar: 0/);assert.equal(h.month('prepare').disabled,true);
  assert.equal(h.month('parts').children.length,server.emissions.size);assert.match(h.month('parts').children[0].textContent,/Parte 1 de \d+ · \d+ recibos · legajos? \d+/);
  // Quien preparó puede revisar pero no aprobar.
- await h.month('review').emit('click');await h.settled();assert.match(h.month('reviewed').textContent,/35 recibos, neto total/);
+ await h.month('review').emit('click');await h.settled();assert.match(h.month('reviewed').textContent,/quien las preparó no puede aprobarlas.*Las tiene que revisar y aprobar otra persona/);
  h.month('confirm').checked=true;await h.month('confirm').emit('change');assert.equal(h.month('approve').disabled,true,'regla de dos personas');
 });
 test('otra persona revisa todas las partes del mes y las aprueba; «Abrir» muestra una parte en la vista de siempre',async t=>{
  const server=sharedMonth,other=harness(t);assert.equal(server.emissions.size>=4,true,'el mes quedó conservado por la prueba anterior');other.state.operator='receipt-synthetic-reviewer';server.state.actor='revisora';other.state.route=monthRoutes(server);await other.open();
  await other.month('consult').emit('click');await other.settled();assert.match(other.month('status').textContent,/falta la revisión y aprobación/);
  other.month('reason').value='Revisión independiente sintética del mes';await other.month('reason').emit('input');assert.equal(other.month('approve').disabled,true,'sin revisar no se aprueba');
- await other.month('review').emit('click');await other.settled();other.month('confirm').checked=true;await other.month('confirm').emit('change');assert.equal(other.month('approve').disabled,false);
+ await other.month('review').emit('click');await other.settled();assert.match(other.month('reviewed').textContent,/35 recibos, neto total/,'quien aprueba ve el total de todo el mes');other.month('confirm').checked=true;await other.month('confirm').emit('change');assert.equal(other.month('approve').disabled,false);
  await other.month('approve').emit('click');await other.settled();
  assert.ok([...server.emissions.values()].every(e=>e.review?.decision==='approved'));assert.match(other.month('status').textContent,/partes aprobadas\. El mes está completo y aprobado/);
  // «Abrir» lleva una parte a la vista de siempre.
