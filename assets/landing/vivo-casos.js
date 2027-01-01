@@ -1,9 +1,10 @@
 // MuniControl en vivo: la pantalla «Otras liquidaciones». Recibe de vivo.js las piezas con que se arma todo lo demás.
 import * as M from './vivo-modelo.js';
 import * as C from './vivo-casos-modelo.js';
+import * as Calendario from './vivo-calendario.js';
 
 // El signo y el número van siempre en el mismo renglón.
-const junto = t => t.replace(/\$ /g, '$\u00a0'), pesos = c => junto(M.pesos(c)), corto = c => junto(M.corto(c)), TODOS = [1, 2, 3, 4], DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], plata = c => (c / 100).toFixed(2);
+const junto = t => t.replace(/\$ /g, '$\u00a0'), pesos = c => junto(M.pesos(c)), corto = c => junto(M.corto(c)), TODOS = [1, 2, 3, 4], plata = c => (c / 100).toFixed(2);
 const ICONO = { final: 'M10 5H5v14h5M14 8l4 4-4 4M18 12H9', alta: 'M14 5h5v14h-5M10 8l4 4-4 4M14 12H5', retro: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2', olvido: 'M12 8v5M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', vacaciones: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19', quincena: 'M5 5h14v15H5zM5 10h14M12 10v10M9 3v4M15 3v4', bono: 'M4 9h16v11H4zM4 13h16M12 9v11M12 9c-5 0-5-5-2-5 1.500 0 2 2 2 5zM12 9c5 0 5-5 2-5-1.500 0-2 2-2 5z', sac: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' };
 const PREGUNTA = { final: '¿Qué le corresponde al irse?', alta: '¿Cuánto cobra el primer mes?', retro: '¿Cuánto falta pagar de los meses anteriores?', olvido: 'Aparecieron horas con el mes ya pagado', vacaciones: '¿Cuánto cobra por las vacaciones?', quincena: '¿Cuánto se paga a mitad de mes?', bono: '¿Cuánto sale un bono?' };
 export const casosIniciales = () => ({ elegido: 'final', listos: {}, concepto: {}, final: { persona: 52, dia: 18, pendientes: 12 }, alta: { convenio: 2, dia: 12 }, retro: { porcentaje: 12, meses: 3, convenios: TODOS }, olvido: { persona: 75, horas: 12 }, vacaciones: { persona: 30, dia: 11, dias: 10 }, quincena: { convenios: [2] }, bono: { monto: 15000000, proporcional: false, convenios: TODOS } });
@@ -18,13 +19,7 @@ export function pantallaCasos(k) {
   const control = (texto, clave, min, max, paso, ver) => { const o = el('output'), poner = () => { o.textContent = ver(d[clave]); }; poner(); return el('label', { clase: 'perilla' }, el('span', {}, texto, o), el('input', { type: 'range', min, max, step: paso, value: d[clave], 'data-clave': clave, oninput: ev => { d[clave] = Number(ev.target.value); poner(); cambiar(); } })); };
   const convenios = () => el('fieldset', { clase: 'quienes' }, el('legend', {}, 'A quiénes'), Object.entries(M.CONVENIOS).map(([n, t]) => el('label', {}, el('input', { type: 'checkbox', checked: d.convenios.includes(Number(n)), onchange: ev => { d.convenios = ev.target.checked ? [...d.convenios, Number(n)].sort() : d.convenios.filter(x => x !== Number(n)); cambiar(); } }), t)));
   const quien = (p, detalle) => el('div', { clase: 'quien' }, el('i', { 'aria-hidden': 'true' }, p.nombre[0]), el('span', {}, el('b', {}, p.nombre), detalle), id !== 'alta' && boton('Otra persona', () => { d.persona = (d.persona + 37) % personas.length; if ('dias' in d) d.dias = Math.min(d.dias, C.corresponden(personas[d.persona].anios)); pintar(); }, 'chico linea', { disabled: fijo }));
-  /** El mes a la vista: se toca o se arrastra un día. Con teclado se usa la perilla de al lado, que mueve lo mismo. */
-  const celdas = [], calendario = (clave, marca) => {
-    const corre = (new Date(`${periodo}-01T12:00:00Z`).getUTCDay() + 6) % 7, tomar = ev => { const n = Number(document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-dia]')?.dataset.dia); if (!n || !clave || fijo || d[clave] === n) return; d[clave] = n; const perilla = datos.querySelector(`[data-clave=${clave}]`); if (perilla) { perilla.value = n; perilla.dispatchEvent(new Event('input')); } else cambiar(); };
-    const caja = el('div', { clase: 'calendario' + (clave && !fijo ? ' toca' : ''), 'aria-hidden': 'true', onpointerdown: ev => { if (ev.pointerType === 'mouse' || ev.pointerType === 'pen') ev.preventDefault(); tomar(ev); }, onpointermove: ev => { if (ev.buttons) tomar(ev); } }, DIAS.map(x => el('b', {}, x)), Array.from({ length: corre }, () => el('span')));
-    for (let n = 1; n <= fin; n++) { const celda = el('i', { 'data-dia': n, clase: (n + corre - 1) % 7 > 4 ? 'finde' : '' }, String(n)); celda.pinta = () => { const q = marca(n); celda.classList.toggle('on', q > 0); celda.classList.toggle('punta', q === 2); }; celda.pinta(); celdas.push(celda); caja.append(celda); }
-    return caja;
-  };
+  const meses = [], calendario = (clave, marca) => { const m = Calendario.calendario({ el, periodo, marca, elegir: clave && !fijo ? n => Calendario.moverPerilla(datos, clave, n) : null }); meses.push(m); return m.caja; };
 
   // ── Resultado para una persona: su recibo y la cuenta de cada renglón ──
   const resta = x => Number(x) >= 400 && Number(x) < 600;
@@ -90,7 +85,7 @@ export function pantallaCasos(k) {
   };
   const renglones = (r, f) => [el('h3', {}, f.p.nombre), el('p', {}, [...f.conceptos].filter(([x, v]) => v && Number(x) < 600).map(([x, v]) => `${nombre(x)} ${resta(x) ? '- ' : ''}${pesos(v)}`).join('. ') + '.')];
 
-  const uno = armado[id](), datos = el('fieldset', { clase: 'datos-caso', disabled: fijo }, el('legend', { clase: 'oculto' }, titulo), uno.datos), cambiar = () => { celdas.forEach(x => x.pinta()); cuadro ||= requestAnimationFrame(() => { cuadro = 0; uno.hacer(); }); };
+  const uno = armado[id](), datos = el('fieldset', { clase: 'datos-caso', disabled: fijo }, el('legend', { clase: 'oculto' }, titulo), uno.datos), cambiar = () => { meses.forEach(m => m.pinta()); cuadro ||= requestAnimationFrame(() => { cuadro = 0; uno.hacer(); }); };
   let cuadro = 0;   // mientras se arrastra, un cálculo por cuadro alcanza
   const item = ([x, [t, que]]) => el('li', {}, el('button', { type: 'button', 'aria-pressed': String(x === id), onclick: () => { c.elegido = x; pintar(); } }, el('i', { 'aria-hidden': 'true' }, ico(ICONO[x])), el('span', {}, el('b', {}, t), que), c.listos[x] && el('em', { clase: 'visto', 'aria-label': 'aprobada' }, '✓')));
   uno.hacer();

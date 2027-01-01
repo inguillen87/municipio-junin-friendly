@@ -35,7 +35,7 @@ export function armarPreguntas({ el, s, ico, boton, quieto, caja, entrada, datos
   caja.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cerrar(); return; } if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return; ev.preventDefault(); const xs = [campo, ...panel.querySelectorAll('button')], i = xs.indexOf(document.activeElement); xs[(i + (ev.key === 'ArrowDown' ? 1 : -1) + xs.length) % xs.length].focus(); });
   caja.addEventListener('click', ev => { if (ev.target === caja) cerrar(); }); caja.addEventListener('close', () => { clearInterval(tecleo); callar(); });
   entrada.addEventListener('click', () => mostrar('', { modal: true }));
-  addEventListener('keydown', ev => { const atajo = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k', barra = ev.key === '/' && !ev.target.matches('input,textarea,select'); if (!atajo && !barra) return; ev.preventDefault(); if (caja.open && caja.matches(':modal')) { campo.focus(); campo.select(); } else { if (caja.open) caja.close(); mostrar('', { modal: true }); } });
+  addEventListener('keydown', ev => { const atajo = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k', barra = ev.key === '/' && !ev.target.matches('input,textarea,select'); if ((!atajo && !barra) || entrada.hidden) return; ev.preventDefault(); if (caja.open && caja.matches(':modal')) { campo.focus(); campo.select(); } else { if (caja.open) caja.close(); mostrar('', { modal: true }); } });
   if (/Mac|iP(hone|ad)/.test(navigator.platform)) { const k = entrada.querySelector('kbd'); if (k) k.textContent = '⌘ K'; }
   return { mostrar, cerrar };
 }
