@@ -426,7 +426,7 @@ test('«Mes entero» conserva todo el mes por partes aunque se oculte la pestañ
  assert.match(h.month('status').textContent,/El mes tiene sus 35 recibos conservados/);assert.match(h.month('summary').textContent,/Faltan conservar: 0/);assert.equal(h.month('prepare').disabled,true);
  assert.equal(h.month('parts').children.length,server.emissions.size);assert.match(h.month('parts').children[0].textContent,/Parte 1 de \d+ · \d+ recibos · legajos? \d+/);
  // Quien preparó puede revisar pero no aprobar.
- await h.month('review').emit('click');await h.settled();assert.match(h.month('reviewed').textContent,/35 recibos, neto total/);
+ await h.month('review').emit('click');await h.settled();assert.match(h.month('reviewed').textContent,/35 recibos, neto total/,'lo revisado no se tapa');assert.match(h.month('reviewed').textContent,/Tu usuario no puede aprobar estas partes/,'y dice por qué no puede aprobar');
  h.month('confirm').checked=true;await h.month('confirm').emit('change');assert.equal(h.month('approve').disabled,true,'regla de dos personas');
 });
 test('otra persona revisa todas las partes del mes y las aprueba; «Abrir» muestra una parte en la vista de siempre',async t=>{
