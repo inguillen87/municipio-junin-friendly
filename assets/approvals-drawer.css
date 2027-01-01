@@ -44,7 +44,8 @@
 @media (prefers-reduced-motion:no-preference){.mc-approve-drawer[open]{animation:mc-approve-in .18s ease-out}}
 @keyframes mc-approve-in{from{transform:translateX(24px);opacity:.6}}
 #inicioParaAprobar,.mc-approve-callout{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;
-.mc-approve-callout[hidden]{display:none}
+ margin:0 0 18px;padding:18px 22px;border-radius:16px;background:linear-gradient(115deg,#14394b,#0f4f48);color:#fff}
+#inicioParaAprobar[hidden],.mc-approve-callout[hidden]{display:none}
 .mc-approve-callout-text{flex:1 1 320px;min-width:0}
 .mc-approve-callout h2{margin:0 0 4px;font-size:20px;line-height:1.25;color:#fff}
 .mc-approve-callout p{margin:0 0 10px;color:#d3e4e8;max-width:62ch}
@@ -68,3 +69,5 @@
 .mc-approve-all{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:1.05rem}
 .mc-approve-foot .button{font-size:1.1rem;min-height:3.1rem}
 .mc-approve-row.is-ok .mc-approve-detail summary{pointer-events:none;border-color:transparent;background:transparent;color:#1b6b4a}
+/* Sin nada para aprobar no hay botón apagado: sólo «Nada te espera». */
+.mc-approve-foot[hidden]{display:none}
